@@ -74,6 +74,10 @@
 .editor.page:not([data-video=true]):not([data-typing=true]):not([data-sheet]):not(.has-multiple) { grid-template-rows:minmax(0,1fr) 172px; }
 .editor:not([data-video=true]) > .control-sheet { padding-block-start:6px; }
 .editor:not([data-video=true]):not([data-typing=true]):not([data-sheet]) .control-stage { block-size:100%; overflow-y:auto; overscroll-behavior:contain; }
+/* Video editor: no zoom ruler above the tabs, so they used to rise to the top of the sheet.
+   They sit at the bottom instead, in the same place as in the photo editor. */
+.editor[data-video=true]:not([data-typing=true]):not([data-sheet]):not([data-panel]) .control-stage { block-size:100%; }
+.editor[data-video=true]:not([data-typing=true]):not([data-sheet]):not([data-panel]) .editor-root { block-size:100%; align-content:end; padding-block-end:23px; }
 
 /* Empty canvas: one obvious way to start. */
 .canvas-empty-add { position:absolute; inset:50% auto auto 50%; z-index:5; translate:-50% -50%; display:grid; justify-items:center; gap:10px; padding:16px 22px; border:0; border-radius:24px; background:var(--glass-fill),#1c1c1fb3; box-shadow:var(--glass-edge),0 12px 32px #0007; -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur); color:#fff; font:600 15px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; white-space:nowrap; transition:scale .22s var(--spring); }
