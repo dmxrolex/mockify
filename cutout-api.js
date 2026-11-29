@@ -2,7 +2,7 @@
 // The Images Free plan covers 5,000 unique transformations a month and never bills past that
 // (new requests are refused instead), so this costs nothing. Premium only, with a daily cap per
 // person so one account can't use up everyone's monthly allowance.
-export const CUTOUT_DAILY_LIMIT=40;
+export const CUTOUT_DAILY_LIMIT=10;
 const MAX_BYTES=8*1024*1024,types=['image/jpeg','image/png','image/webp'];
 const ready=new WeakMap();
 function ensureTable(db){
@@ -23,7 +23,7 @@ export async function cutoutRequest(request,env,user,account,premiumActive){
   const day=new Date().toISOString().slice(0,10);
   // Reserve one use first; give it back if the removal fails.
   const used=await env.DB.prepare('INSERT INTO cutout_usage (user_id,day,count) VALUES (?,?,1) ON CONFLICT(user_id,day) DO UPDATE SET count=count+1 WHERE count<? RETURNING count').bind(String(user.id),day,CUTOUT_DAILY_LIMIT).first();
-  if(!used)return fail('You’ve removed a lot of backgrounds today. Try again tomorrow.',429,'daily');
+  if(!used)return fail('You’ve used today’s 10 background removals. More tomorrow.',429,'daily');
   const refund=()=>env.DB.prepare('UPDATE cutout_usage SET count=MAX(0,count-1) WHERE user_id=? AND day=?').bind(String(user.id),day).run().catch(()=>{});
   try{
     const result=await env.IMAGES.input(new Blob([bytes]).stream()).transform({segment:'foreground'}).output({format:'image/png'});
