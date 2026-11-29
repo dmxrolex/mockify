@@ -10,8 +10,11 @@
 .border-face { position:relative; display:grid; place-items:center; inline-size:var(--control-size,48px); block-size:var(--control-size,48px); overflow:hidden; border-radius:50%; background:#232326; box-shadow:inset 0 0 0 1px #ffffff14; transition:scale .22s var(--spring),box-shadow .2s; }
 .border-option:not(:disabled):active .border-face { scale:.9; }
 .border-option[aria-checked=true] .border-face { box-shadow:0 0 0 2px #000,0 0 0 3.5px #fff; }
-.border-face i { inline-size:58%; block-size:58%; border-radius:5px; background:linear-gradient(135deg,#7f7bff,#f08ab0); box-shadow:0 0 0 4px var(--border,#fff); }
-.border-face.is-line i { box-shadow:inset 0 0 0 1.5px #fff; outline:2px solid #232326; outline-offset:-5px; }
+.border-face i { display:block; box-sizing:border-box; inline-size:66%; block-size:66%; padding:4px; border-radius:8px; background:var(--border,#fff); }
+.border-face i::before { content:''; display:block; inline-size:100%; block-size:100%; border-radius:4px; background:linear-gradient(135deg,#7f7bff,#f08ab0); }
+.border-face.is-glass { background:linear-gradient(135deg,#3b3b6b,#6a3f73 50%,#1f4b6b); }
+.border-face.is-glass i { box-shadow:inset 0 0 0 1px #ffffffa0; }
+.border-face.is-neon i { box-shadow:inset 0 0 0 1.5px #38f3ff,0 0 8px #7a6bffcc; }
 .border-face.is-none svg { inline-size:24px; block-size:24px; fill:none; stroke:#d1d1d6; stroke-width:1.6; stroke-linecap:round; }
 .border-face.is-frame img { inline-size:84%; block-size:84%; object-fit:contain; }
 .border-divider { flex:none; align-self:center; inline-size:1px; block-size:32px; margin:0 4px 18px; background:#ffffff1f; }

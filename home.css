@@ -27,11 +27,21 @@
  box-shadow:inset 0 1px 1px #ffffff55,inset 0 -1px 2px #221baf44,0 4px 12px #0004;
 }
 .create-plus svg { inline-size:38px; block-size:38px; stroke-width:1.8; }
+.create-main { padding-block-end:0; }
+/* A red ribbon wrapped across the bottom of the + button: the band sits in front, a little
+   wider than the button, and its notched tails fold behind it. No transform or z-index on the
+   band, so the tails (z-index:-1) land behind the button inside .create-main's isolation. */
 .create-ribbon {
- position:absolute; z-index:1; inset:calc(100% + 10px) auto auto 50%; translate:-50% 0; padding:5px 10px; border-radius:999px;
- color:#c7c7cc; font-size:11px; line-height:1.1; font-weight:500; white-space:nowrap;
- background:var(--glass-fill),#1c1c1fcc; box-shadow:var(--glass-edge); pointer-events:none;
+ position:absolute; inset:auto -13px -8px; display:block; padding:4px 6px 5px; border-radius:5px;
+ color:#fff; font-size:10.5px; line-height:1.15; font-weight:700; letter-spacing:.01em; text-align:center; white-space:nowrap;
+ background:linear-gradient(180deg,#ff5a67,#e3263b 60%,#c91a30); text-shadow:0 1px 0 #8a0d1d80;
+ box-shadow:inset 0 1px 0 #ffffff4d,0 4px 10px #6a0a1666; pointer-events:none;
 }
+.create-ribbon::before,.create-ribbon::after {
+ content:''; position:absolute; z-index:-1; inset-block:5px -5px; inline-size:16px; background:#9e1426;
+}
+.create-ribbon::before { inset-inline-start:-9px; clip-path:polygon(0 0,100% 0,100% 100%,0 100%,38% 50%); }
+.create-ribbon::after { inset-inline-end:-9px; clip-path:polygon(0 0,100% 0,62% 50%,100% 100%,0 100%); }
 .create-ribbon:empty { display:none; }
 .home-continue { display:flex; align-items:center; gap:12px; min-block-size:68px; padding:8px 14px 8px 8px; border:0; border-radius:22px; background:var(--glass-fill),#121214; box-shadow:var(--glass-edge); color:#f5f5f7; text-align:start; font-family:inherit; transition:scale .22s var(--spring); }
 .home-continue:active { scale:.98; }
@@ -70,8 +80,6 @@
 @media(prefers-reduced-motion:no-preference) {
  .create-plus { transition:transform 320ms var(--spring),filter .2s; }
  .create-main:active .create-plus { transform:scale(.9); filter:brightness(1.12); }
- .create-plus { animation:create-breathe 3.2s ease-in-out 1.2s 2; }
- @keyframes create-breathe { 50% { transform:scale(1.04); box-shadow:inset 0 1px 1px #ffffff55,0 8px 26px #5a4bff66; } }
 }
 @media(max-height:700px) { .home-screen { padding-block-start:26px; gap:25px; } }
 

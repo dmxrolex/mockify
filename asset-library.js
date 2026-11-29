@@ -178,6 +178,8 @@ function drawFilmFrame(ctx,pose,media,width,height){
 
 // Borders tool: plain colours and frames, sized so the photo inside keeps its proportions.
 export const borderColours={white:'#ffffff',black:'#0b0b0c',cream:'#f3ead7'};
+// How each border style looks on its round swatch in the Borders panel.
+export const borderSwatches={white:'#ffffff',black:'#0b0b0c',glass:'linear-gradient(135deg,#ffffff8c,#ffffff26 55%,#ffffff5c)',aurora:'linear-gradient(135deg,#ff7ac6,#a77bff 35%,#5cc8ff 70%,#7cf5d1)',gold:'linear-gradient(135deg,#9a6614,#f7d98a 25%,#c38d2c 48%,#fff0c2 65%,#b07a22 85%,#e9c46a)',neon:'#0c0b14'};
 export const frameKinds=['tablet','laptop','browser','polaroid','film','glass','box'];
 // The photo's area inside a frame of width × height (mirrors the drawing code below).
 export function innerBox(kind,pose,width,height){
@@ -204,9 +206,41 @@ function drawBorder(ctx,pose,media,width,height){
     const line=Math.max(2,Math.min(width,height)*Math.max(.3,(pose.borderWidth??1.5)/4)/100),inset=Math.min(width,height)*.035+line/2;
     ctx.save();ctx.strokeStyle='#ffffffe6';ctx.lineWidth=line;ctx.beginPath();ctx.roundRect(inset,inset,width-inset*2,height-inset*2,Math.max(0,outer-inset));ctx.stroke();ctx.restore();return;
   }
-  ctx.fillStyle=borderColours[pose.borderStyle]??borderColours.white;ctx.fillRect(0,0,width,height);
-  const box=innerBox('border',pose,width,height),pad=box.x;
-  fillRound(ctx,pose,media,box.x,box.y,box.width,box.height,Math.max(0,outer-pad*.6));
+  const style=pose.borderStyle,box=innerBox('border',pose,width,height),pad=box.x,inner=Math.max(0,outer-pad*.6);
+  paintBorderFill(ctx,style,width,height,outer,pad);
+  fillRound(ctx,pose,media,box.x,box.y,box.width,box.height,inner);
+  paintBorderFinish(ctx,style,box,inner,width,height,outer,pad);
+}
+// The band around the photo. Glass lets the backdrop show through, with a light edge; Aurora
+// and Gold are gradients; Neon is a dark band whose glowing line is added after the photo.
+function paintBorderFill(ctx,style,width,height,outer,pad){
+  ctx.save();
+  if(style==='glass'){
+    ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(0,0,width,height);
+    const sheen=ctx.createLinearGradient(0,0,width,height);sheen.addColorStop(0,'rgba(255,255,255,.34)');sheen.addColorStop(.45,'rgba(255,255,255,.06)');sheen.addColorStop(1,'rgba(255,255,255,.16)');
+    ctx.fillStyle=sheen;ctx.fillRect(0,0,width,height);
+    const line=Math.max(1,Math.min(width,height)*.004);ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=line;
+    ctx.beginPath();ctx.roundRect(line/2,line/2,width-line,height-line,Math.max(0,outer-line/2));ctx.stroke();
+  }else if(style==='aurora'){
+    const g=ctx.createLinearGradient(0,0,width,height);[['#ff7ac6',0],['#a77bff',.35],['#5cc8ff',.7],['#7cf5d1',1]].forEach(([c,o])=>g.addColorStop(o,c));
+    ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
+  }else if(style==='gold'){
+    const g=ctx.createLinearGradient(0,0,width,height);[['#9a6614',0],['#f7d98a',.22],['#c38d2c',.45],['#fff0c2',.62],['#b07a22',.82],['#e9c46a',1]].forEach(([c,o])=>g.addColorStop(o,c));
+    ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
+  }else if(style==='neon'){
+    ctx.fillStyle='#0c0b14';ctx.fillRect(0,0,width,height);
+  }else{ctx.fillStyle=borderColours[style]??borderColours.white;ctx.fillRect(0,0,width,height);}
+  ctx.restore();
+}
+function paintBorderFinish(ctx,style,box,radius,width,height,outer,pad){
+  if(style==='glass'){
+    ctx.save();const line=Math.max(1,Math.min(width,height)*.003);ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=line;
+    ctx.beginPath();ctx.roundRect(box.x-line/2,box.y-line/2,box.width+line,box.height+line,radius+line/2);ctx.stroke();ctx.restore();
+  }else if(style==='neon'){
+    ctx.save();const line=Math.max(1.5,pad*.16),g=ctx.createLinearGradient(0,0,width,height);g.addColorStop(0,'#38f3ff');g.addColorStop(1,'#d14dff');
+    ctx.strokeStyle=g;ctx.lineWidth=line;ctx.shadowColor='#7a6bff';ctx.shadowBlur=pad*.8;
+    const at=pad*.45;ctx.beginPath();ctx.roundRect(at,at,width-at*2,height-at*2,Math.max(0,outer-at));ctx.stroke();ctx.stroke();ctx.restore();
+  }
 }
 function fillRound(ctx,pose,media,x,y,w,h,radius){
   ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,radius);ctx.clip();
