@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useId, useRef, useState } from 'reac
 import { createPortal } from 'react-dom';
 import { hapticSelection } from './haptics.js';
 import { backdrops, zoomLevel } from './render.js';
+import { imageColors } from './image-colors.js';
 import { motionEffects, effectOf } from './motion-effects.js';
 
 function Glyph({name}) {
@@ -150,13 +151,16 @@ export function ColorPicker({value,onChange,onClose,compact=false}) {
   </div>;
 }
 
-export function BackgroundControls({settings,update,pickPhoto,photo}) {
+export function BackgroundControls({settings,update,pickPhoto,photo,source}) {
   const [open,setOpen]=useState(false),trigger=useRef(null);
+  // "From photo": the gradient made from the selected picture's colours (what imports start with).
+  const own=(source?.kind?imageColors(source):null)??settings.imageColors,isOwn=settings.background==='gradient'&&settings.palette==='image';
   return <div className="choice-row polished-background">
     <button type="button" className="background-option gallery-option" aria-label={t("Upload background")} aria-pressed={settings.background==='photo'} onClick={()=>photo?update({background:'photo',selectedLayerId:'background'}):pickPhoto()}><span className="background-face">{photo?.url?<img src={photo.url} alt=""/>:<Glyph name="gallery"/>}</span></button>
     <button ref={trigger} type="button" className="background-option" aria-label={t("Choose background colour")} aria-expanded={open} aria-pressed={settings.background==='solid'} onClick={()=>setOpen(!open)}><span className="background-face colour-wheel"><Glyph name="color"/>{settings.background==='solid'&&<i className="background-colour-dot" style={{background:settings.color}}/>}</span></button>
     {open&&<Picker anchor={trigger} label={t("Background colour picker")} className="colour-picker" onClose={()=>setOpen(false)}><ColorPicker value={settings.color} onChange={color=>update({background:'solid',palette:'custom',color})} onClose={()=>{setOpen(false);trigger.current.focus({preventScroll:true});}}/></Picker>}
     <button type="button" className="background-option" aria-label={t('Screenshot blur')} aria-pressed={settings.background==='blur'} onClick={()=>update({background:'blur'})}><span className="background-face"><Glyph name="blur"/></span></button>
+    {own&&<button type="button" className="background-option" aria-label={t('From photo')} aria-pressed={isOwn} onClick={()=>update({background:'gradient',palette:'image',imageColors:own})}><span className="background-face preset-face" style={{background:'linear-gradient(140deg,'+own.join(',')+')'}}/>{isOwn&&<span className="background-selected"><Glyph name="check"/></span>}</button>}
     {['dusk','aurora','tide','frost','dawn','moss','ember','lilac','peach','jade','clay'].map(key=><button type="button" key={key} className="background-option" aria-label={backdrops[key].name} aria-pressed={settings.background==='gradient'&&settings.palette===key} onClick={()=>update({background:'gradient',palette:key})}><span className="background-face preset-face" style={{background:'linear-gradient(140deg,'+backdrops[key].colors.join(',')+')'}}/>{settings.background==='gradient'&&settings.palette===key&&<span className="background-selected"><Glyph name="check"/></span>}</button>)}
   </div>;
 }

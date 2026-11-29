@@ -1,0 +1,48 @@
+/* Callouts: invisible hit shapes over the drawing, round handles while selected. */
+.callout-layer { position:absolute; inset:0; pointer-events:none; }
+.callout-targets { position:absolute; inset:0; overflow:visible; pointer-events:none; }
+.callout-hit { fill:transparent; stroke:none; pointer-events:all; cursor:grab; touch-action:none; }
+.callout-hit.is-line { fill:none; stroke:transparent; pointer-events:stroke; }
+.callout-layer[data-dragging] .callout-hit { cursor:grabbing; }
+.callout-outline { position:absolute; z-index:100; border:1.5px dashed #ffffffb3; border-radius:12px; box-shadow:0 0 0 1px #0003; pointer-events:none; }
+.callout-handle { position:absolute; z-index:102; display:grid; place-items:center; inline-size:44px; block-size:44px; margin:-22px 0 0 -22px; padding:0; border:0; border-radius:50%; background:none; pointer-events:auto; touch-action:none; cursor:grab; -webkit-tap-highlight-color:transparent; }
+.callout-handle span { inline-size:18px; block-size:18px; border-radius:50%; background:#fff; box-shadow:0 0 0 1.5px #0a84ff,0 2px 8px #0007; transition:scale .18s var(--spring,ease); }
+.callout-handle:active span { scale:1.25; }
+.callout-handle:focus-visible { outline:none; }
+.callout-handle:focus-visible span { box-shadow:0 0 0 3px #0a84ff,0 2px 8px #0007; }
+.callout-layer[data-dragging] .callout-outline { opacity:.4; }
+
+.callout-inspector { display:grid; gap:10px; padding:4px 14px calc(10px + var(--safe-bottom)); color:#f5f5f7; font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+.callout-body { display:grid; gap:12px; }
+.callout-kinds { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+.callout-kind { display:grid; justify-items:center; gap:6px; padding:3px 0; border:0; background:none; color:#98989f; font:500 11px/1.2 inherit; font-family:inherit; -webkit-tap-highlight-color:transparent; }
+.callout-kind small { font-size:11px; }
+.callout-kind[aria-pressed=true] { color:#fff; }
+.callout-kind[aria-pressed=true] small { font-weight:600; }
+.callout-face { display:grid; place-items:center; inline-size:48px; block-size:48px; border-radius:50%; background:#232326; box-shadow:inset 0 0 0 1px #ffffff14; transition:scale .22s var(--spring,ease),box-shadow .2s; }
+.callout-face svg { inline-size:24px; block-size:24px; color:#f5f5f7; }
+.callout-kind:active .callout-face { scale:.9; }
+.callout-kind[aria-pressed=true] .callout-face { box-shadow:0 0 0 2px #000,0 0 0 3.5px #fff; }
+.callout-kind:focus-visible { outline:none; }
+.callout-kind:focus-visible .callout-face { box-shadow:0 0 0 2px #000,0 0 0 3.5px #0a84ff; }
+.callout-options { margin:0; min-inline-size:0; border:0; }
+.callout-options:disabled { opacity:.4; }
+.callout-options .ios-setting-row .ios-next { inline-size:16px; block-size:16px; fill:none; stroke:#6e6e73; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.callout-stepper { display:flex; align-items:center; gap:4px; }
+.callout-stepper button { inline-size:44px; block-size:36px; border:0; border-radius:10px; background:#2c2c2e; color:#f5f5f7; font:500 20px/1 inherit; font-family:inherit; }
+.callout-stepper button:disabled { opacity:.35; }
+.callout-stepper button:not(:disabled):active { background:#3a3a3c; }
+.callout-stepper output { min-inline-size:28px; text-align:center; font-variant-numeric:tabular-nums; font-weight:600; }
+@media (prefers-reduced-motion:reduce){ .callout-handle span,.callout-face { transition:none; } }
+
+/* Remove background: a quiet status pill and a light sweep across the canvas while it works. */
+.cutout-status { position:absolute; z-index:16; inset:auto auto 14px 50%; translate:-50% 0; display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:22px; background:#242427ee; color:#ededf0; font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; white-space:nowrap; pointer-events:none; }
+@media (prefers-reduced-motion:no-preference){
+  .artboard-frame:has(.cutout-status)::after { content:''; position:absolute; inset:0; z-index:15; pointer-events:none; background:linear-gradient(100deg,transparent 30%,#ffffff2e 50%,transparent 70%) 0 0/250% 100% no-repeat; animation:cutout-sweep 1.4s ease-in-out infinite; }
+  @keyframes cutout-sweep { from{background-position:150% 0;} to{background-position:-50% 0;} }
+}
+.menu-premium { margin-inline-start:auto; padding:2px 7px; border-radius:999px; background:#0a84ff26; color:#64a8ff; font:600 11px/1.4 inherit; font-style:normal; }
+/* Like Text: the panel takes the height it needs and the canvas gives way. */
+.editor.page[data-sheet="callout"] { grid-template-rows:minmax(100px,1fr) auto; }
+.editor.page[data-sheet="callout"] .control-sheet { padding:0; border:0; max-block-size:none; overflow:visible; background:none; }
+.editor[data-sheet="callout"] .editor-context-row { display:none; }

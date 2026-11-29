@@ -1,6 +1,7 @@
 let language='en';
 export function setLanguage(value){language=value==='ru'?'ru':'en';document.documentElement.lang=language;}
 const ru={
+  'Annotate':'Пометки','Arrows, steps, zoom':'Стрелки, шаги, лупа','Arrow':'Стрелка','Step':'Шаг','Spotlight':'Прожектор','Magnify':'Лупа','Colour':'Цвет','Curve':'Изгиб','Highlight':'Заливка','Number':'Номер','Size':'Размер','Dim':'Затемнение','Zoom':'Увеличение','Previous number':'Предыдущий номер','Next number':'Следующий номер','Use arrow keys to move.':'Двигайте стрелками.','Move arrow start':'Переместить начало стрелки','Move arrow tip':'Переместить конец стрелки','Resize magnifier':'Изменить размер лупы','From photo':'Из фото','Tablet':'Планшет','Laptop':'Ноутбук','Remove background':'Удалить фон','Restore background':'Вернуть фон','Removing background…':'Удаляем фон…','Remove background is part of Premium':'Удаление фона доступно в Premium','Could not remove the background. Try again.':'Не удалось удалить фон. Попробуйте ещё раз.','No clear subject was found in this photo':'На фото не найден чёткий объект',
   'Add Tap, Hold, Swipe or Zoom under the timeline':'Добавьте нажатие, удержание, свайп или масштаб под шкалой',
   'Drag the point to where it zooms. Drag the end of its bar to zoom longer.':'Перетащите точку туда, где нужно приблизить. Потяните конец полосы, чтобы приближать дольше.',
   'Drag the two rings to set where the swipe starts and ends.':'Перетащите два кольца: начало и конец свайпа.',

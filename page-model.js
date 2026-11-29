@@ -81,7 +81,7 @@ function reflow(page) {
 }
 function withObjects(page,objects,{reflowObjects=false}={}) {
   const byId=new Map(objects.map(object=>[object.id,object]));
-  const layers=(page.settings.layers??[]).filter(layer=>layer.type==='text'||byId.has(layer.id));
+  const layers=(page.settings.layers??[]).filter(layer=>layer.type==='text'||layer.type==='callout'||byId.has(layer.id));
   const existing=new Set(layers.map(layer=>layer.id));
   for(const object of objects)if(!existing.has(object.id))layers.push(layerFor(object));
   const selectedObjectId=objects.some(object=>object.id===page.selectedObjectId)?page.selectedObjectId:objects[0]?.id??null;
@@ -376,4 +376,27 @@ export function borderChoice(pose){
   if(pose.device&&pose.device!=='flat')return 'phone';
   if(pose.assetKind==='border')return pose.borderStyle??'white';
   return pose.assetKind&&pose.assetKind!=='photo'&&pose.assetKind!=='phone'?pose.assetKind:'none';
+}
+
+// Remove background: the object shows a new cut-out item and remembers the original, so the
+// photo can be restored. Borders and frames come off (they don't fit a cut-out shape).
+export function setObjectCutout(project,id,item){
+  const prior=ensurePages(project);
+  return updateCurrent({...prior,items:[...prior.items,item]},page=>{
+    const objects=page.objects.map(object=>{
+      if(object.id!==id)return object;
+      const pose=Object.fromEntries(Object.entries(object.pose).filter(([key])=>!borderKeys.includes(key)&&key!=='imageCrop'&&key!=='imageCropBasis'));
+      return {...object,itemId:item.id,aspect:item.source.width/item.source.height,pose:{...pose,device:'flat',imageEdges:0,cutoutOf:object.pose.cutoutOf??object.itemId}};
+    });
+    const byId=new Map(objects.map(object=>[object.id,object]));
+    return {...page,objects,settings:{...page.settings,layers:(page.settings.layers??[]).map(layer=>byId.has(layer.id)?layerFor(byId.get(layer.id)):layer)}};
+  });
+}
+export function restoreObjectCutout(project,id){
+  const prior=ensurePages(project);
+  return updateCurrent(prior,page=>({...page,objects:page.objects.map(object=>{
+    if(object.id!==id||!object.pose.cutoutOf||!prior.items.some(item=>item.id===object.pose.cutoutOf))return object;
+    const {cutoutOf,...pose}=object.pose,source=prior.items.find(item=>item.id===cutoutOf).source;
+    return {...object,itemId:cutoutOf,aspect:source.width/source.height,pose:{...pose,imageEdges:7}};
+  })}));
 }

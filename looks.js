@@ -1,9 +1,9 @@
 // Looks: one tap sets background, phone finish, shadow and status bar together.
-import {backdrops,finishes} from './render.js';
+import {backdrops,finishes,paletteColors} from './render.js';
 import {changePage,pageFor} from './page-model.js';
 
 // Looks carry the whole style: background, format and watermark as well as the phone.
-const pageKeys=['background','palette','color','ratio','mark'];
+const pageKeys=['background','palette','imageColors','color','ratio','mark'];
 const framedKeys=['finish','shadowStyle','shadow','shadowAngle','cleanup','statusTone','statusStyle'];
 const flatKeys=['shadowStyle','shadow','shadowAngle','imageEdges'];
 export const lookKeys=[...new Set([...pageKeys,...framedKeys,...flatKeys])];
@@ -29,7 +29,7 @@ export function captureLook(settings){
 }
 
 export function lookPreview(look){
-  const s=look.settings,palette=backdrops[s.palette]??backdrops.aurora;
+  const s=look.settings,palette={colors:paletteColors(s)??backdrops.aurora.colors};
   const background=s.background==='solid'?s.color??'#f2f2f7':s.background==='transparent'?'repeating-conic-gradient(#3a3a3e 0 25%,#2a2a2e 0 50%) 0 0/8px 8px':`linear-gradient(150deg,${palette.colors.join(',')})`;
   return {background,finish:finishes[s.finish]?.swatch??'#343343',long:s.shadowStyle==='long'};
 }

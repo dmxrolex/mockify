@@ -8,6 +8,9 @@ export const assetLibrary=[
   // A plain border around a photo (Borders tool): colour and thickness live on the pose.
   {id:'border',group:'hidden',name:'Border',frame:true,width:1000,height:1000},
   {id:'browser',group:'hidden',name:'Browser',frame:true,width:1200,height:860},
+  // Generic tablet and laptop: drawn as vectors, the screen takes the photo's own proportions.
+  {id:'tablet',group:'hidden',name:'Tablet',frame:true,width:1000,height:1300},
+  {id:'laptop',group:'hidden',name:'Laptop',frame:true,width:1400,height:900},
   {id:'glass',group:'hidden',name:'Glass card',frame:true,width:900,height:650},
   {id:'box',group:'hidden',name:'Rounded box',frame:true,width:800,height:800},
   {id:'polaroid',group:'hidden',name:'Instant photo',frame:true,width:880,height:1060},
@@ -58,6 +61,8 @@ export function assetSVG(kind,preview=false){
     curve:'<path d="M17 83c-8-39 24-61 65-48M64 15l20 21-22 15" fill="none" stroke="#f7f7fa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
     circle:'<circle cx="50" cy="50" r="37" fill="none" stroke="#f7f7fa" stroke-width="5"/>',
     browser:'<rect x="6" y="14" width="88" height="72" rx="8" fill="#1f2024" stroke="#5b5d64" stroke-width="1.2"/><path d="M6 27h88" stroke="#3a3b40" stroke-width="1"/><circle cx="14" cy="20.5" r="2.2" fill="#ff5f57"/><circle cx="21" cy="20.5" r="2.2" fill="#febc2e"/><circle cx="28" cy="20.5" r="2.2" fill="#28c840"/><rect x="36" y="17.5" width="46" height="6" rx="3" fill="#33343a"/><rect x="10" y="31" width="80" height="51" rx="3" fill="url(#screen)"/>',
+    tablet:'<rect x="18" y="6" width="64" height="88" rx="8" fill="#141416" stroke="#5b5d64" stroke-width="1.4"/><rect x="22" y="10" width="56" height="80" rx="4" fill="url(#screen)"/><circle cx="50" cy="8" r=".9" fill="#3a3b40"/>',
+    laptop:'<path d="M14 22a4 4 0 0 1 4-4h64a4 4 0 0 1 4 4v50H14Z" fill="#141416" stroke="#5b5d64" stroke-width="1.2"/><rect x="17" y="21" width="66" height="48" rx="1.5" fill="url(#screen)"/><path d="M4 72h92l-3 6a4 4 0 0 1-3.5 2h-79A4 4 0 0 1 7 78Z" fill="#b9bbc1"/><path d="M42 72h16l-1 2h-14Z" fill="#8e9096"/>',
     loop:`<path d="M12 98C26 66 62 44 80 62c14 15-6 34-20 22-14-13 8-50 58-52" ${line} stroke-width="7"/><path d="m104 18 16 14-16 15" ${line} stroke-width="7"/>`,
     bend:`<path d="M18 14v44a16 16 0 0 0 16 16h66" ${line} stroke-width="7"/><path d="m86 56 18 18-18 18" ${line} stroke-width="7"/>`,
     double:`<path d="M14 32h152M38 10 14 32l24 22M142 10l24 22-24 22" ${line} stroke-width="7"/>`,
@@ -98,6 +103,8 @@ export function loadAsset(kind){return loadMedia({kind:'image',name:assetFor(kin
 // clipped into a fixed frame, so fitting never changes the object's geometry.
 export function drawAssetFrame(ctx,pose,media,width,height){
   if(pose.assetKind==='browser')return drawBrowserFrame(ctx,pose,media,width,height);
+  if(pose.assetKind==='tablet')return drawTabletFrame(ctx,pose,media,width,height);
+  if(pose.assetKind==='laptop')return drawLaptopFrame(ctx,pose,media,width,height);
   if(pose.assetKind==='photo')return drawPhotoSpot(ctx,pose,media,width,height);
   if(pose.assetKind==='border')return drawBorder(ctx,pose,media,width,height);
   if(pose.assetKind==='polaroid')return drawInstantFrame(ctx,pose,media,width,height);
@@ -170,11 +177,13 @@ function drawFilmFrame(ctx,pose,media,width,height){
 
 // Borders tool: plain colours and frames, sized so the photo inside keeps its proportions.
 export const borderColours={white:'#ffffff',black:'#0b0b0c',cream:'#f3ead7'};
-export const frameKinds=['browser','polaroid','film','glass','box'];
+export const frameKinds=['tablet','laptop','browser','polaroid','film','glass','box'];
 // The photo's area inside a frame of width × height (mirrors the drawing code below).
 export function innerBox(kind,pose,width,height){
   if(kind==='border'&&pose.borderStyle!=='line'){const p=Math.max(0,pose.borderWidth??1.5)/100,pad=p*Math.min(width,height)/(1+2*p);return {x:pad,y:pad,width:width-pad*2,height:height-pad*2};}
   if(kind==='glass'||kind==='box'){const pad=width*(kind==='glass'?.035:.025);return {x:pad,y:pad,width:width-pad*2,height:height-pad*2};}
+  if(kind==='tablet'){const b=Math.min(width,height)*.045;return {x:b,y:b,width:width-b*2,height:height-b*2};}
+  if(kind==='laptop'){const l=laptopParts(width,height);return l.screen;}
   if(kind==='browser'){const bar=Math.max(height*.085,width*.05);return {x:0,y:bar,width,height:height-bar};}
   if(kind==='polaroid'){const side=width*.06,bottom=Math.max(side*2.6,height*.17);return {x:side,y:side,width:width-side*2,height:height-side-bottom};}
   if(kind==='film'){const band=height*.14,inset=width*.03;return {x:inset,y:band,width:width-inset*2,height:height-band*2};}
@@ -202,5 +211,32 @@ function fillRound(ctx,pose,media,x,y,w,h,radius){
   ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,radius);ctx.clip();
   if(!pose.assetEmpty&&media?.element){const scale=Math.max(w/media.width,h/media.height),dw=media.width*scale,dh=media.height*scale;ctx.drawImage(media.element,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}
   else {ctx.fillStyle='#2b2e36';ctx.fillRect(x,y,w,h);}
+  ctx.restore();
+}
+
+// Tablet: an even dark bezel with soft corners and a small front camera on the short edge.
+function drawTabletFrame(ctx,pose,media,width,height){
+  const unit=Math.min(width,height),outer=unit*.075,box=innerBox('tablet',pose,width,height);
+  ctx.save();ctx.beginPath();ctx.roundRect(0,0,width,height,outer);ctx.fillStyle='#141416';ctx.fill();
+  ctx.lineWidth=Math.max(1,unit*.006);ctx.strokeStyle='#5b5d64';ctx.beginPath();ctx.roundRect(ctx.lineWidth/2,ctx.lineWidth/2,width-ctx.lineWidth,height-ctx.lineWidth,outer);ctx.stroke();
+  fillRound(ctx,pose,media,box.x,box.y,box.width,box.height,unit*.028);
+  ctx.fillStyle='#2c2d32';ctx.beginPath();if(width<=height)ctx.arc(width/2,box.y/2,box.x*.16,0,Math.PI*2);else ctx.arc(box.x/2,height/2,box.x*.16,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+// Laptop: the lid with a thin bezel and camera, over a wider aluminium base with a thumb notch.
+function laptopParts(width,height){
+  const base=height*.06,lid={x:width*.075,y:0,width:width*.85,height:height-base},b=lid.width*.022;
+  return {base,lid,b,screen:{x:lid.x+b,y:b*1.4,width:lid.width-b*2,height:lid.height-b*1.4-b*1.1}};
+}
+function drawLaptopFrame(ctx,pose,media,width,height){
+  const {base,lid,b,screen}=laptopParts(width,height),r=lid.width*.03;
+  ctx.save();
+  ctx.beginPath();ctx.roundRect(lid.x,lid.y,lid.width,lid.height+r,[r,r,0,0]);ctx.fillStyle='#141416';ctx.fill();
+  ctx.lineWidth=Math.max(1,width*.002);ctx.strokeStyle='#5b5d64';ctx.stroke();
+  fillRound(ctx,pose,media,screen.x,screen.y,screen.width,screen.height,b*.35);
+  ctx.fillStyle='#2c2d32';ctx.beginPath();ctx.arc(width/2,b*.7,b*.18,0,Math.PI*2);ctx.fill();
+  const top=height-base,metal=ctx.createLinearGradient(0,top,0,height);metal.addColorStop(0,'#d4d6db');metal.addColorStop(.55,'#b3b5bb');metal.addColorStop(1,'#7e8086');
+  ctx.fillStyle=metal;ctx.beginPath();ctx.moveTo(0,top);ctx.lineTo(width,top);ctx.lineTo(width-width*.012,height-base*.3);ctx.quadraticCurveTo(width-width*.02,height,width-width*.04,height);ctx.lineTo(width*.04,height);ctx.quadraticCurveTo(width*.02,height,width*.012,height-base*.3);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#8e9096';ctx.beginPath();ctx.roundRect(width*.43,top,width*.14,base*.32,[0,0,base*.2,base*.2]);ctx.fill();
   ctx.restore();
 }
