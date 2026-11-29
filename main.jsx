@@ -56,7 +56,7 @@ import PageObjects,{toggleFrameAtCurrentSize,applyBorderAtCurrentSize} from './p
 import BorderInspector from './border-panel.jsx';
 import {EditorContextRow,pageSwipeMargin,usePageSwipe,PagesSheet,ToolsSheet,AdjustInspector,ShadowInspector} from './page-controls.jsx';
 import {setObjectCutout,restoreObjectCutout} from './page-model.js';
-import {removeBackground} from './cutout.js';
+import {removeBackground,preloadCutout} from './cutout.js';
 import {hapticImpact} from './haptics.js';
 import {objectKeys,defaultImagePattern,ensurePages,pageFor,pageCount,pageMediaChoices,selectPage,selectObject,changePage,appendItems,addLibraryAsset,fillAssetFrame,duplicateObject,removeObject,setObjectLock} from './page-model.js';
 import { BlurInspector, BlurCanvas } from './blur-editor.jsx';
@@ -383,7 +383,12 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const fillInput=useRef(null),fillRequest=useRef(null),assetAlive=useRef(true);
   useEffect(()=>()=>{assetAlive.current=false;},[]);
   async function insertAsset(kind,point){
-    if(assetBusy)return false;setAssetBusy(true);
+    if(assetBusy)return false;
+    const chosen=pageFor(project)?.objects.find(object=>object.id===pageFor(project).selectedObjectId&&object.id===settings.selectedLayerId);
+    if(assetFor(kind)?.frame&&!point&&chosen&&(!chosen.pose.assetKind||chosen.pose.assetKind==='border'||(assetFor(chosen.pose.assetKind)?.frame&&!chosen.pose.assetEmpty))&&project.items.find(item=>item.id===chosen.itemId)?.source.kind==='image'){
+      mutateProject(prior=>applyBorderAtCurrentSize(prior,chosen.id,kind));return true;
+    }
+    setAssetBusy(true);
     try{const source=await loadAsset(kind);if(!assetAlive.current){releaseMedia(source);return false;}const item={id:itemId(),source,settings:{...defaults,assetKind:kind}};mutateProject(prior=>addLibraryAsset(prior,item,kind,point));return true;}catch{notify('Could not add asset');return false;}finally{if(assetAlive.current)setAssetBusy(false);}
   }
   async function fillUpload(file){
@@ -437,7 +442,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     catch(error){notify(t(error.message?.startsWith('No clear')?error.message:'Could not remove the background. Try again.'));}
     finally{setCutoutBusy(false);}
   }
-  const objectActions={onCutout:cutoutObject,onRestoreCutout:id=>mutateProject(prior=>restoreObjectCutout(prior,id)),onPattern:(id,pattern)=>{
+  const objectActions={onCutout:cutoutObject,onCutoutPreload:()=>{if(premiumActive(profile))preloadCutout();},onRestoreCutout:id=>mutateProject(prior=>restoreObjectCutout(prior,id)),onPattern:(id,pattern)=>{
     mutateProject(prior=>{
       const object=pageFor(prior)?.objects.find(item=>item.id===id);
       return object?changePage(selectObject(prior,id),{imagePattern:pattern??object.pose.imagePattern??defaultImagePattern}):prior;
@@ -651,7 +656,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   }
   useEffect(()=>{if(!liveTouches&&recorded.current.length)commitRecorded();},[liveTouches]);
   const framed=settings.device!=='flat',selectedText=!!baseSettings.layers?.some(l=>l.id===baseSettings.selectedLayerId&&l.type==='text');
-  const tabContext=sheet==='mark'?'mark':sheet==='text'||selectedText?'watermark':activePanel==='shadow'?'shadow':activePanel==='motion'?'more':hasSelectedObject?'phone':null;
+  const tabContext=sheet==='mark'?'more':sheet==='tools'?'tools':sheet==='text'||selectedText?'watermark':activePanel==='shadow'?'shadow':activePanel==='motion'?'more':hasSelectedObject?'phone':null;
   const phoneChips=[{key:framed?'device':'image',label:framed?'Phone':source?.kind==='video'?'Video':'Image'},{key:'screen',label:'Status bar',disabled:!framed}];
   const canvasChips=[{key:'background',label:'Background'}];
   const firstPhoneTool=phoneChips[0].key,phoneTool=phoneChips.find(chip=>chip.key===groupTool.phone&&!chip.disabled)?.key??(groupTool.phone==='device'||groupTool.phone==='image'?firstPhoneTool:firstPhoneTool),canvasTool=canvasChips.some(chip=>chip.key===groupTool.canvas)?groupTool.canvas:'background';
@@ -666,13 +671,13 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     frame=requestAnimationFrame(step);return()=>cancelAnimationFrame(frame);
   },[statusPeek]);
   const artboardScene=peek>.001&&visibleScene.settings.pageObjects?{...visibleScene,settings:{...visibleScene.settings,pageObjects:visibleScene.settings.pageObjects.map(item=>item.id===settings.selectedLayerId?{...item,pose:{...item.pose,zoom:zoomLevel(item.pose.zoom)+(80-zoomLevel(item.pose.zoom))*peek}}:item)}}:visibleScene;
-  const tabs=[{key:'phone',label:framed?'Phone':source?.kind==='video'?'Video':'Image',icon:<Icon name={framed?'device':source?.kind==='video'?'video':'image'}/>,disabled:!settings.pageObjects?.length},{key:'borders',label:'Borders',icon:<Icon name="borders"/>,disabled:!settings.pageObjects?.length},{key:'canvas',label:'Background',icon:<Icon name="background"/>},{key:'watermark',label:'Text',icon:<Icon name="text"/>},{key:'mark',label:'Watermark',icon:<Icon name="mark"/>},{key:'shadow',label:'Shadow',icon:<Icon name="shadow"/>,disabled:!settings.pageObjects?.length},{key:'more',label:'More',icon:<Icon name="more"/>}];
+  const tabs=[{key:'phone',label:framed?'Phone':source?.kind==='video'?'Video':'Image',icon:<Icon name={framed?'device':source?.kind==='video'?'video':'image'}/>,disabled:!settings.pageObjects?.length},{key:'borders',label:'Borders',icon:<Icon name="borders"/>,disabled:!settings.pageObjects?.length},{key:'canvas',label:'Background',icon:<Icon name="background"/>},{key:'watermark',label:'Text',icon:<Icon name="text"/>},{key:'tools',label:'Assets',icon:<Icon name="tools"/>},{key:'shadow',label:'Shadow',icon:<Icon name="shadow"/>,disabled:!settings.pageObjects?.length},{key:'more',label:'More',icon:<Icon name="more"/>}];
   const moreItems=[
     {key:'adjust',label:'Adjust',icon:<Icon name="adjust"/>,disabled:!hasSelectedObject,action:()=>{mutateProject(prior=>ensurePages(prior));switchControls('adjust');}},
     {key:'blur',label:'Blur',icon:<Icon name="blur"/>,action:openBlur},
     {key:'motion',label:'Effects',icon:<Icon name="motion"/>,disabled:!settings.pageObjects?.length,action:()=>openGroup('motion')},
     {key:'layers',label:'Layers',icon:<Icon name="layers"/>,action:()=>switchControls(null,'layers')},
-    {key:'tools',label:'Assets',icon:<Icon name="tools"/>,action:()=>setSheet('tools')},
+    {key:'mark',label:'Watermark',icon:<Icon name="mark"/>,action:()=>openGroup('mark')},
   ];
   const addItems=[
     {key:'media',label:'Photo or video',caption:video?'On top of the video':'From your gallery',icon:<Icon name="image"/>,action:()=>timeline?addTimeline('overlay'):chooseSource()},
@@ -691,6 +696,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   function openGroup(key){
     if(key==='showcase')return openShowcase();
     if(key==='watermark')return openText();
+    if(key==='tools')return setSheet('tools');
     if(key==='mark'){sequence.seek(current);return switchControls(null,'mark');}
     if((key==='phone'||key==='motion'||key==='shadow'||key==='borders')&&!hasSelectedObject){const first=currentPage?.objects.find(object=>!object.pose.hideDevice&&!object.pose.assetKind);if(first)mutateProject(prior=>selectObject(prior,first.id));}
     if(panel===key)return;

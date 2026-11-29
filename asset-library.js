@@ -1,20 +1,21 @@
 import {loadMedia} from './media.js';
 // Categories follow Keynote's shape library: pick a group at the top, then tap or drag a tile.
-export const assetGroups=[['camera','Camera'],['arrows','Arrows'],['marks','Marks'],['callouts','Callouts']];
+// Mockups dress the selected photo (or add an empty frame to fill); the rest are stickers.
+export const assetGroups=[['mockups','Mockups'],['arrows','Marks'],['camera','Camera'],['callouts','Callouts']];
 export const assetLibrary=[
-  {id:'phone',group:'hidden',name:'iPhone',frame:true,width:1206,height:2622},
+  {id:'phone',group:'mockups',name:'iPhone',frame:true,width:1206,height:2622},
   // Empty photo spot in a Look: takes the saved photo's proportions, shows a placeholder until filled.
   {id:'photo',group:'hidden',name:'Photo',frame:true,width:1000,height:1000},
   // A plain border around a photo (Borders tool): colour and thickness live on the pose.
   {id:'border',group:'hidden',name:'Border',frame:true,width:1000,height:1000},
-  {id:'browser',group:'hidden',name:'Browser',frame:true,width:1200,height:860},
   // Generic tablet and laptop: drawn as vectors, the screen takes the photo's own proportions.
-  {id:'tablet',group:'hidden',name:'Tablet',frame:true,width:1000,height:1300},
-  {id:'laptop',group:'hidden',name:'Laptop',frame:true,width:1400,height:900},
-  {id:'glass',group:'hidden',name:'Glass card',frame:true,width:900,height:650},
-  {id:'box',group:'hidden',name:'Rounded box',frame:true,width:800,height:800},
-  {id:'polaroid',group:'hidden',name:'Instant photo',frame:true,width:880,height:1060},
-  {id:'film',group:'hidden',name:'Film strip',frame:true,width:1200,height:820},
+  {id:'tablet',group:'mockups',name:'Tablet',frame:true,width:1000,height:1300},
+  {id:'laptop',group:'mockups',name:'Laptop',frame:true,width:1400,height:900},
+  {id:'browser',group:'mockups',name:'Browser',frame:true,width:1200,height:860},
+  {id:'glass',group:'mockups',name:'Glass card',frame:true,width:900,height:650},
+  {id:'box',group:'mockups',name:'Rounded box',frame:true,width:800,height:800},
+  {id:'polaroid',group:'mockups',name:'Instant photo',frame:true,width:880,height:1060},
+  {id:'film',group:'mockups',name:'Film strip',frame:true,width:1200,height:820},
   // Camera overlays: transparent stickers that sit over a screenshot or photo.
   {id:'recording',group:'camera',name:'Recording',width:900,height:1600,view:'0 0 90 160'},
   {id:'viewfinder',group:'camera',name:'Corners',width:1000,height:1000},
@@ -30,12 +31,12 @@ export const assetLibrary=[
   {id:'loop',group:'arrows',name:'Loop arrow',width:840,height:720,view:'0 0 140 120'},
   {id:'bend',group:'arrows',name:'Bent arrow',width:720,height:600,view:'0 0 120 100'},
   {id:'double',group:'arrows',name:'Double arrow',width:900,height:320,view:'0 0 180 64'},
-  {id:'circle',group:'marks',name:'Circle outline',width:700,height:700},
-  {id:'scribble',group:'marks',name:'Scribble',width:900,height:600,view:'0 0 150 100'},
-  {id:'underline',group:'marks',name:'Underline',width:900,height:200,view:'0 0 180 40'},
-  {id:'highlight',group:'marks',name:'Highlighter',width:900,height:240,view:'0 0 180 48'},
-  {id:'sparkle',group:'marks',name:'Sparkle',width:600,height:600},
-  {id:'burst',group:'marks',name:'Starburst',width:700,height:700},
+  {id:'circle',group:'arrows',name:'Circle outline',width:700,height:700},
+  {id:'scribble',group:'arrows',name:'Scribble',width:900,height:600,view:'0 0 150 100'},
+  {id:'underline',group:'arrows',name:'Underline',width:900,height:200,view:'0 0 180 40'},
+  {id:'highlight',group:'arrows',name:'Highlighter',width:900,height:240,view:'0 0 180 48'},
+  {id:'sparkle',group:'arrows',name:'Sparkle',width:600,height:600},
+  {id:'burst',group:'arrows',name:'Starburst',width:700,height:700},
   {id:'bubble',group:'callouts',name:'Speech bubble',width:910,height:700,view:'0 0 130 100'},
   {id:'notification',group:'callouts',name:'Notification',width:1000,height:300,view:'0 0 200 60'},
   {id:'rating',group:'callouts',name:'Five stars',width:1000,height:200,view:'0 0 250 50'},
