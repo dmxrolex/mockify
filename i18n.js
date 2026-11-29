@@ -1,6 +1,7 @@
 let language='en';
 export function setLanguage(value){language=value==='ru'?'ru':'en';document.documentElement.lang=language;}
 const ru={
+  'Earnings go here':'Сюда приходят выплаты',
   'in Gram':'в Gram',
   'Needed to withdraw':'Нужен для вывода',
   'You need at least {min} TON to withdraw':'Для вывода нужно минимум {min} TON','Earned':'Заработано','Unlocks {date}':'Откроется {date}','Locked {days} days':'Блокировка {days} дн.','No friends yet':'Пока нет друзей','Share your link — friends who join show up here.':'Поделитесь ссылкой — друзья появятся здесь.',

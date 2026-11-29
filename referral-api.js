@@ -140,6 +140,8 @@ export async function decideWithdrawal(env,withdrawalId,decision,now=Date.now())
 export async function adminChatIds(env){
   const ids=String(env.ADMIN_USER_IDS??'').split(',').map(v=>v.trim()).filter(v=>/^\d+$/.test(v));
   if(ids.length)return ids;
+  const pinned=await env.DB.prepare("SELECT value FROM app_cache WHERE key='owner_id'").first().catch(()=>null);
+  if(pinned)return [pinned.value];
   const names=String(env.ADMIN_USERNAMES??'DMX_ROLEX').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean);
   const rows=(await env.DB.prepare(`SELECT id FROM users WHERE lower(json_extract(profile,'$.username')) IN (${names.map(()=>'?').join(',')})`).bind(...names).all()).results;
   return rows.map(row=>String(row.id));

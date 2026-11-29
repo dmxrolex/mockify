@@ -47,7 +47,7 @@ export default function ReferralPage({telegram,botUsername}){
   const lang=document.documentElement.lang||'en',bot=botUsername||'Mockify_app';
   const [data,setData]=useState(null),[error,setError]=useState(''),[copied,setCopied]=useState(false),[busy,setBusy]=useState(''),[confirm,setConfirm]=useState(false),[notice,setNotice]=useState(''),[toast,setToast]=useState('');
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),2600);return()=>clearTimeout(timer);},[toast]);
-  const load=useCallback(()=>{setError('');call(telegram,{action:'overview'}).then(setData).catch(failure=>setError(t(failure.message)));},[telegram]);
+  const load=useCallback(()=>{setError('');call(telegram,{action:'overview'}).then(value=>{if(!value?.code)throw Error('Something went wrong. Please retry.');setData({...value,friends:value.friends??[],withdrawals:value.withdrawals??[]});}).catch(failure=>setError(t(failure.message)));},[telegram]);
   useEffect(load,[load]);
   if(!data)return <div className="page referral-page" aria-busy={!error}>{error?<div className="ref-error"><p>{error}</p><button type="button" onClick={load}>{t('Retry')}</button></div>:<div className="ref-skeleton"><i/><i/><i/></div>}</div>;
 
@@ -105,7 +105,7 @@ export default function ReferralPage({telegram,botUsername}){
 
     <div className="ref-wallet">
       <span className="ref-avatar is-wallet"><Glyph name="wallet"/></span>
-      <span className="ref-who"><strong>{data.wallet?data.wallet.slice(0,6)+'…'+data.wallet.slice(-6):t('No wallet connected')}</strong><small>{data.wallet?t('Withdrawals go here'):t('Needed to withdraw')}</small></span>
+      <span className="ref-who"><strong className={data.wallet?'ref-address':undefined} title={data.wallet??undefined}>{data.wallet?data.wallet.slice(0,6)+'…'+data.wallet.slice(-6):t('Earnings go here')}</strong></span>
       <button type="button" className={data.wallet?'ref-wallet-off':'ref-wallet-on'} disabled={busy==='wallet'} onClick={data.wallet?unlink:wallet}>{busy==='wallet'?<span className="ref-spinner" aria-hidden="true"/>:t(data.wallet?'Disconnect':'Connect')}</button>
     </div>
 

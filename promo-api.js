@@ -25,6 +25,21 @@ export function ensureSchema(env){
   return pending;
 }
 
+// The owner, as the server trusts it. With ADMIN_USER_IDS set, only those ids. Otherwise the
+// admin username is matched once and the account's numeric id is pinned from then on: a
+// username can be given up and claimed by someone else, an id can't.
+export async function isOwner(env,user){
+  const ids=String(env.ADMIN_USER_IDS??'').split(',').map(value=>value.trim()).filter(Boolean);
+  if(ids.length)return ids.includes(String(user?.id));
+  if(!user?.id)return false;
+  await ensureSchema(env);
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
+  const pinned=await env.DB.prepare("SELECT value FROM app_cache WHERE key='owner_id'").first();
+  if(pinned)return pinned.value===String(user.id);
+  if(!isAdmin(env,user))return false;
+  await env.DB.prepare("INSERT OR IGNORE INTO app_cache (key,value,updated_at) VALUES ('owner_id',?,?)").bind(String(user.id),Date.now()).run();
+  return (await env.DB.prepare("SELECT value FROM app_cache WHERE key='owner_id'").first())?.value===String(user.id);
+}
 export function isAdmin(env,user){
   const ids=String(env.ADMIN_USER_IDS??'').split(',').map(value=>value.trim()).filter(Boolean);
   if(ids.length)return ids.includes(String(user?.id));
