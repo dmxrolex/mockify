@@ -714,11 +714,11 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     {key:'mark',label:'Watermark',icon:<Icon name="mark"/>,action:()=>openGroup('mark')},
   ];
   const addItems=[
-    {key:'media',label:'Photo or video',caption:video?'On top of the video':'From your gallery',icon:<Icon name="image"/>,action:()=>timeline?addTimeline('overlay'):chooseSource()},
+    {key:'media',label:'Media',caption:video?'On top of the video':'From your gallery',icon:<Icon name="image"/>,action:()=>timeline?addTimeline('overlay'):chooseSource()},
     {key:'text',label:'Text',caption:'Title or caption',icon:<Icon name="text"/>,action:createText},
     ...(settings.pageObjects?[{key:'annotate',label:'Annotate',caption:'Arrows, steps, zoom',icon:<Icon name="annotate"/>,action:()=>switchControls(null,'callout')}]:[]),
-    {key:'asset',label:'Sticker',caption:'Shapes and art',icon:<Icon name="tools"/>,action:()=>setSheet('tools')},
-    ...(timeline?[{key:'clip',label:'Video clip',caption:'Adds to the end',icon:<Icon name="video"/>,action:()=>addTimeline('clip')}]:[]),
+    {key:'asset',label:'Assets',caption:'Mockups, shapes and art',icon:<Icon name="tools"/>,action:()=>setSheet('tools')},
+    ...(timeline?[{key:'clip',label:'Clip',caption:'Adds to the end',icon:<Icon name="video"/>,action:()=>addTimeline('clip')}]:[]),
   ];
   // The Telegram profile is ready before the Watermark sheet opens: one tap uses it.
   const [profileMark,setProfileMark]=useState(null);

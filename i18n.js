@@ -1,6 +1,7 @@
 let language='en';
 export function setLanguage(value){language=value==='ru'?'ru':'en';document.documentElement.lang=language;}
 const ru={
+  'Media':'Медиа','Clip':'Клип','Mockups, shapes and art':'Мокапы, фигуры и арт',
   'Aurora':'Аврора','Gold':'Золото','Neon':'Неон',
   'Earnings go here':'Сюда приходят выплаты',
   'in Gram':'в Gram',
