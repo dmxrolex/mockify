@@ -547,7 +547,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   }
   function addTimeline(kind){
     if(assetBusy)return;
-    if(kind==='clip'||kind==='overlay'){sequenceImport.current={kind,pageId:currentPage.id,start:current};sequenceInput.current.accept=kind==='clip'?'video/*':'image/*,video/*';sequenceInput.current.click();return;}
+    if(kind==='clip'||kind==='overlay'||kind==='media'){sequenceImport.current={kind,pageId:currentPage.id,start:current};sequenceInput.current.accept=kind==='clip'?'video/*':'image/*,video/*';sequenceInput.current.click();return;}
     if(kind==='text'){createText();return;}
     addSequenceEffect(kind);
   }
@@ -562,11 +562,14 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
         const before=sceneFor(prepared),track=timelineFor(before.settings,before.source),oldIds=new Set(pageFor(prepared).objects.map(o=>o.id));
         let next=appendItems(prepared,loaded,{overlay:true}),page=pageFor(next);
         const added=page.objects.filter(o=>!oldIds.has(o.id)),main=[...track.main],overlays=[...track.overlays];
-        for(const object of added){const media=next.items.find(i=>i.id===object.itemId).source,duration=media.kind==='video'?media.element.duration:Math.max(.1,timelineDuration(track)-request.start);
-          const entry={id:timelineId(),objectId:object.id,in:0,out:duration,volume:request.kind==='clip'?1:0};
-          if(request.kind==='clip')main.push(entry);else overlays.push({...entry,start:request.start});
+        // Media in the video editor: a video joins the end of the video as a clip; a photo goes on
+        // top of it at the playhead.
+        const kindOf=media=>request.kind==='media'?(media.kind==='video'?'clip':'overlay'):request.kind,kinds=new Map();
+        for(const object of added){const media=next.items.find(i=>i.id===object.itemId).source,kind=kindOf(media),duration=media.kind==='video'?media.element.duration:Math.max(.1,timelineDuration(track)-request.start);kinds.set(object.id,kind);
+          const entry={id:timelineId(),objectId:object.id,in:0,out:duration,volume:kind==='clip'?1:0};
+          if(kind==='clip')main.push(entry);else overlays.push({...entry,start:request.start});
         }
-        next={...next,pages:next.pages.map(pg=>pg.id===page.id?{...pg,objects:pg.objects.map(object=>{if(!added.some(o=>o.id===object.id))return object;const original=loaded.find(i=>i.id===object.itemId);return {...object,slot:{x:0,y:0,width:1,height:1},pose:{...object.pose,...presentationFor(original.source),autoLayout:false,...(request.kind==='overlay'?{scale:46}:{} )}};})}:pg)};next=changePage(next,{timeline:{...track,main,overlays},showcase:null});return next;
+        next={...next,pages:next.pages.map(pg=>pg.id===page.id?{...pg,objects:pg.objects.map(object=>{if(!added.some(o=>o.id===object.id))return object;const original=loaded.find(i=>i.id===object.itemId);return {...object,slot:{x:0,y:0,width:1,height:1},pose:{...object.pose,...presentationFor(original.source),autoLayout:false,...(kinds.get(object.id)==='overlay'?{scale:46}:{} )}};})}:pg)};next=changePage(next,{timeline:{...track,main,overlays},showcase:null});return next;
       });
     }catch(error){for(const item of loaded)releaseMedia(item.source);notify(error.message||'Could not open media');}finally{if(assetAlive.current)setAssetBusy(false);}
   }
@@ -714,11 +717,10 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     {key:'mark',label:'Watermark',icon:<Icon name="mark"/>,action:()=>openGroup('mark')},
   ];
   const addItems=[
-    {key:'media',label:'Photo or video',caption:video?'On top of the video':'From your gallery',icon:<Icon name="image"/>,action:()=>timeline?addTimeline('overlay'):chooseSource()},
+    {key:'media',label:'Media',caption:video?'Photos go on top, videos join the end':'Photos and videos from your gallery',icon:<Icon name="image"/>,action:()=>timeline?addTimeline('media'):chooseSource()},
     {key:'text',label:'Text',caption:'Title or caption',icon:<Icon name="text"/>,action:createText},
     ...(settings.pageObjects?[{key:'annotate',label:'Annotate',caption:'Arrows, steps, zoom',icon:<Icon name="annotate"/>,action:()=>switchControls(null,'callout')}]:[]),
-    {key:'asset',label:'Sticker',caption:'Shapes and art',icon:<Icon name="tools"/>,action:()=>setSheet('tools')},
-    ...(timeline?[{key:'clip',label:'Video clip',caption:'Adds to the end',icon:<Icon name="video"/>,action:()=>addTimeline('clip')}]:[]),
+    {key:'asset',label:'Assets',caption:'Mockups, shapes and art',icon:<Icon name="tools"/>,action:()=>setSheet('tools')},
   ];
   // The Telegram profile is ready before the Watermark sheet opens: one tap uses it.
   const [profileMark,setProfileMark]=useState(null);

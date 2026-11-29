@@ -70,7 +70,7 @@ export function AddSheet({items,onClose}){
   const dialog=useRef(null),choice=useRef(null);
   useLayoutEffect(()=>{dialog.current.showModal();dialog.current.querySelector('button')?.focus({preventScroll:true});},[]);
   return <dialog ref={dialog} className="add-sheet" closedby="any" aria-label={t('Add')} onClick={event=>dismissBackdrop(event,()=>dialog.current.close())} onClose={()=>{const action=choice.current;onClose();action?.();}}>
-    <div className="add-grid">{items.map(item=><button key={item.key} type="button" disabled={item.disabled} onClick={()=>{choice.current=item.action;dialog.current.close();}}><span>{item.icon}</span><strong>{t(item.label)}</strong>{item.caption&&<small>{t(item.caption)}</small>}</button>)}</div>
+    <div className="add-grid" style={{'--count':items.length}}>{items.map((item,index)=><button key={item.key} type="button" data-add={item.key} style={{'--i':index}} aria-label={item.caption?t(item.label)+'. '+t(item.caption):t(item.label)} disabled={item.disabled} onClick={()=>{hapticImpact('light');choice.current=item.action;dialog.current.close();}}><span className="add-tile">{item.icon}</span><strong>{t(item.label)}</strong></button>)}</div>
   </dialog>;
 }
 
