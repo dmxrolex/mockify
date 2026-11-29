@@ -673,6 +673,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const artboardScene=peek>.001&&visibleScene.settings.pageObjects?{...visibleScene,settings:{...visibleScene.settings,pageObjects:visibleScene.settings.pageObjects.map(item=>item.id===settings.selectedLayerId?{...item,pose:{...item.pose,zoom:zoomLevel(item.pose.zoom)+(80-zoomLevel(item.pose.zoom))*peek}}:item)}}:visibleScene;
   const tabs=[{key:'phone',label:framed?'Phone':source?.kind==='video'?'Video':'Image',icon:<Icon name={framed?'device':source?.kind==='video'?'video':'image'}/>,disabled:!settings.pageObjects?.length},{key:'borders',label:'Borders',icon:<Icon name="borders"/>,disabled:!settings.pageObjects?.length},{key:'canvas',label:'Background',icon:<Icon name="background"/>},{key:'watermark',label:'Text',icon:<Icon name="text"/>},{key:'tools',label:'Assets',icon:<Icon name="tools"/>},{key:'shadow',label:'Shadow',icon:<Icon name="shadow"/>,disabled:!settings.pageObjects?.length},{key:'more',label:'More',icon:<Icon name="more"/>}];
   const moreItems=[
+    ...(settings.pageObjects?[{key:'annotate',label:'Annotate',icon:<Icon name="annotate"/>,action:()=>switchControls(null,'callout')}]:[]),
     {key:'adjust',label:'Adjust',icon:<Icon name="adjust"/>,disabled:!hasSelectedObject,action:()=>{mutateProject(prior=>ensurePages(prior));switchControls('adjust');}},
     {key:'blur',label:'Blur',icon:<Icon name="blur"/>,action:openBlur},
     {key:'motion',label:'Effects',icon:<Icon name="motion"/>,disabled:!settings.pageObjects?.length,action:()=>openGroup('motion')},
