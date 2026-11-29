@@ -486,6 +486,8 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     ...(selectedCamera.preset?{zoom:Math.max(1,...cameraKeys.map(key=>key.zoom))}:{}),gesture:'none',focus:true
   }:null);
   function patchPlacement(patch){
+    // Touches and zoom points stay on the screen: a ring past the edge would be cut off mid-way.
+    patch=Object.fromEntries(Object.entries(patch).map(([key,value])=>['x','y','endX','endY'].includes(key)&&Number.isFinite(value)?[key,Math.max(.02,Math.min(.98,value))]:[key,value]));
     if(selectedMoment)patchSequence('gesture',selectedMoment.id,patch);
     else if(selectedCamera){
       const keys=cameraKeys.map(k=>selectedCamera.preset||k.id===selectedKeyframe?.id?{...k,...patch,id:k.id,time:k.time,zoom:k.zoom}:k);
@@ -497,7 +499,17 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     const previous=replace?(selectedMoment??selectedCamera):null;
     const parent=previous?owner:timelineTarget?.type==='overlay'&&owner&&targetObject&&current>=owner.start&&current<owner.start+owner.out-owner.in?owner:activeMain;
     if(!parent)return;
-    const sourceTime=previous?.time??Math.max(parent.in,Math.min(parent.out-.001,parent.in+current-parent.start)),id=previous?.id??timelineId();
+    let sourceTime=previous?.time??Math.max(parent.in,Math.min(parent.out-.001,parent.in+current-parent.start));const id=previous?.id??timelineId();
+    // Tap, Hold, Tap… in a row play one after another: a new effect starts where the touch (or
+    // zoom) already at the playhead ends, instead of stacking on the same instant.
+    if(!previous){
+      // A touch ring appears ~0.37 s before the finger lands; one at the clip's first frame would
+      // lose that and flash by. New touches start at least 0.45 s in.
+      if(kind!=='zoom'&&sourceTime<parent.in+.45&&parent.out-parent.in>1.2)sourceTime=parent.in+.45;
+      const same=kind==='zoom'?timeline.cameras.map(c=>({time:c.time,end:c.time+(c.duration??1.9),clipId:c.clipId})):timeline.gestures.map(g=>({time:g.time,end:g.time+(g.duration??.65),clipId:g.clipId}));
+      let moved=true;while(moved){moved=false;for(const item of same)if(item.clipId===parent.id&&item.time<=sourceTime+.01&&item.end>sourceTime+.01){sourceTime=item.end+.1;moved=true;}}
+      if(sourceTime>parent.out-.3){notify(t('No room after the last effect. Move the playhead to add one.'));return;}
+    }
     const position=point??(previous?{x:placementMoment?.x??.5,y:placementMoment?.y??.5}:{x:.5,y:.5});
     const gestures=timeline.gestures.filter(item=>item.id!==id),cameras=timeline.cameras.filter(item=>item.id!==id);
     const savedDuration=previous&&previous.gesture!=='tap'?previous.duration:undefined;
@@ -510,7 +522,8 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       const gesture={id,clipId:parent.id,time:sourceTime,gesture:kind,duration:Math.min(kind==='tap'?.65:Math.min(4,Math.max(.3,savedDuration??1)),parent.out-sourceTime),...position,endX:previous?.endX??position.x,endY:previous?.endY??(position.y>.25?position.y-.25:position.y+.25),...ringOf(previous??gestures.at(-1))};
       commitTimeline({...timeline,cameras,gestures:[...gestures,gesture]});setTimelineSelection({type:'gesture',id});setKeyframeId(null);
     }
-    sequence.seek(current);switchControls('showcase');return id;
+    // Show the new effect: the playhead goes to where it starts.
+    sequence.seek(previous?current:parent.start+sourceTime-parent.in);switchControls('showcase');return id;
   }
   function addTimeline(kind){
     if(assetBusy)return;
