@@ -1,6 +1,6 @@
 /* Callouts: invisible hit shapes over the drawing, round handles while selected. */
 .callout-layer { position:absolute; inset:0; pointer-events:none; }
-.callout-targets { position:absolute; inset:0; overflow:visible; pointer-events:none; }
+.callout-targets { position:absolute; inset:0; overflow:visible; pointer-events:none; touch-action:none; -webkit-user-select:none; user-select:none; }
 .callout-hit { fill:transparent; stroke:none; pointer-events:all; cursor:grab; touch-action:none; }
 .callout-hit.is-line { fill:none; stroke:transparent; pointer-events:stroke; }
 .callout-layer[data-dragging] .callout-hit { cursor:grabbing; }
@@ -46,3 +46,6 @@
 .editor.page[data-sheet="callout"] { grid-template-rows:minmax(100px,1fr) auto; }
 .editor.page[data-sheet="callout"] .control-sheet { padding:0; border:0; max-block-size:none; overflow:visible; background:none; }
 .editor[data-sheet="callout"] .editor-context-row { display:none; }
+.callout-delete { color:#ff453a; }
+.callout-delete .ios-setting-icon { background:#ff453a; color:#fff; }
+.callout-delete .ios-setting-icon svg { inline-size:18px; block-size:18px; }
