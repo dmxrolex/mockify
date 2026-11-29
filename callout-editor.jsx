@@ -24,12 +24,14 @@ export const calloutGlyphs={
 const Glyph=({name})=><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{calloutGlyphs[name]}</svg>;
 const fit=v=>Math.max(-.1,Math.min(1.1,v));
 
-function hitShape(g){
+function hitShape(g,width,height){
   const m=g.model;
   if(m.kind==='arrow'){const p=arrowPath(g);return <path d={`M${g.a.x} ${g.a.y}Q${p.control.x} ${p.control.y} ${g.b.x} ${g.b.y}`} className="callout-hit is-line" style={{strokeWidth:Math.max(28,g.stroke+18)}}/>;}
   if(m.kind==='step')return <circle cx={g.a.x} cy={g.a.y} r={Math.max(22,g.stepRadius)} className="callout-hit"/>;
   if(m.kind==='zoom')return <><circle data-part="lens" cx={g.b.x} cy={g.b.y} r={g.lens} className="callout-hit"/><circle data-part="source" cx={g.a.x} cy={g.a.y} r={Math.max(22,g.source)} className="callout-hit"/></>;
-  // Boxes and spotlights are grabbed by their edge, so whatever is inside stays tappable.
+  // A spotlight is its dimmed area: tap anywhere in the shade to select, move or delete it.
+  if(m.kind==='spotlight'){const r=g.rect;return <path d={`M0 0H${width}V${height}H0Z M${r.x} ${r.y}v${r.height}h${r.width}v${-r.height}Z`} fillRule="evenodd" className="callout-hit" style={{pointerEvents:'fill'}}/>;}
+  // Boxes are grabbed by their edge, so whatever is inside stays tappable.
   return <rect x={g.rect.x} y={g.rect.y} width={g.rect.width} height={g.rect.height} rx={8} className="callout-hit is-line" style={{strokeWidth:28}}/>;
 }
 
@@ -83,7 +85,7 @@ export function CalloutHandles({settings,update,onSelect}){
   const handle=(layer,part,x,y,label)=><button key={part} type="button" className={'callout-handle is-'+part} style={{left:x,top:y}} aria-label={t(label)} onPointerDown={event=>begin(event,layer,part)} onKeyDown={event=>nudge(event,layer,part)}><span/></button>;
   return <div ref={root} className="callout-layer" data-dragging={dragging||undefined}>
     {bounds.width>0&&callouts.map(({layer,index})=>{const g=calloutGeometry(layer,bounds.width,bounds.height);
-      return <svg key={layer.id} className="callout-targets" style={{zIndex:2+index*2}} width={bounds.width} height={bounds.height} aria-hidden="true" onPointerDown={event=>{const part=event.target.dataset.part;if(event.target.classList.contains('callout-hit'))begin(event,layer,part??'body');}}>{hitShape(g)}</svg>;})}
+      return <svg key={layer.id} className="callout-targets" style={{zIndex:2+index*2}} width={bounds.width} height={bounds.height} aria-hidden="true" onPointerDown={event=>{const part=event.target.dataset.part;if(event.target.classList.contains('callout-hit'))begin(event,layer,part??'body');}}>{hitShape(g,bounds.width,bounds.height)}</svg>;})}
     {selected&&bounds.width>0&&(()=>{const {layer}=selected,g=calloutGeometry(layer,bounds.width,bounds.height),m=g.model,name=calloutNames[m.kind];
       const handles=m.locked?[]:m.kind==='arrow'?[handle(layer,'a',g.a.x,g.a.y,'Move arrow start'),handle(layer,'b',g.b.x,g.b.y,'Move arrow tip')]
         :m.kind==='box'||m.kind==='spotlight'?[['nw',g.rect.x,g.rect.y],['ne',g.rect.x+g.rect.width,g.rect.y],['sw',g.rect.x,g.rect.y+g.rect.height],['se',g.rect.x+g.rect.width,g.rect.y+g.rect.height]].map(([part,x,y])=>handle(layer,part,x,y,'Resize '+name.toLowerCase()))
@@ -121,6 +123,7 @@ export function CalloutInspector({settings,update,onDone}){
         {m?.kind==='box'&&<><Switch label="Highlight fill" caption="Highlight" checked={!!m.fill} onChange={fill=>patch({fill})}/><Range label="Box thickness" caption="Thickness" min={2} max={16} value={m.width} onChange={width=>patch({width})}/></>}
         {m?.kind==='step'&&<><div className="text-switch-row callout-number"><span>{t('Number')}</span><span className="callout-stepper"><button type="button" aria-label={t('Previous number')} disabled={(m.n??1)<=1} onClick={()=>patch({n:Math.max(1,(m.n??1)-1)})}>−</button><output>{m.n??1}</output><button type="button" aria-label={t('Next number')} disabled={(m.n??1)>=99} onClick={()=>patch({n:Math.min(99,(m.n??1)+1)})}>+</button></span></div><Range label="Step size" caption="Size" min={12} max={48} value={m.size} onChange={size=>patch({size})}/></>}
         {m?.kind==='spotlight'&&<Range label="Dim the rest" caption="Dim" min={20} max={85} suffix="%" value={m.dim} onChange={dim=>patch({dim})}/>}
+        {m&&<button type="button" className="ios-setting-row callout-delete" onClick={()=>update({layers:sceneLayers(settings).filter(item=>item.id!==layer.id),selectedLayerId:null})}><span className="ios-setting-icon"><SelectionIcon name="trash"/></span><span>{t('Delete')+' '+t(calloutNames[m.kind]).toLowerCase()}</span></button>}
         {m?.kind==='zoom'&&<><Range label="Magnification" caption="Zoom" min={15} max={50} value={Math.round(m.zoom*10)} display={m.zoom.toFixed(1)+'×'} onChange={value=>patch({zoom:value/10})}/><Range label="Magnifier size" caption="Size" min={10} max={45} value={m.size} onChange={size=>patch({size})}/></>}
       </fieldset>
     </div>:<div className="text-colour-panel"><ColorPicker compact value={m?.color??'#ff3b30'} onChange={color=>patch({color})} onClose={()=>go('main')}/></div>}

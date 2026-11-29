@@ -1,3 +1,4 @@
+import {calloutNames} from './callout-model.js';
 import {captureCanvasGesture,releaseCanvasGesture} from './canvas-gesture.js';
 import {assetFor,assetPreview} from './asset-library.js';
 import { t } from './i18n.js';
@@ -69,7 +70,7 @@ export default function Layers({settings,update,onEdit,onDone,onLock,onSelectLay
     <div className="layers-heading"><button type="button" className="ios-text-back" aria-label={t("Back to editor controls")} onClick={onDone}><Icon name="back"/></button><h2>{t("Layers")}</h2><button type="button" className="ios-text-done" onClick={onDone}>{t("Done")}</button></div>
     <ol className="layer-list" ref={list}>{display.map((layer,index)=>{
       const type=layer.type==='device'?((settings.pageObjects?layer.device:settings.device)==='flat'?'image':'device'):layer.type;
-      const name=layer.type==='text'?layer.text||'Text':t(assetFor(layer.assetKind)?.name??(type==='image'?'Image':'Phone'));
+      const name=layer.type==='callout'?t(calloutNames[layer.kind]??'Annotate'):layer.type==='text'?layer.text||'Text':t(assetFor(layer.assetKind)?.name??(type==='image'?'Image':'Phone'));
       const object=settings.pageObjects?.find(item=>item.id===layer.id),locked=!!(object?object.pose.locked:layer.locked);
       return <li key={layer.id} data-id={layer.id} className={settings.selectedLayerId===layer.id?'is-selected':''} data-locked={locked||undefined}>
         <button type="button" className="layer-select" aria-label={layer.type==='text'?'Edit layer '+name:name+' layer'} onClick={()=>{hapticSelection();if(onSelectLayer&&settings.selectedLayerId!==layer.id){onSelectLayer(layer.id);return;}if(layer.type==='text'){update({layers,selectedLayerId:layer.id,textOverlay:null,watermark:'none'});onEdit('text');}else{update({selectedLayerId:layer.id});onEdit('image');}}}><span className={'layer-type '+type}>{layer.assetKind&&layer.assetKind!=='phone'?<img src={assetPreview(layer.assetKind)} alt=""/>:<Icon name={layer.assetKind==='phone'?'device':type==='text'?'text':type==='image'?'image':'device'}/>}</span><span>{name}</span></button>

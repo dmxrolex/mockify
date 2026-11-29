@@ -61,7 +61,7 @@ export function GroupPanel({label,chips,active,onChip,onBack,children}){
 export function MorePanel({items,onBack}){
   return <div className="group-panel more-panel" role="group" aria-label={t('More tools')}>
     <PanelHeader title="More" onBack={onBack} onDone={onBack}/>
-    <div className="more-grid">{items.map(item=><button key={item.key} type="button" data-tool={item.key} disabled={item.disabled} onClick={()=>{hapticSelection();item.action();}}><span>{item.icon}</span>{t(item.label)}</button>)}</div>
+    <div className="more-grid" style={{'--count':items.length}}>{items.map(item=><button key={item.key} type="button" data-tool={item.key} disabled={item.disabled} onClick={()=>{hapticSelection();item.action();}}><span>{item.icon}</span>{t(item.label)}</button>)}</div>
   </div>;
 }
 

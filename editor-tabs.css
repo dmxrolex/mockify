@@ -46,7 +46,8 @@
 .group-body .preview-zoom { inline-size:100%; max-inline-size:100%; min-block-size:76px; margin:0 auto; gap:10px; }
 @media(prefers-reduced-motion:no-preference) { .group-body { animation:group-body-in .3s var(--ease-out); } @keyframes group-body-in { from { opacity:0; translate:0 6px; } } }
 
-.more-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; padding:4px 8px; }
+.more-grid { display:grid; grid-template-columns:repeat(var(--count,5),minmax(0,1fr)); gap:2px; padding:4px 6px; }
+.more-grid button small,.more-grid button { overflow-wrap:anywhere; }
 .more-grid button { display:grid; justify-items:center; gap:6px; min-block-size:76px; padding:4px 0; border:0; background:none; color:#d1d1d6; font:500 11px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; touch-action:manipulation; }
 .more-grid span { display:grid; place-items:center; inline-size:50px; block-size:50px; border-radius:50%; background:var(--glass-fill),var(--glass-base); box-shadow:var(--glass-edge); transition:scale .22s var(--spring); }
 .more-grid svg { inline-size:24px; block-size:24px; stroke-width:1.6; }
