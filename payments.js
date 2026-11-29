@@ -52,19 +52,31 @@ async function support(env,message){const user=String(message.from.id),id='messa
 // file_id Telegram returns, so later /start messages upload nothing. A START_VIDEO_FILE_ID
 // variable makes that permanent across Worker restarts. Falls back to the text welcome.
 let startAnimation=null,startPack,packCheckedAt=0;
-// The premium welcome emoji, read once from the pack (retried hourly if Telegram refuses).
+// Workers forget memory between requests often, so the video's Telegram file_id and the emoji
+// pack are also kept in D1. Without them every /start made Telegram download and re-process the
+// video from our URL and asked Telegram for the emoji pack again, which is what made it slow.
+const ready=new WeakMap();
+function cacheTable(env){let pending=ready.get(env.DB);if(!pending){pending=env.DB.prepare('CREATE TABLE IF NOT EXISTS app_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run().catch(error=>{ready.delete(env.DB);throw error;});ready.set(env.DB,pending);}return pending;}
+async function readCache(env,key){try{await cacheTable(env);return await env.DB.prepare('SELECT value,updated_at FROM app_cache WHERE key=?').bind(key).first();}catch{return null;}}
+async function writeCache(env,key,value){try{await cacheTable(env);await env.DB.prepare('INSERT INTO app_cache (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').bind(key,value,Date.now()).run();}catch{}}
+const VIDEO_KEY='start_video:'+START_VIDEO,PACK_KEY='start_pack';
+// The premium welcome emoji: from memory, else D1 (a day), else Telegram (retried hourly if it refuses).
 async function welcomeEmoji(env){
   if(startPack!==undefined&&(startPack||Date.now()-packCheckedAt<3600000))return startPack;
+  const stored=await readCache(env,PACK_KEY);
+  if(stored&&Date.now()-stored.updated_at<86400000){try{startPack=JSON.parse(stored.value);packCheckedAt=Date.now();return startPack;}catch{}}
   packCheckedAt=Date.now();
-  try{const set=await bot(env,'getStickerSet',{name:env.START_EMOJI_PACK||START_EMOJI_PACK});const pack=packEmoji(set?.stickers);startPack=Object.keys(pack).length?pack:null;}catch{startPack=null;}
+  try{const set=await bot(env,'getStickerSet',{name:env.START_EMOJI_PACK||START_EMOJI_PACK});const pack=packEmoji(set?.stickers);startPack=Object.keys(pack).length?pack:null;if(startPack)await writeCache(env,PACK_KEY,JSON.stringify(startPack));}catch{startPack=stored?JSON.parse(stored.value):null;}
   return startPack;
 }
 export async function sendStart(env,message){
-  const url=new URL(START_VIDEO,env.PAYMENTS_BASE_URL).href,pack=await welcomeEmoji(env);
+  const url=new URL(START_VIDEO,env.PAYMENTS_BASE_URL).href;
+  const [pack,stored]=await Promise.all([welcomeEmoji(env),startAnimation||env.START_VIDEO_FILE_ID?null:readCache(env,VIDEO_KEY)]);
+  if(stored?.value)startAnimation??=stored.value;
   // With the premium emoji first; if Telegram rejects them, the same welcome with plain emoji.
   for(const emoji of pack?[pack,null]:[null]){
     for(const animation of [...new Set([env.START_VIDEO_FILE_ID,startAnimation,url].filter(Boolean))]){
-      try{const sent=await bot(env,'sendAnimation',startReply(message,env.PAYMENTS_BASE_URL,animation,emoji));startAnimation=sent?.animation?.file_id??sent?.document?.file_id??startAnimation;return;}catch{}
+      try{const sent=await bot(env,'sendAnimation',startReply(message,env.PAYMENTS_BASE_URL,animation,emoji));const id=sent?.animation?.file_id??sent?.document?.file_id;if(id&&id!==startAnimation){startAnimation=id;if(!env.START_VIDEO_FILE_ID)await writeCache(env,VIDEO_KEY,id);}return;}catch{if(animation===startAnimation&&animation!==url){startAnimation=null;}}
     }
     try{await bot(env,'sendMessage',startReply(message,env.PAYMENTS_BASE_URL,undefined,emoji));return;}catch(error){if(!emoji)throw error;}
   }
@@ -89,7 +101,7 @@ async function webhook(request,env){
     else if(message?.from?.id&&message.chat?.type==='private'&&frameableMedia(message)){const reply=await frameReply(message,env);if(reply)await bot(env,'sendMessage',reply);}
     else if(message?.from?.id&&message.chat?.type==='private'&&typeof message.text==='string'){
       const start=/^\/start(?:@([a-z0-9_]+))?(?:\s|$)/i.exec(message.text);
-      if(start&&(!start[1]||start[1].toLowerCase()===env.TELEGRAM_BOT_USERNAME?.toLowerCase())){try{await recordBotUser(env,message.from);const param=message.text.split(/\s+/)[1];if(param)await attributeReferral(env,String(message.from.id),param);}catch{}await sendStart(env,message);}
+      if(start&&(!start[1]||start[1].toLowerCase()===env.TELEGRAM_BOT_USERNAME?.toLowerCase())){const record=(async()=>{try{await recordBotUser(env,message.from);const param=message.text.split(/\s+/)[1];if(param)await attributeReferral(env,String(message.from.id),param);}catch{}})();await sendStart(env,message);await record;}
       else if(/^\/paysupport(?:@\w+)?(?:\s|$)/.test(message.text)){await support(env,message);await bot(env,'sendMessage',{chat_id:message.chat.id,text:'Payment support request received. Reply here with your issue and payment receipt so the Mockify team can review it.'});}
       else {const ticket=await env.DB.prepare('SELECT id FROM payment_support WHERE user_id=? LIMIT 1').bind(String(message.from.id)).first();if(ticket)await support(env,message);}
     }
