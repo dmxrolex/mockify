@@ -19,7 +19,7 @@ export const terms={
         'Mockify stars work only inside Mockify. They have no cash value and cannot be transferred, sold or withdrawn.',
       ]],
       ['Premium',[
-        'Premium is a single payment for 1, 2 or 3 months. It does not renew automatically. Buying it again while it is active extends your end date.',
+        'Premium is a single payment for 1, 3 or 5 months. It does not renew automatically. Buying it again while it is active extends your end date.',
         'While Premium is active, exports are free and drafts are unlimited.',
       ]],
       ['Refunds',[
@@ -60,7 +60,7 @@ export const terms={
         'Звёзды Mockify действуют только в Mockify. Они не имеют денежной стоимости, их нельзя передать, продать или вывести.',
       ]],
       ['Premium',[
-        'Premium — разовый платёж за 1, 2 или 3 месяца без автопродления. Повторная покупка во время действия продлевает срок.',
+        'Premium — разовый платёж за 1, 3 или 5 месяцев без автопродления. Повторная покупка во время действия продлевает срок.',
         'Пока Premium активен, экспорт бесплатный, а черновики не ограничены.',
       ]],
       ['Возвраты',[
