@@ -1,14 +1,16 @@
 // Refer & earn: your TON earnings on top, your link with Copy and Share, the friends you
 // brought, and withdrawals to your own wallet (TON Connect). One request loads the page.
 import React,{useCallback,useEffect,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {t} from './i18n.js';
 import {connectWallet,disconnectWallet} from './ton-wallet.js';
+import AnimatedSticker from './animated-sticker.jsx';
 import './referral-page.css';
 
 const haptic=type=>{try{const h=window.Telegram?.WebApp?.HapticFeedback;type==='success'||type==='error'?h?.notificationOccurred?.(type):h?.impactOccurred?.('light');}catch{}};
 // Outside Telegram (the dev server) the page shows sample numbers so it can be designed.
-const demo={code:'demo123',share:.25,holdDays:21,minWithdraw:1,starUsd:.013,tonUsd:2.6,available:150,pending:325,total:1475,nextUnlock:Date.now()+6*86400000,friendCount:3,wallet:null,
-  friends:[{name:'Alex K.',earned:750,pending:250,purchases:3},{name:'Maria',earned:500,pending:75,purchases:2},{name:'Sam',earned:0,pending:0,purchases:0}],
+const demo={code:'demo123',share:.25,holdDays:21,minWithdraw:1,starUsd:.013,tonUsd:2.6,available:150,pending:325,total:1475,nextUnlock:Date.now()+6*86400000,friendCount:0,wallet:null,
+  friends:[],
   withdrawals:[{id:'w1',ton:2.4,status:'paid',createdAt:Date.now()-9*86400000,address:'UQBx…7f3c'}]};
 
 async function call(telegram,body){
@@ -37,7 +39,8 @@ const day=(ms,lang)=>new Intl.DateTimeFormat(lang==='ru'?'ru-RU':'en-GB',{day:'n
 
 export default function ReferralPage({telegram,botUsername}){
   const lang=document.documentElement.lang||'en',bot=botUsername||'Mockify_app';
-  const [data,setData]=useState(null),[error,setError]=useState(''),[copied,setCopied]=useState(false),[busy,setBusy]=useState(''),[confirm,setConfirm]=useState(false),[notice,setNotice]=useState('');
+  const [data,setData]=useState(null),[error,setError]=useState(''),[copied,setCopied]=useState(false),[busy,setBusy]=useState(''),[confirm,setConfirm]=useState(false),[notice,setNotice]=useState(''),[toast,setToast]=useState('');
+  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),2600);return()=>clearTimeout(timer);},[toast]);
   const load=useCallback(()=>{setError('');call(telegram,{action:'overview'}).then(setData).catch(failure=>setError(t(failure.message)));},[telegram]);
   useEffect(load,[load]);
   if(!data)return <div className="page referral-page" aria-busy={!error}>{error?<div className="ref-error"><p>{error}</p><button type="button" onClick={load}>{t('Retry')}</button></div>:<div className="ref-skeleton"><i/><i/><i/></div>}</div>;
@@ -56,6 +59,7 @@ export default function ReferralPage({telegram,botUsername}){
   }
   async function unlink(){setBusy('wallet');await disconnectWallet(bot);try{await call(telegram,{action:'wallet',address:null});setData(d=>({...d,wallet:null}));}catch{}setBusy('');setConfirm(false);}
   async function withdraw(){
+    if(!canWithdraw){haptic('error');setToast(t('You need at least {min} TON to withdraw').replace('{min}',data.minWithdraw));return;}
     if(!data.wallet){const address=await wallet();if(!address)return;}
     if(!confirm){haptic();setConfirm(true);return;}
     setBusy('withdraw');setNotice('');
@@ -63,18 +67,14 @@ export default function ReferralPage({telegram,botUsername}){
     catch(failure){haptic('error');setNotice(t(failure.message));setConfirm(false);load();}
     finally{setBusy('');}
   }
-  const hint=hasPendingWithdrawal?t('Your withdrawal is on its way')
-    :canWithdraw?null
-    :pending>0&&data.nextUnlock?t('Next {amount} TON unlocks {date}').replace('{amount}',tonText(pending)).replace('{date}',day(data.nextUnlock,lang))
-    :t('Withdraw from {min} TON').replace('{min}',data.minWithdraw);
+  const hint=hasPendingWithdrawal?t('Your withdrawal is on its way'):null;
 
   return <div className="page referral-page">
-    <section className="ref-hero" aria-labelledby="ref-available">
+    <section className="ref-hero" aria-label={t('Available')+' '+(available==null?'':tonText(available))+' TON'}>
       <span className="ref-hero-glow" aria-hidden="true"/>
-      <span className="ref-label" id="ref-available">{t('Available')}</span>
-      <div className="ref-amount"><TonLogo/><strong>{available==null?'—':tonText(available)}</strong><span>TON</span></div>
-      <div className="ref-sub">{available!=null&&<span>≈ ${(available*data.tonUsd).toFixed(2)}</span>}{pending>0&&<span className="ref-pending"><Glyph name="lock"/>{tonText(pending)} TON {t('pending')}</span>}</div>
-      <button type="button" className="ref-withdraw" data-confirm={confirm||undefined} disabled={!canWithdraw||hasPendingWithdrawal||!!busy} aria-busy={busy==='withdraw'} onClick={withdraw}>
+      <div className="ref-amount"><TonLogo/><strong>{available==null?'—':tonText(available)}</strong></div>
+      {available!=null&&<div className="ref-sub"><span>≈ ${(available*data.tonUsd).toFixed(2)}</span></div>}
+      <button type="button" className="ref-withdraw" data-confirm={confirm||undefined} data-short={!canWithdraw||undefined} disabled={hasPendingWithdrawal||!!busy} aria-busy={busy==='withdraw'} onClick={withdraw}>
         {busy==='withdraw'?<span className="ref-spinner" aria-hidden="true"/>:null}
         {confirm?t('Send {amount} TON to {wallet}').replace('{amount}',tonText(available)).replace('{wallet}',data.wallet.slice(0,4)+'…'+data.wallet.slice(-4)):t('Withdraw')}
       </button>
@@ -93,29 +93,31 @@ export default function ReferralPage({telegram,botUsername}){
 
     <section className="ref-stats" aria-label={t('Your stats')}>
       <div><strong>{data.friendCount}</strong><span>{t('Friends')}</span></div>
-      <div><strong>{total==null?'—':tonText(total)}</strong><span>{t('Earned, TON')}</span></div>
-      <div><strong>{data.holdDays}</strong><span>{t('Days to unlock')}</span></div>
+      <div><strong><TonLogo className="ton-logo ref-stat-icon"/>{total==null?'—':tonText(total)}</strong><span>{t('Earned')}</span></div>
+      <div><strong><span className="ref-stat-lock"><Glyph name="lock"/></span>{pending==null?'—':tonText(pending)}</strong><span>{pending>0&&data.nextUnlock?t('Unlocks {date}').replace('{date}',day(data.nextUnlock,lang)):t('Locked {days} days').replace('{days}',data.holdDays)}</span></div>
     </section>
 
-    <h3 className="ref-heading">{t('Friends')}</h3>
-    {data.friends.length?<ul className="ref-list">{data.friends.map((friend,i)=><li key={i}>
-      <span className="ref-avatar" style={{'--hue':(friend.name.charCodeAt(0)*47)%360}}>{friend.name[0]}</span>
-      <span className="ref-who"><strong>{friend.name}</strong><small>{friend.purchases?t('{count} purchases').replace('{count}',friend.purchases):t('No purchases yet')}</small></span>
-      <span className="ref-earned"><strong>{friend.earned?'+'+tonText(toTon(friend.earned)):'—'}</strong>{friend.pending>0&&<small>{tonText(toTon(friend.pending))} {t('pending')}</small>}</span>
-    </li>)}</ul>:<p className="ref-empty">{t('Friends who open Mockify with your link show up here.')}</p>}
-
-    {data.withdrawals.length>0&&<><h3 className="ref-heading">{t('Withdrawals')}</h3><ul className="ref-list">{data.withdrawals.map(w=><li key={w.id}>
-      <span className="ref-avatar is-ton"><TonLogo/></span>
-      <span className="ref-who"><strong>{tonText(w.ton)} TON</strong><small>{day(w.createdAt,lang)} · {w.address.slice(0,4)}…{w.address.slice(-4)}</small></span>
-      <span className={'ref-status is-'+w.status}>{t({pending:'Processing',paid:'Sent',rejected:'Declined'}[w.status])}</span>
-    </li>)}</ul></>}
-
-    <h3 className="ref-heading">{t('Wallet')}</h3>
     <div className="ref-wallet">
       <span className="ref-avatar is-wallet"><Glyph name="wallet"/></span>
-      <span className="ref-who"><strong>{data.wallet?data.wallet.slice(0,6)+'…'+data.wallet.slice(-6):t('No wallet connected')}</strong><small>{data.wallet?t('Withdrawals go here'):t('Connect to withdraw your TON')}</small></span>
+      <span className="ref-who"><strong>{data.wallet?data.wallet.slice(0,6)+'…'+data.wallet.slice(-6):t('No wallet connected')}</strong><small>{data.wallet?t('Withdrawals go here'):t('Needed to withdraw')}</small></span>
       <button type="button" className={data.wallet?'ref-wallet-off':'ref-wallet-on'} disabled={busy==='wallet'} onClick={data.wallet?unlink:wallet}>{busy==='wallet'?<span className="ref-spinner" aria-hidden="true"/>:t(data.wallet?'Disconnect':'Connect')}</button>
     </div>
-    {data.tonUsd&&<p className="ref-rate">1 TON ≈ ${data.tonUsd.toFixed(2)} · {t('TON values follow the live price')}</p>}
+
+    {data.friends.length?<ul className="ref-list" aria-label={t('Friends')}>{data.friends.map((friend,i)=><li key={i}>
+      <span className="ref-avatar" style={{'--hue':(friend.name.charCodeAt(0)*47)%360}}>{friend.name[0]}</span>
+      <span className="ref-who"><strong>{friend.name}</strong><small>{friend.purchases?t('{count} purchases').replace('{count}',friend.purchases):t('No purchases yet')}</small></span>
+      <span className="ref-earned"><strong>{friend.earned?'+'+tonText(toTon(friend.earned)):'—'}</strong>{friend.pending>0&&<small><Glyph name="lock"/>{tonText(toTon(friend.pending))}</small>}</span>
+    </li>)}</ul>:<div className="ref-empty">
+      <AnimatedSticker slot="sent" className="ref-duck" fallback={<span className="ref-duck"/>}/>
+      <strong>{t('No friends yet')}</strong>
+      <span>{t('Share your link — friends who join show up here.')}</span>
+    </div>}
+
+    {data.withdrawals.length>0&&<ul className="ref-list" aria-label={t('Withdrawals')}>{data.withdrawals.map(w=><li key={w.id}>
+      <span className="ref-avatar is-ton"><TonLogo/></span>
+      <span className="ref-who"><strong>{tonText(w.ton)}</strong><small>{day(w.createdAt,lang)} · {w.address.slice(0,4)}…{w.address.slice(-4)}</small></span>
+      <span className={'ref-status is-'+w.status}>{t({pending:'Processing',paid:'Sent',rejected:'Declined'}[w.status])}</span>
+    </li>)}</ul>}
+    {toast&&createPortal(<div className="ref-toast" role="status">{toast}</div>,document.body)}
   </div>;
 }

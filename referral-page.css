@@ -81,3 +81,23 @@
   .ref-spinner { animation:ref-spin .8s linear infinite; } @keyframes ref-spin { to { rotate:360deg; } }
   .ref-skeleton i { animation:ref-pulse 1.2s ease-in-out infinite alternate; } @keyframes ref-pulse { to { opacity:.5; } }
 }
+
+/* Stats with icons instead of unit words; the locked amount shows when it unlocks. */
+.ref-stats strong { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.ref-stats .ref-stat-icon { inline-size:20px; block-size:20px; flex:none; }
+.ref-stat-lock { display:grid; place-items:center; flex:none; inline-size:20px; block-size:20px; border-radius:50%; background:#ff9f0a2e; color:#ffb340; }
+.ref-stat-lock svg { inline-size:12px; block-size:12px; stroke-width:2.4; }
+.ref-earned small { display:inline-flex; align-items:center; gap:3px; }
+.ref-earned small svg { inline-size:11px; block-size:11px; stroke-width:2.4; }
+.ref-withdraw[data-short]:not([data-confirm]) { background:#ffffffd9; }
+
+/* No friends yet: a duck sending a paper plane, one line, no heading. */
+.ref-empty { display:grid; justify-items:center; gap:4px; padding:18px 18px 20px; text-align:center; }
+.ref-empty .ref-duck { display:block; inline-size:96px; block-size:96px; margin-block-end:4px; }
+.ref-empty .ref-duck svg { inline-size:100% !important; block-size:100% !important; stroke:none; }
+.ref-empty strong { color:#f5f5f7; font-size:17px; font-weight:650; }
+.ref-empty span { color:#8e8e93; font-size:14px; }
+
+/* Floating note (e.g. below the withdrawal minimum), above the Telegram safe area. */
+.ref-toast { position:fixed; inset-inline:16px; inset-block-end:calc(20px + var(--safe-bottom,0px)); z-index:50; max-inline-size:420px; margin-inline:auto; padding:13px 16px; border-radius:16px; background:#2c2c2ef2; box-shadow:0 10px 30px #0008; color:#fff; font-size:15px; font-weight:600; text-align:center; -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); }
+@media(prefers-reduced-motion:no-preference) { .ref-toast { animation:ref-toast-in .32s cubic-bezier(.2,.8,.2,1); } @keyframes ref-toast-in { from { translate:0 16px; opacity:0; } } }
