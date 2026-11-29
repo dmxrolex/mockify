@@ -1,6 +1,7 @@
 let language='en';
 export function setLanguage(value){language=value==='ru'?'ru':'en';document.documentElement.lang=language;}
 const ru={
+  'No room after the last effect. Move the playhead to add one.':'После последнего эффекта нет места. Переместите курсор, чтобы добавить.',
   'Fit to canvas':'Вписать в холст','Whole image':'Целиком','Fill canvas':'Заполнить холст','Edge to edge':'Без полей',
   'You’ve used today’s 10 background removals. More tomorrow.':'Вы использовали 10 удалений фона на сегодня. Завтра будут новые.','Background removal is busy this month. Try again later.':'Удаление фона сейчас перегружено. Попробуйте позже.','Open Mockify in Telegram to remove backgrounds':'Откройте Mockify в Telegram, чтобы удалять фон','No connection. Check your internet and try again.':'Нет соединения. Проверьте интернет и попробуйте снова.','This photo is too large':'Фото слишком большое','Background removal is not set up yet.':'Удаление фона ещё не настроено.',
   'Mockups':'Мокапы','Assets':'Ассеты',
