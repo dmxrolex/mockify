@@ -1,6 +1,7 @@
 let language='en';
 export function setLanguage(value){language=value==='ru'?'ru':'en';document.documentElement.lang=language;}
 const ru={
+  'Aurora':'Аврора','Gold':'Золото','Neon':'Неон',
   'Earnings go here':'Сюда приходят выплаты',
   'in Gram':'в Gram',
   'Needed to withdraw':'Нужен для вывода',

@@ -4,24 +4,25 @@ import React,{useEffect,useState} from 'react';
 import {t} from './i18n.js';
 import {hapticSelection} from './haptics.js';
 import {PanelHeader} from './tune-panel.jsx';
-import {borderColours} from './asset-library.js';
+import {borderSwatches} from './asset-library.js';
 import {borderChoice} from './page-model.js';
 import './border-panel.css';
 
 // Slim by default, like the border new photos get; up to a bold 10.
 const DEFAULT_WIDTH=1.5,MAX_WIDTH=10;
-const plain=[['white','White'],['black','Black'],['cream','Cream'],['line','Line']];
+const plain=[['white','White'],['black','Black'],['glass','Glass'],['aurora','Aurora'],['gold','Gold'],['neon','Neon']];
 
 function Swatch({style}){
-  if(style==='line')return <span className="border-face is-line"><i/></span>;
-  return <span className="border-face" style={{'--border':borderColours[style]}}><i/></span>;
+  return <span className={'border-face is-'+style} style={{'--border':borderSwatches[style]}}><i/></span>;
 }
 
 export default function BorderInspector({settings,disabled,onChoose,onDone}){
-  const current=borderChoice(disabled?null:settings),isPlain=plain.some(([key])=>key===current);
+  const current=borderChoice(disabled?null:settings),isPlain=['cream','line',...plain.map(([key])=>key)].includes(current);
   const [width,setWidth]=useState(settings.borderWidth??DEFAULT_WIDTH);
   useEffect(()=>{setWidth(settings.borderWidth??DEFAULT_WIDTH);},[settings.borderWidth,settings.selectedLayerId]);
-  const choose=key=>{if(key===current)return;hapticSelection();onChoose(key,isPlain||plain.some(([k])=>k===key)?width:undefined);};
+  // The decorative styles need some width to show; from a slim border they start at 4.
+  const fancy=['glass','aurora','gold','neon'];
+  const choose=key=>{if(key===current)return;hapticSelection();let next=width;if(fancy.includes(key)&&width<3){next=4;setWidth(4);}onChoose(key,isPlain||plain.some(([k])=>k===key)?next:undefined);};
   const option=(key,label,face)=><button key={key} type="button" className="polished-option border-option" role="radio" aria-checked={current===key} aria-pressed={current===key} onClick={()=>choose(key)}>{face}<small>{t(label)}</small></button>;
   return <section className="border-panel" aria-label={t('Borders')}>
     <PanelHeader title="Borders" onBack={onDone} onDone={onDone}/>
