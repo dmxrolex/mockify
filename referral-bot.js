@@ -1,6 +1,6 @@
 // Bot messages for the referral program: the owner's withdrawal request (copyable address,
 // amount, a one-tap wallet link, Sent / Reject) and the short notes people receive.
-import {formatTon,starsToTon,tonUsd,adminChatIds,decideWithdrawal} from './referral-api.js';
+import {formatTon,starsToTon,tonUsd,adminChatIds,decideWithdrawal,reverseReferral} from './referral-api.js';
 import {isAdmin} from './promo-api.js';
 
 const escape=text=>String(text??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
@@ -67,4 +67,18 @@ export async function notifyReferrer(env,bot,credit){
   const what=credit.kind==='premium'?'Premium':'stars';
   const text=`💎 ${escape(credit.name)} bought ${what} — you earned <b>${rate?formatTon(ton)+' TON':credit.reward+' ⭐'}</b>.\nIt unlocks on ${date(credit.availableAt)}.`;
   await bot(env,'sendMessage',{chat_id:credit.referrerId,text,parse_mode:'HTML'});
+}
+
+// A refunded purchase: reverse its 25%, keep the owner's withdrawal message accurate, and tell
+// the referrer in one line.
+export async function handleReferralRefund(env,bot,chargeId){
+  const result=await reverseReferral(env,chargeId);if(!result)return null;
+  if(result.withdrawal){
+    const w=result.withdrawal,profile=await profileOf(env,w.user_id);let messages=[];try{messages=JSON.parse(w.messages??'[]');}catch{}
+    const text=withdrawalText(w,profile,w.status==='rejected'?'rejected':undefined)+(w.status==='rejected'?'\n\n<i>Cancelled: a referred purchase was refunded.</i>':'\n\n<i>Reduced: a referred purchase was refunded.</i>');
+    for(const message of messages)await bot(env,'editMessageText',{...message,text,parse_mode:'HTML',link_preview_options:{is_disabled:true},...(w.status==='pending'?{reply_markup:keyboard(w)}:{})}).catch(()=>{});
+  }
+  const rate=await tonUsd(env).catch(()=>null),amount=rate?formatTon(starsToTon(result.reward,env,rate))+' TON':result.reward+' ⭐';
+  await bot(env,'sendMessage',{chat_id:result.referrerId,text:`A friend’s purchase was refunded, so its ${amount} referral reward was removed.`}).catch(()=>{});
+  return result;
 }
