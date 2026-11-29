@@ -5,7 +5,7 @@ import {startReply,START_VIDEO,START_EMOJI_PACK,packEmoji} from './bot-messages.
 import {recordBotUser} from './promo-api.js';
 import {discountFor,discountedStars} from './promo-model.js';
 import {creditReferral,attributeReferral} from './referral-api.js';
-import {handleWithdrawalCallback,notifyReferrer} from './referral-bot.js';
+import {handleWithdrawalCallback,notifyReferrer,handleReferralRefund} from './referral-bot.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export function productFor(id){const pack=creditPacks.find(pack=>pack.id===id);if(pack)return {id,kind:'credits',credits:pack.credits,months:0,stars:pack.stars,title:pack.credits+' Mockify Stars',description:pack.bonus?`${pack.credits-pack.bonus} stars + ${pack.bonus} bonus stars.`:`${pack.credits} stars for photo and video exports.`};const offer=subscriptionOffers.find(offer=>'premium-'+offer.months===id);return offer?{id,kind:'premium',credits:0,months:offer.months,stars:offer.stars,title:'Mockify Premium',description:`${offer.months} month${offer.months===1?'':'s'} of unlimited exports and drafts. One-time payment, no automatic renewal.`}:null;}
 export async function bot(env,method,body){const response=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(7000)}),data=await response.json();if(!response.ok||!data.ok)throw new Error('Telegram payment service unavailable. Please retry.');return data.result;}
@@ -46,6 +46,21 @@ export async function applyPayment(env,order,chargeId,paidAt=Date.now()){
     const result=await env.DB.batch(statements);if(result[0].meta.changes)return true;
   }
   throw new Error('Payment is awaiting account confirmation.');
+}
+// A refunded Stars payment (Telegram sends the bot a refunded_payment message whenever one is
+// refunded) takes back what it bought, once: the stars (never below zero, since some may
+// already be spent) or the Premium months it added. Then the referral reward is reversed.
+export async function applyRefund(env,chargeId,now=Date.now()){
+  const receipt=await env.DB.prepare('SELECT order_id FROM payment_receipts WHERE charge_id=? AND applied=1').bind(String(chargeId)).first();if(!receipt)return null;
+  const order=await env.DB.prepare('SELECT * FROM payment_orders WHERE id=?').bind(receipt.order_id).first();if(!order)return null;
+  const marked=await env.DB.prepare("UPDATE payment_orders SET status='refunded' WHERE id=? AND status='paid'").bind(order.id).run();
+  if(!marked.meta.changes)return {already:true,order};
+  if(order.kind==='credits')await env.DB.prepare('UPDATE users SET credits=MAX(0,credits-?) WHERE id=?').bind(order.credits,order.user_id).run();
+  else{
+    const user=await env.DB.prepare('SELECT subscription_expires_at FROM users WHERE id=?').bind(order.user_id).first(),current=Number(user?.subscription_expires_at)||0;
+    if(current>now){const next=extendMonths(current,-order.months);await env.DB.prepare('UPDATE users SET subscription_expires_at=? WHERE id=?').bind(next>now?next:now,order.user_id).run();}
+  }
+  return {order};
 }
 async function support(env,message){const user=String(message.from.id),id='message-'+message.chat.id+'-'+message.message_id;await env.DB.prepare('INSERT OR IGNORE INTO payment_support(id,user_id,message,created_at) VALUES(?,?,?,?)').bind(id,user,String(message.text??'').slice(0,4096),Date.now()).run();}
 // /start welcome video. Telegram fetches the static file once, then the bot reuses the
@@ -97,6 +112,12 @@ async function webhook(request,env){
       if(valid)await env.DB.prepare('UPDATE payment_orders SET checkout_answered=1 WHERE id=? AND checkout_id=?').bind(order.id,query.id).run();
     }
     const message=update.message,payment=message?.successful_payment;
+    const refunded=message?.refunded_payment;
+    if(refunded?.currency==='XTR'&&typeof refunded.telegram_payment_charge_id==='string'){
+      const result=await applyRefund(env,refunded.telegram_payment_charge_id);
+      if(result&&!result.already)await handleReferralRefund(env,bot,refunded.telegram_payment_charge_id).catch(()=>{});
+      return json({ok:true});
+    }
     if(payment){const order=await orderFor(env,payment.invoice_payload);if(!matches(order,message.from?.id,payment)||typeof payment.telegram_payment_charge_id!=='string'){await support(env,{...message,text:'Unmatched payment: '+JSON.stringify(payment)});return json({ok:true});}if(await applyPayment(env,order,payment.telegram_payment_charge_id)){try{const credit=await creditReferral(env,order,payment.telegram_payment_charge_id);if(credit)await notifyReferrer(env,bot,credit).catch(()=>{});}catch{}}}
     else if(message?.from?.id&&message.chat?.type==='private'&&frameableMedia(message)){const reply=await frameReply(message,env);if(reply)await bot(env,'sendMessage',reply);}
     else if(message?.from?.id&&message.chat?.type==='private'&&typeof message.text==='string'){

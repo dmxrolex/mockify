@@ -144,3 +144,32 @@ export async function adminChatIds(env){
   const rows=(await env.DB.prepare(`SELECT id FROM users WHERE lower(json_extract(profile,'$.username')) IN (${names.map(()=>'?').join(',')})`).bind(...names).all()).results;
   return rows.map(row=>String(row.id));
 }
+
+// A refunded purchase takes its 25% back, depending on where that money is now:
+// - still locked or unlocked but not withdrawn: the earning is simply removed;
+// - inside a withdrawal the owner hasn't sent yet: the withdrawal shrinks (or is cancelled if
+//   it falls under the minimum, returning the rest to the balance);
+// - already paid out: a negative entry is added, so it comes off future earnings.
+// The 21-day lock exists so that almost every refund lands in the first case.
+export async function reverseReferral(env,chargeId,now=Date.now()){
+  await ensureReferralSchema(env);
+  const earning=await env.DB.prepare("SELECT * FROM referral_earnings WHERE id=? AND status='active'").bind(String(chargeId)).first();
+  if(!earning||earning.reward_stars<=0)return null;
+  const base={referrerId:earning.referrer_id,refereeId:earning.referee_id,reward:earning.reward_stars};
+  const withdrawal=earning.withdrawal_id?await env.DB.prepare('SELECT * FROM referral_withdrawals WHERE id=?').bind(earning.withdrawal_id).first():null;
+  if(withdrawal?.status==='paid'){
+    await env.DB.prepare('INSERT OR IGNORE INTO referral_earnings (id,referrer_id,referee_id,kind,stars_spent,reward_stars,created_at,available_at) VALUES (?,?,?,?,0,?,?,?)').bind('refund:'+earning.id,earning.referrer_id,earning.referee_id,'refund',-earning.reward_stars,now,now).run();
+    return {...base,mode:'debt'};
+  }
+  await env.DB.prepare("UPDATE referral_earnings SET status='reversed',withdrawal_id=NULL WHERE id=?").bind(earning.id).run();
+  if(withdrawal?.status!=='pending')return {...base,mode:'removed'};
+  const stars=(await env.DB.prepare("SELECT COALESCE(SUM(reward_stars),0) AS s FROM referral_earnings WHERE withdrawal_id=? AND status='active'").bind(withdrawal.id).first()).s;
+  const ton=Math.floor(stars*starUsd(env)/withdrawal.ton_usd*1e4)/1e4;
+  if(ton<MIN_WITHDRAW_TON){
+    await env.DB.prepare("UPDATE referral_withdrawals SET status='rejected',updated_at=? WHERE id=? AND status='pending'").bind(now,withdrawal.id).run();
+    await env.DB.prepare('UPDATE referral_earnings SET withdrawal_id=NULL WHERE withdrawal_id=?').bind(withdrawal.id).run();
+    return {...base,mode:'withdrawal_cancelled',withdrawal:{...withdrawal,status:'rejected'}};
+  }
+  await env.DB.prepare('UPDATE referral_withdrawals SET stars=?,ton=?,updated_at=? WHERE id=?').bind(stars,ton,now,withdrawal.id).run();
+  return {...base,mode:'withdrawal_reduced',withdrawal:{...withdrawal,stars,ton}};
+}
