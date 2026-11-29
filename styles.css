@@ -737,6 +737,21 @@ a,button,canvas,svg { -webkit-touch-callout:none; -webkit-user-drag:none; }
 .app-shell { -webkit-user-select:none; user-select:none; }
 .app-shell :is(input,textarea,[contenteditable="true"]) { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
 /* Sub-pages inside Telegram: Telegram's back arrow replaces the header, so only the safe area stays. */
+/* Balance, Premium and Refer & earn shell: header and back button. Kept here (not with the
+   lazily loaded purchase styles) so it is there from startup and the bare header below wins. */
+.is-balance .header, .is-subscription .header {
+  inline-size:min(100%,460px);
+  margin-inline:auto;
+  min-block-size:calc(60px + var(--safe-top));
+  padding:calc(6px + var(--safe-top)) 18px 6px;
+  gap:12px;
+}
+.store-title { margin-inline-end:auto; color:#dddfe5; font:550 .9375rem/1.2 system-ui,sans-serif; }
+.balance-back {
+  display:grid; place-items:center; flex:0 0 44px; inline-size:44px; block-size:44px;
+  padding:0; border:0; border-radius:50%; background:var(--glass-fill),var(--glass-base); box-shadow:var(--glass-edge); color:#f5f5f7;
+}
+.is-balance .content, .is-subscription .content { overflow:hidden; padding:0; }
 .header.is-bare { min-block-size:0; block-size:calc(var(--safe-top) + 8px); padding:0; }
 /* Editor sub-panels share one header (PanelHeader) above their options. */
 .controls { grid-template-columns:minmax(0,1fr); gap:6px; padding-block-start:4px; }
