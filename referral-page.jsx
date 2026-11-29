@@ -47,7 +47,7 @@ export default function ReferralPage({telegram,botUsername}){
   const lang=document.documentElement.lang||'en',bot=botUsername||'Mockify_app';
   const [data,setData]=useState(null),[error,setError]=useState(''),[copied,setCopied]=useState(false),[busy,setBusy]=useState(''),[confirm,setConfirm]=useState(false),[notice,setNotice]=useState(''),[toast,setToast]=useState('');
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),2600);return()=>clearTimeout(timer);},[toast]);
-  const load=useCallback(()=>{setError('');call(telegram,{action:'overview'}).then(setData).catch(failure=>setError(t(failure.message)));},[telegram]);
+  const load=useCallback(()=>{setError('');call(telegram,{action:'overview'}).then(value=>{if(!value?.code)throw Error('Something went wrong. Please retry.');setData({...value,friends:value.friends??[],withdrawals:value.withdrawals??[]});}).catch(failure=>setError(t(failure.message)));},[telegram]);
   useEffect(load,[load]);
   if(!data)return <div className="page referral-page" aria-busy={!error}>{error?<div className="ref-error"><p>{error}</p><button type="button" onClick={load}>{t('Retry')}</button></div>:<div className="ref-skeleton"><i/><i/><i/></div>}</div>;
 

@@ -1,7 +1,7 @@
 // Bot messages for the referral program: the owner's withdrawal request (copyable address,
 // amount, a one-tap wallet link, Sent / Reject) and the short notes people receive.
 import {formatTon,starsToTon,tonUsd,adminChatIds,decideWithdrawal,reverseReferral} from './referral-api.js';
-import {isAdmin} from './promo-api.js';
+import {isOwner} from './promo-api.js';
 
 const escape=text=>String(text??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
 const usd=value=>'$'+(Number(value)||0).toFixed(2);
@@ -44,7 +44,7 @@ export async function notifyOwner(env,bot,withdrawal){
 export async function handleWithdrawalCallback(env,bot,query){
   const match=/^wd:(paid|no):([0-9a-f-]{36})$/.exec(String(query.data??''));if(!match)return false;
   const from={id:String(query.from?.id),username:query.from?.username??''};
-  if(!isAdmin(env,from)){await bot(env,'answerCallbackQuery',{callback_query_id:query.id,text:'Not allowed'}).catch(()=>{});return true;}
+  if(!await isOwner(env,from)){await bot(env,'answerCallbackQuery',{callback_query_id:query.id,text:'Not allowed'}).catch(()=>{});return true;}
   const {changed,withdrawal}=await decideWithdrawal(env,match[2],match[1]==='paid'?'paid':'rejected');
   if(!withdrawal){await bot(env,'answerCallbackQuery',{callback_query_id:query.id,text:'Not found'}).catch(()=>{});return true;}
   await bot(env,'answerCallbackQuery',{callback_query_id:query.id,text:changed?(withdrawal.status==='paid'?'Marked as sent':'Rejected, balance returned'):'Already '+withdrawal.status}).catch(()=>{});

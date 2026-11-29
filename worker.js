@@ -4,9 +4,18 @@ import {WELCOME_CREDITS,exportCreditCost,accountFromRow,premiumActive} from './c
 import {handlePayments,bot,ensureWebhookUpdates} from './payments.js';
 import {attributeReferral,referralOverview,setWallet,requestWithdrawal} from './referral-api.js';
 import {notifyOwner} from './referral-bot.js';
-import {ensureSchema,isAdmin,redeemPromo,adminRequest} from './promo-api.js';
+import {ensureSchema,isOwner,redeemPromo,adminRequest} from './promo-api.js';
 import {cutoutRequest} from './cutout-api.js';
 const encoder = new TextEncoder();
+// A soft per-isolate brake: enough to stop a script hammering one account's endpoints, without a
+// database write per request. Costly actions keep their own durable limits (promo attempts,
+// background removals per day, one withdrawal at a time).
+const hits=new Map();
+export function rateLimited(key,limit=40,windowMs=60000,now=Date.now()){
+  const entry=hits.get(key);
+  if(!entry||now-entry.start>windowMs){hits.set(key,{start:now,count:1});if(hits.size>5000)for(const [k,v] of hits)if(now-v.start>windowMs)hits.delete(k);return false;}
+  entry.count++;return entry.count>limit;
+}
 const telegramPublicKey = 'e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d';
 
 function json(data, status = 200) {
@@ -122,7 +131,7 @@ export default {
           "INSERT INTO users (id, profile, created_at, last_seen_at, source) VALUES (?, ?, ?, ?, 'app') ON CONFLICT(id) DO UPDATE SET profile=excluded.profile, last_seen_at=excluded.last_seen_at, source='app'"
         ).bind(user.id, JSON.stringify((({startParam,...profile})=>profile)(user)), Date.now(), Date.now()).run();
         if(user.startParam)await attributeReferral(env,user.id,user.startParam).catch(()=>{});
-        return json({ user:{...user,...await accountFor(env,user.id),...(isAdmin(env,user)?{admin:true}:{})} });
+        return json({ user:{...user,...await accountFor(env,user.id),...(await isOwner(env,user)?{admin:true}:{})} });
       } catch { return json({ error: 'Profile service unavailable. Try again.' }, 503); }
     }
     if(url.pathname==='/api/profile-avatar'){
@@ -160,6 +169,7 @@ export default {
       if(request.headers.get('Origin')!==url.origin)return json({error:'Origin rejected'},403);
       if(!env.TELEGRAM_BOT_TOKEN)return json({error:'Chat framing is unavailable.'},503);
       let user;try{user=await verifyTelegram(request.headers.get('X-Telegram-Init-Data'),env.TELEGRAM_BOT_ID);}catch{return json({error:'Reopen the app in Telegram to continue.'},401);}
+      if(rateLimited(user.id+':'+url.pathname))return json({error:'Too many requests. Wait a moment and try again.'},429);
       let body;try{body=await request.json();}catch{return json({error:'Invalid request'},400);}
       try{const file=await frameFile(body?.token,user,env);return file??json({error:'This file is no longer available. Send it to the bot again.'},404);}
       catch{return json({error:'Could not load the file from Telegram. Try again.'},502);}
@@ -168,6 +178,7 @@ export default {
       if(request.method!=='POST')return json({error:'Method not allowed'},405);
       if(request.headers.get('Origin')!==url.origin)return json({error:'Origin rejected'},403);
       let user;try{user=await verifyTelegram(request.headers.get('X-Telegram-Init-Data'),env.TELEGRAM_BOT_ID);}catch{return json({error:'Reopen the app in Telegram to continue.'},401);}
+      if(rateLimited(user.id+':'+url.pathname))return json({error:'Too many requests. Wait a moment and try again.'},429);
       try{
         if(url.pathname==='/api/welcome/claim')await env.DB.prepare('UPDATE users SET credits=credits+?, welcome_claimed_at=? WHERE id=? AND welcome_claimed_at IS NULL').bind(WELCOME_CREDITS,Date.now(),user.id).run();
         return json({account:await accountFor(env,user.id)});
@@ -177,8 +188,9 @@ export default {
       if(request.method!=='POST')return json({error:'Method not allowed'},405);
       if(request.headers.get('Origin')!==url.origin)return json({error:'Origin rejected'},403);
       let user;try{user=await verifyTelegram(request.headers.get('X-Telegram-Init-Data'),env.TELEGRAM_BOT_ID);}catch{return json({error:'Reopen the app in Telegram to continue.'},401);}
+      if(rateLimited(user.id+':'+url.pathname))return json({error:'Too many requests. Wait a moment and try again.'},429);
       const admin=url.pathname==='/api/admin';
-      if(admin&&!isAdmin(env,user))return json({error:'Not found'},404);
+      if(admin&&!await isOwner(env,user))return json({error:'Not found'},404);
       let body;try{const raw=await request.text();if(raw.length>4096)return json({error:'Too large'},413);body=JSON.parse(raw||'{}');if(!body||typeof body!=='object')throw Error();}catch{return json({error:'Invalid request'},400);}
       try{const result=admin?await adminRequest(env,body):await redeemPromo(env,user,body.code,accountFor);return json(result.body,result.status);}
       catch{return json({error:'Something went wrong. Please retry.'},503);}
@@ -188,6 +200,7 @@ export default {
       if(request.headers.get('Origin')!==url.origin)return json({error:'Origin rejected'},403);
       if(Number(request.headers.get('Content-Length'))>450000)return json({error:'This look is too large.'},413);
       let user;try{user=await verifyTelegram(request.headers.get('X-Telegram-Init-Data'),env.TELEGRAM_BOT_ID);}catch{return json({error:'Reopen the app in Telegram to continue.'},401);}
+      if(rateLimited(user.id+':'+url.pathname))return json({error:'Too many requests. Wait a moment and try again.'},429);
       let body={};try{const raw=await request.text();if(raw.length>450000)return json({error:'This look is too large.'},413);body=raw?JSON.parse(raw):{};}catch{return json({error:'Invalid request'},400);}
       try{const result=await looksRequest(env,user,await accountFor(env,user.id),body);return json(result.body,result.status);}
       catch{return json({error:'Looks are unavailable right now. Please retry.'},503);}
@@ -238,6 +251,7 @@ export default {
       if(request.method!=='POST')return json({error:'Method not allowed'},405);
       if(request.headers.get('Origin')!==url.origin)return json({error:'Origin rejected'},403);
       let user;try{user=await verifyTelegram(request.headers.get('X-Telegram-Init-Data'),env.TELEGRAM_BOT_ID);}catch{return json({error:'Reopen the app in Telegram to continue.'},401);}
+      if(rateLimited(user.id+':'+url.pathname))return json({error:'Too many requests. Wait a moment and try again.'},429);
       let body;try{const raw=await request.text();if(raw.length>2048)return json({error:'Too large'},413);body=JSON.parse(raw||'{}');}catch{return json({error:'Invalid request'},400);}
       try{
         if(body.action==='overview')return json(await referralOverview(env,user));
@@ -253,6 +267,7 @@ export default {
       if(request.method!=='POST')return json({error:'Method not allowed'},405);
       if(request.headers.get('Origin')!==url.origin)return json({error:'Origin rejected'},403);
       let user;try{user=await verifyTelegram(request.headers.get('X-Telegram-Init-Data'),env.TELEGRAM_BOT_ID);}catch{return json({error:'Reopen the app in Telegram to continue.'},401);}
+      if(rateLimited(user.id+':'+url.pathname))return json({error:'Too many requests. Wait a moment and try again.'},429);
       try{return await cutoutRequest(request,env,user,await accountFor(env,user.id),premiumActive);}
       catch{return json({error:'Could not remove the background. Try again.'},503);}
     }
@@ -261,7 +276,16 @@ export default {
     const headers = new Headers(response.headers);
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    headers.set('Content-Security-Policy', "object-src 'none'; base-uri 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org");
+    // Only our own bundles and Telegram's SDK may run; images, media and API calls stay open
+    // enough for Telegram avatars, TON Connect wallets and blob: previews.
+    headers.set('Content-Security-Policy', [
+      "default-src 'self'","script-src 'self' https://telegram.org 'wasm-unsafe-eval'","worker-src 'self' blob:",
+      "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob: https:","media-src 'self' data: blob:","font-src 'self' data:",
+      "connect-src 'self' https: data: blob:","frame-src https:","object-src 'none'","base-uri 'none'","form-action 'none'",
+      "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
+    ].join('; '));
+    headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    headers.set('Strict-Transport-Security','max-age=31536000');
     return new Response(response.body, { status: response.status, headers });
   },
 };

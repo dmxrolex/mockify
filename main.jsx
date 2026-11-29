@@ -1,15 +1,12 @@
 import {useStarPayments} from './payments-client.js';
 import {WelcomeCredits,DraftLimitSheet,PurchaseSuccessSheet} from './credits-ui.jsx';
 import {FREE_DRAFT_LIMIT,premiumActive} from './credit-model.js';
-import VideoTimeline from './video-timeline.jsx';
 import { ToolTabs, GroupPanel, MorePanel, AddSheet } from './editor-tabs.jsx';
 
 import { captureTemplate, pageFromTemplate, projectFromPage, fillSpots, emptySpots, applyTemplateToPage, askedTexts, lookLimit } from './templates.js';
 import { starterLooks } from './starter-looks.js';
 import { loadLooks, saveLook as storeLook, deleteLook as removeLook } from './looks-client.js';
 import { LookSaveSheet, LookManageSheet } from './looks-ui.jsx';
-import {ShowcaseCanvas,TouchRecorder} from './showcase-editor.jsx';
-import TimelineInspector from './timeline-inspector.jsx';
 import {useSequencePlayback} from './use-sequence-playback.js';
 import {timelineFor,timelineDuration,placedClips,timelineOwner,effectTime,cameraValue,cameraFrames,timelineId,updateTimeline,removeTimelineItem,splitTimelineClip} from './timeline-model.js';
 import {recordingInScene} from './video-plan.js';
@@ -26,12 +23,21 @@ import CropInspector from './crop-editor.jsx';
 import {backgroundGeometry} from './image-model.js';
 import {canvasGestureActive} from './canvas-gesture.js';
 import TelegramEntry from './telegram-entry.jsx';
-import ReferralPage from './referral-page.jsx';
 import DownloadSheet from './download-sheet.jsx';
 import AnimatedSticker, { preloadStickers } from './animated-sticker.jsx';
-import SettingsPage from './settings-page.jsx';
-import BalancePage from './balance-page.jsx';
-import SubscriptionPage from './subscription-page.jsx';
+import {lowPower} from './perf-mode.js';
+// Screens outside the editor load when first opened, so startup parses less on weak phones.
+// Editor tools that only some projects use (video, blur, layers, watermark) load the same way,
+// and are fetched in the background once the editor is idle so opening them stays instant.
+const named=(load,name)=>React.lazy(()=>load().then(module=>({default:module[name]})));
+const loadVideo=()=>import('./video-timeline.jsx'),loadShowcase=()=>import('./showcase-editor.jsx'),loadInspector=()=>import('./timeline-inspector.jsx'),loadLayers=()=>import('./layers.jsx'),loadBlur=()=>import('./blur-editor.jsx'),loadMark=()=>import('./watermark-sheet.jsx');
+const VideoTimeline=React.lazy(loadVideo),TimelineInspector=React.lazy(loadInspector),Layers=React.lazy(loadLayers),WatermarkSheet=React.lazy(loadMark);
+const ShowcaseCanvas=named(loadShowcase,'ShowcaseCanvas'),TouchRecorder=named(loadShowcase,'TouchRecorder'),BlurInspector=named(loadBlur,'BlurInspector'),BlurCanvas=named(loadBlur,'BlurCanvas');
+function preloadEditorTools(){const run=()=>{for(const load of [loadVideo,loadShowcase,loadInspector,loadLayers,loadBlur,loadMark])load().catch(()=>{});};'requestIdleCallback' in window?requestIdleCallback(run,{timeout:4000}):setTimeout(run,2500);}
+const SettingsPage=React.lazy(()=>import('./settings-page.jsx'));
+const BalancePage=React.lazy(()=>import('./balance-page.jsx'));
+const SubscriptionPage=React.lazy(()=>import('./subscription-page.jsx'));
+const ReferralPage=React.lazy(()=>import('./referral-page.jsx'));
 import { subscriptionInfo } from './subscription-model.js';
 import { discountFor } from './promo-model.js';
 import { PanelHeader } from './tune-panel.jsx';
@@ -49,7 +55,6 @@ import {sameProjectContent} from './project-history.js';
 import { TextInspector, TextHandles } from './text-editor.jsx';
 import { CalloutHandles, CalloutInspector } from './callout-editor.jsx';
 import { addText, patchText, textModel,sceneLayers} from './text-model.js';
-import Layers from './layers.jsx';
 import { switchPanel,jellyPress } from './ui-motion.js';
 import { presentationFor, imageLayers, imageSettings, patchImage } from './image-model.js';
 import ImageHandles from './image-editor.jsx';
@@ -60,12 +65,10 @@ import {setObjectCutout,restoreObjectCutout} from './page-model.js';
 import {removeBackground} from './cutout.js';
 import {hapticImpact} from './haptics.js';
 import {objectKeys,defaultImagePattern,ensurePages,pageFor,pageCount,pageMediaChoices,selectPage,selectObject,changePage,appendItems,addLibraryAsset,fillAssetFrame,duplicateObject,removeObject,setObjectLock} from './page-model.js';
-import { BlurInspector, BlurCanvas } from './blur-editor.jsx';
 import { blurEffect, blurTargets, patchBlur } from './blur-model.js';
 import PatternInspector from './pattern-editor.jsx';
 import {makeProfileBadge,loadBadgeAvatar} from './profile-badge.js';
 import {markOf,loadMarkAssets} from './watermark.js';
-import WatermarkSheet from './watermark-sheet.jsx';
 import { loadTextFonts } from './text-fonts.js';
 import './styles.css';
 import './navigation.css';
@@ -181,11 +184,11 @@ function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false
     const measure = () => {
       const bounds = element.getBoundingClientRect();
       if (!bounds.width || !bounds.height) return;
-      const density = Math.max(videos.length&&!thumbnail?1.5:1,window.devicePixelRatio || 1);
+      const density = Math.min(lowPower?1.5:Infinity,Math.max(videos.length&&!thumbnail?1.5:1,window.devicePixelRatio || 1));
       // Match the physical display pixels, with a bounded allocation on large monitors.
       const next = Math.min(
         Math.max(bounds.width / width, bounds.height / height) * density,
-        4096 / Math.max(width, height), Math.sqrt(8000000 / (width * height)),
+        4096 / Math.max(width, height), Math.sqrt((lowPower?3000000:8000000) / (width * height)),
       );
       setScale(previous => Math.abs(previous - next) < .001 ? previous : next);
     };
@@ -362,9 +365,11 @@ function Artboard({ peeking=false, effectLoop=0, onEmptyAdd, touchRecorder, scen
       {!blurSession&&!showcaseEditor&&!showcasePlaying&&updateText&&source&&!Array.isArray(source)&&settings.device==='flat'&&imageLayers(settings).map(layer=><ImageHandles key={layer.id} id={layer.id} settings={settings} media={source} update={updateText} onSelect={onSelectImage} onEdges={onImageEdges} onMore={[{label:'Crop',icon:'crop',action:()=>onCrop(layer.id)}]}/>)}
       {!blurSession&&!showcaseEditor&&!showcasePlaying&&!effectLoop&&!peeking&&updateText&&settings.pageObjects&&<CalloutHandles settings={settings} update={updateText} onSelect={onSelectCallout}/>}
       {!blurSession&&!showcaseEditor&&!showcasePlaying&&updateText&&<TextHandles settings={settings} update={updateText} onSelect={onSelectText} focusRequest={textFocus} menuOpen={textEditing} onTyping={onTextTyping} typingHost={typingHost}/>}
+      <React.Suspense fallback={null}>
       {blurSession&&blurEffect(settings,blurSession.target).mode==='area'&&<BlurCanvas key={blurSession.target} settings={video?{...settings,renderProgress:time}:settings} source={source} session={blurSession} setSession={setBlurSession} change={changeBlur} onPreview={setBlurPreview} view={blurView} onView={setBlurView}/>}
       {showcaseEditor&&<ShowcaseCanvas settings={settings} {...showcaseEditor}/>}
       {touchRecorder&&<TouchRecorder settings={settings} {...touchRecorder}/>}
+      </React.Suspense>
       {onEmptyAdd&&!video&&Array.isArray(settings.pageObjects)&&!settings.pageObjects.length&&!(settings.layers??[]).some(layer=>layer.type==='text')&&<button type="button" className="canvas-empty-add" onClick={onEmptyAdd}><span><Icon name="plus"/></span>{t('Add photo or video')}</button>}
       </div>
       {cutoutBusy&&<div className="cutout-status" role="status"><span className="sequence-loading-dot"/>{t('Removing background…')}</div>}
@@ -376,6 +381,7 @@ function Artboard({ peeking=false, effectLoop=0, onEmptyAdd, touchRecorder, scen
 }
 
 function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSaveLook, project, profile, telegram, ready, exporting=false, backHandler, update:saveUpdate, chooseSource, replaceSource, replaceVideoSource, removeSource, pickPhoto, notify, busy, undo, canUndo, mutateProject }) {
+  useEffect(preloadEditorTools,[]);
   project=ensurePages(project);
   const [panel, setPanel] = useState(null);
   const [timelineSelection,setTimelineSelection]=useState(null),[keyframeId,setKeyframeId]=useState(null);
@@ -728,13 +734,16 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       {video&&!settings.imagePattern&&activePanel==='phone'&&videoSettings.device!=='flat'&&settings.pageObjects?.length>0&&<PreviewZoom settings={videoSettings} update={updateVideo}/>}
       {!video&&settings.pageObjects&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')} ratio={settings.ratio} onRatio={ratio=>update({ratio})}/>}
       {video&&count>1&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')}/>}
+      <React.Suspense fallback={null}>
       {timeline&&<VideoTimeline timeline={timeline} objects={baseSettings.pageObjects} sources={scene.source} current={current} duration={duration} playing={playing} selection={timelineTarget} editingEffects={activePanel==='showcase'}
         onPlay={togglePlayback} onSeek={sequence.seek} onSelect={selectTimeline} onPatch={patchSequence} onSplit={splitVideo} onDelete={deleteTimeline} onAdd={addTimeline}
         onReorder={(id,index)=>{const main=[...timeline.main],from=main.findIndex(c=>c.id===id);if(from<0)return;const [clip]=main.splice(from,1);main.splice(index,0,clip);commitTimeline({...timeline,main});}}/>}
+      </React.Suspense>
     </div>
     <div className="control-sheet">
       <div className="text-typing-host" ref={typingHost}/>
       <div className="control-stage" ref={controlStage}>
+      <React.Suspense fallback={null}>
       {activePanel==='pattern'&&settings.imagePattern&&hasSelectedObject?<PatternInspector pattern={settings.imagePattern} onChange={imagePattern=>update({imagePattern})} onDone={()=>switchControls(null)}/>:activePanel==='crop'?<CropInspector edges={settings.selectedLayerId==='background'?settings.backgroundPose?.imageEdges:settings.imageEdges} onEdges={imageEdges=>update(settings.selectedLayerId==='background'?{backgroundPose:{...settings.backgroundPose,imageEdges}}:{imageEdges})} value={settings.selectedLayerId==='background'?settings.backgroundPose?.imageCrop:settings.imageCrop} onChange={imageCrop=>update(settings.selectedLayerId==='background'?{backgroundPose:{...settings.backgroundPose,imageCrop}}:{imageCrop})} onDone={()=>switchControls(null)}/>:activePanel==='showcase'&&timeline?<TimelineInspector playing={playing} timeline={timeline} selection={timelineTarget} current={current} mediaKind={targetObject?scene.source[targetObject.index]?.kind:undefined} keyframeId={keyframeId} onKeyframe={setKeyframeId} onSeek={sequence.seek} onAdd={kind=>addSequenceEffect(kind)} onKind={kind=>addSequenceEffect(kind,undefined,true)} onPatch={patchSequence} onDelete={deleteTimeline} onDone={()=>switchControls(null)}/>:activePanel==='shadow'&&hasSelectedObject?<ShadowInspector settings={settings} update={update} onDone={()=>switchControls(null)}/>:activePanel==='borders'?<BorderInspector settings={settings} disabled={!hasSelectedObject} onChoose={(choice,width)=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>applyBorderAtCurrentSize(prior,id,choice,width));}} onDone={()=>switchControls(null)}/>:activePanel==='adjust'?<AdjustInspector settings={settings} disabled={!!settings.pageObjects&&!settings.pageObjects.some(item=>item.id===settings.selectedLayerId)} update={update} onDone={()=>switchControls(null)}/>:sheet==='callout'?<CalloutInspector settings={settings} update={update} onDone={()=>{if(sceneLayers(settings).some(layer=>layer.id===settings.selectedLayerId&&layer.type==='callout'))update({selectedLayerId:null});closeInspector();}}/>:sheet==='mark'?<WatermarkSheet ratio={settings.ratio} mark={markOf(settings)} profile={profileMark} onChange={patch=>update({mark:{...markOf(settings),...patch}})} onDone={closeInspector}/>:sheet==='layers'?<Layers settings={settings} update={update} onEdit={kind=>kind==='image'?selectImage():switchControls(null,'text')} onLock={(id,locked)=>{if(settings.pageObjects?.some(item=>item.id===id))mutateProject(prior=>setObjectLock(prior,id,locked));else update({layers:sceneLayers(settings).map(layer=>layer.id===id?{...layer,locked}:layer),textOverlay:null,watermark:'none'});}} onSelectLayer={id=>{if(settings.pageObjects?.some(item=>item.id===id))mutateProject(prior=>selectObject(prior,id));else update({selectedLayerId:id});}} onDone={closeInspector}/>:sheet==='text' ? <TextInspector settings={settings} update={update} onAdd={createText} onProfile={null} profile={profile} onDone={closeInspector}/> : activePanel==='blur'?<BlurInspector settings={settings} source={scene.source} session={blurSession} setSession={setBlurSession} change={changeBlur} undo={undo} canUndo={canUndo} onDone={()=>switchControls(null)} onAdjusting={setBlurAdjusting}/>: activePanel==='phone'||activePanel==='canvas'?<GroupPanel label={activePanel==='phone'?'Phone':'Background'} chips={activePanel==='phone'?phoneChips:canvasChips} active={activePanel==='phone'?phoneTool:canvasTool} onChip={key=>setGroupTool(prior=>({...prior,[activePanel]:key}))} onBack={()=>shadowWheel?setShadowWheel(false):switchControls(null)}><div className="control-options">{controlsFor(activePanel==='phone'?phoneTool:canvasTool)}</div></GroupPanel>:activePanel==='more'?<MorePanel items={moreItems} onBack={()=>switchControls(null)}/>: activePanel ? <>
         
         <div className="controls" key={activePanel + ':' + project.active}>
@@ -749,6 +758,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
         {!video&&<div className="editor-zoom-slot">{!settings.imagePattern&&settings.device!=='flat'&&settings.pageObjects?.length>0&&<PreviewZoom settings={settings} update={update}/>}</div>}
         <ToolTabs tabs={tabs} context={tabContext} onOpen={openGroup}/>
       </div>}
+      </React.Suspense>
       </div>
     </div>
     {addOpen&&<AddSheet items={addItems} onClose={()=>setAddOpen(false)}/>}
@@ -1191,10 +1201,12 @@ function App({initialTelegram=null,initialProfile=null}) {
       {lookSave&&<LookSaveSheet thumb={lookSave.thumb} texts={lookSave.texts} initialName={lookSave.name} updating={!!lookSave.update} busy={lookBusy} error={lookError} limit={lookLimit(premium)} count={looks?.length??0} premium={premium} onPremium={()=>{setLookSave(null);openSubscription();}} onSave={commitLookSave} onClose={()=>setLookSave(null)}/>}
       {managingLook&&<LookManageSheet look={managingLook} onUse={()=>useLook(managingLook,editing)} onRename={name=>renameLook(managingLook,name)} onUpdate={editing&&!managingLook.starter?()=>{const target=managingLook;setManagingLook(null);openLookSave(target);}:null} onDelete={()=>deleteSavedLook(managingLook)} onClose={()=>setManagingLook(null)}/>}
       {page === 'files' && <DraftPage list={draftList} onOpen={openDraft} onRemove={draft => drafts.remove(draft.id).then(refreshDrafts).catch(() => notify('Could not delete the draft'))}/>}
+      <React.Suspense fallback={null}>
       {page === 'settings' && <SettingsPage preferences={preferences} update={updatePreferences} onBalance={openBalance} onSubscription={openSubscription} onReferral={openReferral} profile={profile} botUsername={config?.botUsername} draftCount={draftList?.length??0} telegram={telegram} onAccount={updateAccount} nativeBack={nativeBack} onSubpage={setSettingsBack}/>}
       {page==='referral'&&<ReferralPage telegram={telegram} botUsername={config?.botUsername}/>}
       {page==='balance'&&<BalancePage onSubscription={openSubscription} balance={profile?.credits??0} premium={premiumActive(profile)} payment={payment} onSelection={purchaseSelection} discount={discountFor(profile,'credits')}/>}
       {subscriptionPage&&<SubscriptionPage subscription={profile?.subscription} payment={payment} onSelection={purchaseSelection} discount={discountFor(profile,'premium')}/>}
+      </React.Suspense>
       {page === 'profile' && <ProfilePage profile={profile} authStatus={authStatus} telegram={telegram} config={config} onRetry={()=>signIn(telegram)}/>}
       {editing && <Editor onPremium={openSubscription} looks={looks??[]} onUseLook={look=>useLook(look,true)} onManageLook={setManagingLook} onSaveLook={()=>openLookSave()} backHandler={editorBack} exporting={exporting} project={project} profile={profile} telegram={telegram} mutateProject={setProject} ready={ready} notify={notify} busy={busy} undo={undo} canUndo={canUndo}
         update={patch => setProject(prior => changeScene(prior, patch))}
