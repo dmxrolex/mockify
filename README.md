@@ -2,6 +2,10 @@
 
 A mobile-first screenshot and screen-recording mockup editor built with React 18.3.1.
 
+The public app is hosted at [mockify.pages.dev](https://mockify.pages.dev). Cloudflare Pages builds from GitHub `main` using `npm run build:pages` and the `dist` output directory. Its `APP` service binding points to the `styleit-miniapp` backend, which owns D1, Images and Telegram secrets. The backend's `APP_BASE_URL` controls public app links. `PAYMENTS_BASE_URL` identifies the existing payment webhook.
+
+Use `npm run deploy` for the backend and `npm run deploy:pages` for a manual Pages release. Existing browser drafts can be copied through **Import drafts** on the new site. Transfer verifies the Telegram account, keeps the original drafts, and skips IDs already saved at the destination.
+
 Run `npm ci`, then `npm start` and open [the local app](http://127.0.0.1:4173/). Run `npm run build` to generate the static app in `dist/`.
 
 Files and drafts stay in the current browser. Artwork is composited in Canvas. PNG, JPEG and WebP uploads automatically export in their source format; other supported images export as PNG. Recordings use the native client-side video encoder and retain audio. A collage follows its first image; separate matching/individual exports retain each source format. WebP uses native encoding where available and a lazy WebAssembly encoder in a worker otherwise, including iOS webviews. Standard uses the artboard resolution and High quality doubles each dimension.
@@ -23,7 +27,7 @@ Public variables and the D1 binding live in `wrangler.jsonc`. For local Worker d
 
 Production uses Cloudflare Worker secrets for `TELEGRAM_BOT_TOKEN` and `PAYMENTS_SETUP_KEY`. Set the bot token through Cloudflare or `npx wrangler secret put TELEGRAM_BOT_TOKEN`. The payment configuration script manages the setup key. [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
-Live app at https://styleit-miniapp.smokikj.workers.dev.
+Live app at https://mockify.pages.dev. The former Worker address redirects to Pages.
 
 Cloudflare Worker serves the editor and verifies Telegram Ed25519 launch signatures. Verified profiles are stored in the bound D1 database. Launch data must be fresh within one hour. Local drafts use a separate IndexedDB database for each verified Telegram ID.
 

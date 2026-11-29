@@ -110,6 +110,10 @@ async function refundExport(env,id,userId){await env.DB.prepare("DELETE FROM exp
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if(env.APP_BASE_URL&&url.origin!==env.APP_BASE_URL&&request.method==='GET'&&(url.pathname==='/'||url.pathname==='/index.html')){
+      const destination=new URL(env.APP_BASE_URL);destination.search=url.search;
+      return Response.redirect(destination.href,307);
+    }
     if(url.pathname.startsWith('/api/payments/')||url.pathname==='/api/telegram/webhook')return handlePayments(request,env,{verifyTelegram,accountFor});
     if (url.pathname === '/api/config' && request.method === 'GET') {
       return json({ telegramReady: Boolean(env.TELEGRAM_BOT_ID), botUsername: env.TELEGRAM_BOT_USERNAME || '' });

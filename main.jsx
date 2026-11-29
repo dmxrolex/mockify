@@ -17,6 +17,7 @@ import {flushSync} from 'react-dom';
 import { backdrops, createRenderer, defaults, detectPhone, finishes, loadDeviceArt, loadWatermarkBadge, ratios, suggestDevice, templates, zoomLevel } from './render.js';
 import { drafts, fromFile, isMedia, loadMedia, releaseMedia, setDraftOwner } from './media.js';
 import {useDrafts} from './use-drafts.js';
+import {transferDrafts,currentOrigin} from './draft-transfer.js';
 import { authenticateTelegram, connectTelegram } from './telegram.js';
 import {dismissBackdrop} from './dialog-dismiss.js';
 import CropInspector from './crop-editor.jsx';
@@ -823,6 +824,22 @@ function App({initialTelegram=null,initialProfile=null}) {
   // Set by Settings while a sub-page (Language, Dashboard) is open: Telegram's back arrow returns from it.
   const [settingsBack,setSettingsBackState]=useState(null),setSettingsBack=useCallback(back=>setSettingsBackState(()=>back),[]);
   const [profile,setProfile]=useState(initialProfile);
+  const [transferringDrafts,setTransferringDrafts]=useState(false);
+  const [draftTransferDone,setDraftTransferDone]=useState(false);
+  useEffect(()=>{
+    try{setDraftTransferDone(localStorage.getItem('mockify.draft-transfer.'+profile?.id)==='done');}catch{}
+  },[profile?.id]);
+  async function importPreviousDrafts(){
+    if(transferringDrafts)return;
+    setTransferringDrafts(true);
+    try{
+      const count=await transferDrafts(telegram,profile.id);
+      await refreshDrafts();setDraftTransferDone(true);
+      try{localStorage.setItem('mockify.draft-transfer.'+profile.id,'done');}catch{}
+      notify(count?t('Previous drafts imported'):t('No additional drafts found'));
+    }catch(error){notify(t(error.message));}
+    finally{setTransferringDrafts(false);}
+  }
   const {list:draftList,error:draftError,loading:draftsLoading,refresh:refreshDrafts}=useDrafts(String(profile?.id??''),telegram);
   const [draftLimitOpen,setDraftLimitOpen]=useState(false);
   const updateAccount=account=>{if(account)setProfile(prior=>prior?{...prior,...account}:prior);};
@@ -1193,6 +1210,10 @@ function App({initialTelegram=null,initialProfile=null}) {
       </>}
     </header>}
     <main ref={main} className="content">
+      {(page==='home'||page==='files')&&location.origin===currentOrigin&&profile&&telegram&&!draftTransferDone&&<div className="draft-storage-notice">
+        <span>{t('Saved drafts on our previous address?')}</span>
+        <button type="button" disabled={transferringDrafts} onClick={importPreviousDrafts}>{t(transferringDrafts?'Importing…':'Import drafts')}</button>
+      </div>}
       {(page==='home'||page==='files')&&draftError&&<div className="draft-storage-notice" role="status">
         <span>{t('Could not load saved drafts. Your saved work has not been deleted.')}</span>
         <button type="button" disabled={draftsLoading} onClick={()=>refreshDrafts()}>{t('Retry')}</button>

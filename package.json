@@ -1,10 +1,12 @@
 {
-  "name": "styleit-studio",
+  "name": "mockify",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "vite --host 127.0.0.1 --port 4173 --strictPort",
     "build": "vite build",
+    "build:pages": "vite build && node scripts/build-pages.mjs",
+    "deploy:pages": "npm run build:pages && wrangler pages deploy dist --project-name mockify --branch main",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "check": "node --check worker.js && node --check telegram.js && node --check render.js && node --check media.js && node --check project.js && node --check exports.js && vite build",
     "deploy": "npm run build && wrangler deploy"

@@ -7,5 +7,5 @@ try{
   execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','secret','put','PAYMENTS_SETUP_KEY'],{input:key+'\n',encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe']});
   const response=await fetch(origin+'/api/payments/setup',{method:'POST',headers:{'X-Payments-Setup-Key':key},signal:AbortSignal.timeout(30000)}),data=await response.json();
   if(!response.ok)throw new Error(data.error||'Payment setup failed.');
-  console.log('Stars webhook configured for Pixova. Existing queued updates were preserved.');
+  console.log('Mockify Stars webhook and app menu configured. Existing queued updates were preserved.');
 }catch(error){console.error(error.message);process.exitCode=1;}

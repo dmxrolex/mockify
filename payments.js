@@ -24,6 +24,7 @@ export async function setupPayments(env){
   const expected=env.PAYMENTS_BASE_URL+'/api/telegram/webhook',info=await bot(env,'getWebhookInfo',{});
   if(info.url&&info.url!==expected)throw new Error('An existing webhook is configured for this bot. It must be reviewed before changing payment delivery.');
   await bot(env,'setWebhook',{url:expected,secret_token:await webhookSecret(env),allowed_updates:UPDATES,drop_pending_updates:false});
+  await bot(env,'setChatMenuButton',{menu_button:{type:'web_app',text:'Open Mockify',web_app:{url:env.APP_BASE_URL||env.PAYMENTS_BASE_URL}}});
   return {configured:true,url:expected};
 }
 async function orderFor(env,payload){if(typeof payload!=='string'||!payload.startsWith('pixova:'))return null;return env.DB.prepare('SELECT * FROM payment_orders WHERE id=?').bind(payload.slice(7)).first();}
@@ -85,15 +86,16 @@ async function welcomeEmoji(env){
   return startPack;
 }
 export async function sendStart(env,message){
-  const url=new URL(START_VIDEO,env.PAYMENTS_BASE_URL).href;
+  const appUrl=env.APP_BASE_URL||env.PAYMENTS_BASE_URL;
+  const url=new URL(START_VIDEO,appUrl).href;
   const [pack,stored]=await Promise.all([welcomeEmoji(env),startAnimation||env.START_VIDEO_FILE_ID?null:readCache(env,VIDEO_KEY)]);
   if(stored?.value)startAnimation??=stored.value;
   // With the premium emoji first; if Telegram rejects them, the same welcome with plain emoji.
   for(const emoji of pack?[pack,null]:[null]){
     for(const animation of [...new Set([env.START_VIDEO_FILE_ID,startAnimation,url].filter(Boolean))]){
-      try{const sent=await bot(env,'sendAnimation',startReply(message,env.PAYMENTS_BASE_URL,animation,emoji));const id=sent?.animation?.file_id??sent?.document?.file_id;if(id&&id!==startAnimation){startAnimation=id;if(!env.START_VIDEO_FILE_ID)await writeCache(env,VIDEO_KEY,id);}return;}catch{if(animation===startAnimation&&animation!==url){startAnimation=null;}}
+      try{const sent=await bot(env,'sendAnimation',startReply(message,appUrl,animation,emoji));const id=sent?.animation?.file_id??sent?.document?.file_id;if(id&&id!==startAnimation){startAnimation=id;if(!env.START_VIDEO_FILE_ID)await writeCache(env,VIDEO_KEY,id);}return;}catch{if(animation===startAnimation&&animation!==url){startAnimation=null;}}
     }
-    try{await bot(env,'sendMessage',startReply(message,env.PAYMENTS_BASE_URL,undefined,emoji));return;}catch(error){if(!emoji)throw error;}
+    try{await bot(env,'sendMessage',startReply(message,appUrl,undefined,emoji));return;}catch(error){if(!emoji)throw error;}
   }
 }
 async function webhook(request,env){

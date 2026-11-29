@@ -27,7 +27,7 @@ export async function frameReply(message,env){
   if(media.size>MAX_BYTES)return {chat_id:message.chat.id,text:text.large,reply_parameters:{message_id:message.message_id,allow_sending_without_reply:true}};
   const payload=[message.from.id,codes[media.mime],media.fileId].join('.');
   const token=base64url(encoder.encode(payload))+'.'+await signature(env,payload);
-  const url=new URL(env.PAYMENTS_BASE_URL);url.searchParams.set('frame',token);
+  const url=new URL(env.APP_BASE_URL||env.PAYMENTS_BASE_URL);url.searchParams.set('frame',token);
   return {chat_id:message.chat.id,text:text.text,reply_parameters:{message_id:message.message_id,allow_sending_without_reply:true},reply_markup:{inline_keyboard:[[{text:text.button,web_app:{url:url.href}}]]}};
 }
 
