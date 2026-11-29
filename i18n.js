@@ -128,11 +128,6 @@ const ru={
   'Add animation at playhead':'Добавить анимацию в текущей позиции','Adjust duration':'Изменить длительность','Delete clip':'Удалить клип','Clip actions':'Действия с клипом','Clip settings':'Настройки клипа','Camera keyframes':'Ключевые кадры камеры',
   'Could not load saved drafts. Your saved work has not been deleted.':'Не удалось загрузить черновики. Сохранённые работы не удалены.',
   'Retry':'Повторить',
-  'Saved drafts on our previous address?':'Черновики сохранены на прежнем адресе?',
-  'Import drafts':'Импортировать',
-  'Importing…':'Импорт…',
-  'Previous drafts imported':'Прежние черновики импортированы',
-  'No additional drafts found':'Дополнительные черновики не найдены',
 };
 // Correct singular/plural star counts in both languages ("1 star", "2,5 звезды").
 export function starCount(value,prefix=''){

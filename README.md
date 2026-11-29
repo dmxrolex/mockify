@@ -4,7 +4,7 @@ A mobile-first screenshot and screen-recording mockup editor built with React 18
 
 The public app is hosted at [mockify.pages.dev](https://mockify.pages.dev). Cloudflare Pages builds from GitHub `main` using `npm run build:pages` and the `dist` output directory. Its `APP` service binding points to the `styleit-miniapp` backend, which owns D1, Images and Telegram secrets. The backend's `APP_BASE_URL` controls public app links. `PAYMENTS_BASE_URL` identifies the existing payment webhook.
 
-Use `npm run deploy` for the backend and `npm run deploy:pages` for a manual Pages release. Existing browser drafts can be copied through **Import drafts** on the new site. Transfer verifies the Telegram account, keeps the original drafts, and skips IDs already saved at the destination.
+Use `npm run deploy` for the backend and `npm run deploy:pages` for a manual Pages release.
 
 Run `npm ci`, then `npm start` and open [the local app](http://127.0.0.1:4173/). Run `npm run build` to generate the static app in `dist/`.
 
