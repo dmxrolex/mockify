@@ -1,5 +1,5 @@
 // Shared catalogue; invoice prices and entitlements are verified by the worker.
-export const subscriptionOffers=[{months:1,stars:69},{months:3,stars:149},{months:5,stars:250}];
+export const subscriptionOffers=[{months:1,stars:89},{months:2,stars:142},{months:3,stars:187}];
 export function subscriptionInfo(subscription,now=Date.now()) {
   const raw=subscription?.expiresAt;
   const parsed=typeof raw==='number'?raw:typeof raw==='string'?Date.parse(raw):NaN;
