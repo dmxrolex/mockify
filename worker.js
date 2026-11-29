@@ -6,6 +6,7 @@ import {attributeReferral,referralOverview,setWallet,requestWithdrawal} from './
 import {notifyOwner} from './referral-bot.js';
 import {ensureSchema,isOwner,redeemPromo,adminRequest} from './promo-api.js';
 import {cutoutRequest} from './cutout-api.js';
+import {withSecurityHeaders} from './security-headers.js';
 const encoder = new TextEncoder();
 // A soft per-isolate brake: enough to stop a script hammering one account's endpoints, without a
 // database write per request. Costly actions keep their own durable limits (promo attempts,
@@ -276,20 +277,6 @@ export default {
       catch{return json({error:'Could not remove the background. Try again.'},503);}
     }
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
-    const response = await env.ASSETS.fetch(request);
-    const headers = new Headers(response.headers);
-    headers.set('X-Content-Type-Options', 'nosniff');
-    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    // Only our own bundles and Telegram's SDK may run; images, media and API calls stay open
-    // enough for Telegram avatars, TON Connect wallets and blob: previews.
-    headers.set('Content-Security-Policy', [
-      "default-src 'self'","script-src 'self' https://telegram.org 'wasm-unsafe-eval'","worker-src 'self' blob:",
-      "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob: https:","media-src 'self' data: blob:","font-src 'self' data:",
-      "connect-src 'self' https: data: blob:","frame-src https:","object-src 'none'","base-uri 'none'","form-action 'none'",
-      "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
-    ].join('; '));
-    headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=(), usb=()');
-    headers.set('Strict-Transport-Security','max-age=31536000');
-    return new Response(response.body, { status: response.status, headers });
+    return withSecurityHeaders(await env.ASSETS.fetch(request));
   },
 };
