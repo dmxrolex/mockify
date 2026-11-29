@@ -1,12 +1,15 @@
 import {useStarPayments} from './payments-client.js';
 import {WelcomeCredits,DraftLimitSheet,PurchaseSuccessSheet} from './credits-ui.jsx';
 import {FREE_DRAFT_LIMIT,premiumActive} from './credit-model.js';
+import './video-timeline.css';
 import { ToolTabs, GroupPanel, MorePanel, AddSheet } from './editor-tabs.jsx';
 
 import { captureTemplate, pageFromTemplate, projectFromPage, fillSpots, emptySpots, applyTemplateToPage, askedTexts, lookLimit } from './templates.js';
 import { starterLooks } from './starter-looks.js';
 import { loadLooks, saveLook as storeLook, deleteLook as removeLook } from './looks-client.js';
 import { LookSaveSheet, LookManageSheet } from './looks-ui.jsx';
+import './showcase.css';
+import './timeline-inspector.css';
 import {useSequencePlayback} from './use-sequence-playback.js';
 import {timelineFor,timelineDuration,placedClips,timelineOwner,effectTime,cameraValue,cameraFrames,timelineId,updateTimeline,removeTimelineItem,splitTimelineClip} from './timeline-model.js';
 import {recordingInScene} from './video-plan.js';
@@ -23,8 +26,16 @@ import CropInspector from './crop-editor.jsx';
 import {backgroundGeometry} from './image-model.js';
 import {canvasGestureActive} from './canvas-gesture.js';
 import TelegramEntry from './telegram-entry.jsx';
+import './referral-page.css';
 import DownloadSheet from './download-sheet.jsx';
 import AnimatedSticker, { preloadStickers } from './animated-sticker.jsx';
+import './terms-sheet.css';
+import './purchase-ui.css';
+import './promo-sheet.css';
+import './refer-sheet.css';
+import './settings-page.css';
+import './balance-page.css';
+import './subscription-page.css';
 import {lowPower} from './perf-mode.js';
 // Screens outside the editor load when first opened, so startup parses less on weak phones.
 // Editor tools that only some projects use (video, blur, layers, watermark) load the same way,
@@ -65,10 +76,12 @@ import {setObjectCutout,restoreObjectCutout} from './page-model.js';
 import {removeBackground} from './cutout.js';
 import {hapticImpact} from './haptics.js';
 import {objectKeys,defaultImagePattern,ensurePages,pageFor,pageCount,pageMediaChoices,selectPage,selectObject,changePage,appendItems,addLibraryAsset,fillAssetFrame,duplicateObject,removeObject,setObjectLock} from './page-model.js';
+import './blur-editor.css';
 import { blurEffect, blurTargets, patchBlur } from './blur-model.js';
 import PatternInspector from './pattern-editor.jsx';
 import {makeProfileBadge,loadBadgeAvatar} from './profile-badge.js';
 import {markOf,loadMarkAssets} from './watermark.js';
+import './watermark-sheet.css';
 import { loadTextFonts } from './text-fonts.js';
 import './styles.css';
 import './navigation.css';
