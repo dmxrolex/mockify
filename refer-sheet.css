@@ -1,16 +1,12 @@
-/* Refer & earn banner: the 25% is the headline, the title reads clearly, one line says TON. */
-.refer-banner { position:relative; display:flex; align-items:center; gap:14px; min-block-size:72px; padding:10px 16px 10px 10px; overflow:hidden; border:0; border-radius:20px; background:radial-gradient(130% 180% at 0% 50%,#ffc83d2e,transparent 58%),linear-gradient(100deg,#2a210b,#17150f 60%,#1d170b); box-shadow:inset 0 0 0 1px #ffd35a38,0 8px 22px #0006; color:#fff; text-align:start; font-family:inherit; isolation:isolate; transition:scale .22s var(--spring); }
+/* Refer & earn banner: deep Gram blue, 25% as the headline, a big soft gem on the right. */
+.refer-banner { position:relative; display:flex; align-items:center; gap:12px; min-block-size:84px; padding:12px 16px 12px 18px; overflow:hidden; border:0; border-radius:24px; background:radial-gradient(90% 140% at 100% 50%,#1e8fff40,transparent 62%),linear-gradient(115deg,#0d1f38 0%,#0b1526 55%,#111216 100%); box-shadow:inset 0 0 0 1px #4fb3ff2b,inset 0 1px 0 #ffffff14; color:#fff; text-align:start; font-family:inherit; isolation:isolate; transition:scale .22s var(--spring); }
 .refer-banner:active { scale:.97; }
-.refer-banner:focus-visible { outline:2px solid #ffd35a; outline-offset:2px; }
-.refer-pct { display:grid; place-items:center; flex:none; min-inline-size:64px; block-size:52px; padding:0 8px; border-radius:15px; background:linear-gradient(160deg,#ffe28a,#ffb21f 55%,#f08a00); box-shadow:inset 0 1px 0 #fff6,0 6px 18px #ffad1f40; color:#3a2200; font-size:23px; font-weight:850; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
-.refer-copy { display:grid; gap:4px; flex:1; min-inline-size:0; }
-.refer-copy strong { color:#fff; font-size:17px; font-weight:700; letter-spacing:-.015em; line-height:1.15; }
-.refer-copy small { display:flex; align-items:center; gap:5px; color:#e5d4a8; font-size:13px; font-weight:500; }
-.refer-ton { flex:none; inline-size:15px; block-size:15px; }
-.refer-go { flex:none; inline-size:16px; block-size:16px; fill:none; stroke:#d9b86a; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
-.refer-sparkles { position:absolute; inset:0; z-index:-1; pointer-events:none; }
-.refer-sparkles i { position:absolute; inset-block-start:calc(18% + var(--i) * 15%); inset-inline-start:calc(42% + var(--i) * 10%); inline-size:3px; block-size:3px; border-radius:50%; background:#ffd35a; opacity:.4; box-shadow:0 0 6px #ffd35a; }
-@media(prefers-reduced-motion:no-preference) {
-  .refer-sparkles i { animation:refer-twinkle 3.2s ease-in-out calc(var(--i) * -.7s) infinite; }
-  @keyframes refer-twinkle { 50% { opacity:.08; translate:0 -4px; } }
-}
+.refer-banner:focus-visible { outline:2px solid #4fb3ff; outline-offset:2px; }
+.refer-gem { position:absolute; z-index:-1; inset-block-start:50%; inset-inline-end:-14px; inline-size:132px; block-size:118px; translate:0 -50%; rotate:-14deg; color:#2f9bff; opacity:.22; filter:drop-shadow(0 0 24px #2f9bff80); pointer-events:none; }
+.refer-copy { display:grid; gap:2px; flex:1; min-inline-size:0; }
+.refer-title { color:#c9def5; font-size:15px; font-weight:600; letter-spacing:-.01em; }
+.refer-offer { display:flex; align-items:baseline; gap:8px; }
+.refer-offer strong { background:linear-gradient(180deg,#ffffff 30%,#a9d8ff); -webkit-background-clip:text; background-clip:text; color:transparent; font-size:34px; font-weight:800; letter-spacing:-.04em; line-height:1.05; font-variant-numeric:tabular-nums; }
+.refer-unit { display:inline-flex; align-items:center; gap:5px; color:#6cc0ff; font-size:15px; font-weight:650; }
+.refer-unit-gem { inline-size:16px; block-size:14px; flex:none; }
+.refer-go { flex:none; inline-size:16px; block-size:16px; fill:none; stroke:#8ec8ff; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
