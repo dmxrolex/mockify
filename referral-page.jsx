@@ -105,7 +105,7 @@ export default function ReferralPage({telegram,botUsername}){
 
     <div className="ref-wallet">
       <span className="ref-avatar is-wallet"><Glyph name="wallet"/></span>
-      <span className="ref-who"><strong>{data.wallet?data.wallet.slice(0,6)+'…'+data.wallet.slice(-6):t('No wallet connected')}</strong><small>{data.wallet?t('Withdrawals go here'):t('Needed to withdraw')}</small></span>
+      <span className="ref-who"><strong className={data.wallet?'ref-address':undefined} title={data.wallet??undefined}>{data.wallet?data.wallet.slice(0,6)+'…'+data.wallet.slice(-6):t('Earnings go here')}</strong></span>
       <button type="button" className={data.wallet?'ref-wallet-off':'ref-wallet-on'} disabled={busy==='wallet'} onClick={data.wallet?unlink:wallet}>{busy==='wallet'?<span className="ref-spinner" aria-hidden="true"/>:t(data.wallet?'Disconnect':'Connect')}</button>
     </div>
 

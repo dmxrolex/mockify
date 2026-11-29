@@ -19,6 +19,7 @@
   "vars": {
     "PAYMENTS_BASE_URL": "https://styleit-miniapp.smokikj.workers.dev",
     "TELEGRAM_BOT_ID": "8670388222",
-    "TELEGRAM_BOT_USERNAME": "Mockify_app"
+    "TELEGRAM_BOT_USERNAME": "Mockify_app",
+    "ADMIN_USER_IDS": "7015831488"
   }
 }
