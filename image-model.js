@@ -1,4 +1,5 @@
 import { frameAspectFor } from './asset-library.js';
+import { imageColors } from './image-colors.js';
 const SOFT_BORDER=1.5;
 import { sceneLayers } from './text-model.js';
 
@@ -29,10 +30,14 @@ export function isPhoneCapture(media) {
   return media.width>=250&&media.height>=600&&ratio>=.42&&ratio<=.6;
 }
 
+// One-tap beautify: every import arrives finished — frame or border picked for its shape, rounded
+// corners, a soft shadow, padding, and a backdrop made from the picture's own colours. Page keys
+// (background, palette) only apply where the picture starts a page; added photos keep the page's.
+function autoBackdrop(media){const colors=imageColors(media);return colors?{background:'gradient',palette:'image',imageColors:colors}:{};}
 export function presentationFor(media,cleanup='auto') {
-  if(isPhoneCapture(media))return {device:'iphone18',locked:true,cleanup,scale:89,zoom:0,x:0,y:0,roll:0,hideDevice:false};
+  if(isPhoneCapture(media))return {...autoBackdrop(media),device:'iphone18',locked:true,cleanup,scale:89,zoom:0,x:0,y:0,roll:0,hideDevice:false};
   const aspect=media.width/media.height;
-  return {device:'flat',cleanup:'off',fit:'contain',imageEdges:7,shadow:38,shadowStyle:'soft',shadowAngle:0,
+  return {...autoBackdrop(media),device:'flat',cleanup:'off',fit:'contain',imageEdges:7,shadow:38,shadowStyle:'soft',shadowAngle:0,
     ratio:aspect>1.25?'wide':aspect<.8?'portrait':'square',locked:false,scale:100,zoom:0,x:0,y:0,roll:0,selectedLayerId:null,hideDevice:false,
     // Photos that aren't phone screenshots start with a slim white border (removable in Borders).
     ...(media.kind==='image'?{assetKind:'border',assetEmpty:false,borderStyle:'white',borderWidth:SOFT_BORDER,frameAspect:frameAspectFor('border',aspect,{borderWidth:SOFT_BORDER})}:{})};

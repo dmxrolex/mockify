@@ -18,6 +18,8 @@ export function SelectionIcon({name}){
     trash:<><path d="M3 6h18M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></>,
     corners:<path d="M4 20v-9a7 7 0 0 1 7-7h9M14 20h6v-6"/>,
     shadow:<><rect x="3" y="3" width="13" height="13" rx="3"/><path d="M19 8.5V17a2 2 0 0 1-2 2H8.5" opacity=".55"/><path d="M21.5 11v7a3.5 3.5 0 0 1-3.5 3.5h-7" opacity=".3"/></>,
+    cutout:<><path d="m4 20 9.5-9.5M15.5 3.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1ZM19 14l.6 1.4L21 16l-1.4.6L19 18l-.6-1.4L17 16l1.4-.6Z"/></>,
+    restore:<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/>,
     fill:<><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 16 5-5 5 5 3-3 5 5"/></>,
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{shapes[name]??shapes.more}</svg>;
@@ -48,5 +50,5 @@ export default function SelectionToolbar({children,style,label,items=[],locked=f
     {onLock&&<button type="button" className="selection-lock" aria-label={t(locked?'Unlock':'Lock')} aria-pressed={locked} onClick={onLock}><SelectionIcon name={locked?'lock':'unlock'}/></button>}{children}<button ref={anchor} type="button" aria-label={t('More actions')} aria-haspopup="menu" aria-expanded={open} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();setOpen(true);}}} onClick={()=>setOpen(!open)}><SelectionIcon name="more"/></button>
   </div>;
   return <>{target&&place?.stage?createPortal(toolbar,place.stage):toolbar}
-  {open&&<Picker menu anchor={anchor} placement="above" label={t('More actions')} className="selection-more-menu action-menu" onClose={()=>setOpen(false)}>{items.map(item=><button key={item.label} type="button" disabled={item.disabled} onClick={()=>{anchor.current?.focus({preventScroll:true});setOpen(false);item.action();}}><SelectionIcon name={item.icon}/><span>{t(item.label)}</span></button>)}</Picker>}</>;
+  {open&&<Picker menu anchor={anchor} placement="above" label={t('More actions')} className="selection-more-menu action-menu" onClose={()=>setOpen(false)}>{items.map(item=><button key={item.label} type="button" disabled={item.disabled} onClick={()=>{anchor.current?.focus({preventScroll:true});setOpen(false);item.action();}}><SelectionIcon name={item.icon}/><span>{t(item.label)}</span>{item.premium&&<em className="menu-premium">{t('Premium')}</em>}</button>)}</Picker>}</>;
 }

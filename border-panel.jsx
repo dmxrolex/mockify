@@ -11,7 +11,7 @@ import './border-panel.css';
 // Slim by default, like the border new photos get; up to a bold 10.
 const DEFAULT_WIDTH=1.5,MAX_WIDTH=10;
 const plain=[['white','White'],['black','Black'],['cream','Cream'],['line','Line']];
-const frames=[['phone','iPhone'],['browser','Browser'],['polaroid','Instant'],['film','Film'],['glass','Glass'],['box','Box']];
+const frames=[['phone','iPhone'],['tablet','Tablet'],['laptop','Laptop'],['browser','Browser'],['polaroid','Instant'],['film','Film'],['glass','Glass'],['box','Box']];
 
 function Swatch({style}){
   if(style==='line')return <span className="border-face is-line"><i/></span>;

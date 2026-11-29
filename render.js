@@ -10,6 +10,7 @@ import {motionAt,movedPose,turnedDirection} from './motion-effects.js';
 import {busyRows,quietRun} from './status-gap.js';
 import {createAdjuster,adjustmentKey} from './adjustments.js';
 import { drawTextOverlay } from './text-model.js';
+import { drawCallout } from './callout-model.js';
 import { imageGeometry, imageSettings, cropRect, backgroundGeometry } from './image-model.js';
 import { sceneLayers,textGeometry,textModel } from './text-model.js';
 import { createBlurProcessor } from './blur-model.js';
@@ -49,6 +50,9 @@ export const backdrops = {
   dawn: { name: 'Dawn', colors: ['#fff5d5', '#e0a9bb', '#a185b2'], glow: '#ffe0a7' },
   ember: { name: 'Ember', colors: ['#ffbe8f', '#cb646d', '#783b73'], glow: '#ff977c' },
 };
+
+// A named preset, or the colours taken from the photo itself (palette 'image').
+export const paletteColors=settings=>backdrops[settings?.palette]?.colors??(settings?.palette==='image'&&Array.isArray(settings.imageColors)?settings.imageColors:null);
 
 export const templates = {
   tide: { name: 'Tide', settings: { palette: 'tide', angle: 'front', roll: 0, scale: 89, finish: 'cobalt', halo: false } },
@@ -297,7 +301,7 @@ function drawMedia(ctx, media, x, y, width, height, fit, [top, bottom] = [0, 0],
 }
 
 function paintBackdrop(ctx, width, height, settings, media, photo, blur) {
-  const [light, mid, dark] = backdrops[settings.palette]?.colors ?? [settings.color, settings.color, settings.color];
+  const [light, mid, dark] = paletteColors(settings) ?? [settings.color, settings.color, settings.color];
   if (settings.background === 'transparent') return;
   if (settings.background === 'solid') {
     ctx.fillStyle = backdrops[settings.palette] ? mid : settings.color;
@@ -596,7 +600,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
       const key=[tw,th,settings.assetKind,settings.assetEmpty,settings.borderStyle,settings.borderWidth,JSON.stringify(settings.imageCrop),adjustmentKey(settings),settings.imageEdges,original.kind==='video'?original.element.currentTime:0,JSON.stringify(settings.blurEffects?.[target])].join(':');
       if(flatMedia!==original||flatKey!==key){
         resize(texture,tw,th);textureContext.clearRect(0,0,tw,th);textureContext.save();
-        rounded(textureContext,0,0,tw,th,Math.min(tw,th)*Math.max(0,Math.min(50,settings.imageEdges??4))/100);textureContext.clip();
+        rounded(textureContext,0,0,tw,th,settings.assetKind==='tablet'||settings.assetKind==='laptop'?0:Math.min(tw,th)*Math.max(0,Math.min(50,settings.imageEdges??4))/100);textureContext.clip();
         if(isAssetFrame(settings)&&settings.assetKind!=='phone')drawAssetFrame(textureContext,settings,media,tw,th);else if(drawable(media))textureContext.drawImage(media.element,crop.x,crop.y,crop.width,crop.height,0,0,tw,th);textureContext.restore();flatMedia=original;flatKey=key;
       }
       if(settings.imagePattern){
@@ -721,7 +725,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
   }
   function backdrop(graphics,width,height,settings,source,photo){
     paintBackdrop(graphics,width,height,settings,source,photo,blur);
-    const key=JSON.stringify([width,height,settings.background,settings.palette,settings.color,settings.halo,settings.backgroundPose,source?.kind==='video'?source.element.currentTime:0]);
+    const key=JSON.stringify([width,height,settings.background,settings.palette,settings.imageColors,settings.color,settings.halo,settings.backgroundPose,source?.kind==='video'?source.element.currentTime:0]);
     if(backdropKey!==key||backdropSource!==source||backdropPhoto!==photo){backdropRevision++;backdropKey=key;backdropSource=source;backdropPhoto=photo;}
     backgroundBlur(graphics,settings.blurEffects?.background,backdropRevision);
     if(markOf(settings).layer==='behind')drawMark(graphics,settings,width,height);
@@ -765,6 +769,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
       const byId=new Map(settings.pageObjects.map(item=>[item.id,item]));
       for(const layer of sceneLayers(settings)){
         if(layer.type==='text')drawObject(settings,sources,layer.id,()=>drawTextOverlay(ctx,{textOverlay:layer},width,height));
+        else if(layer.type==='callout')drawCallout(ctx,layer,width,height);
         else {const item=byId.get(layer.id);if(!item||item.pose.hideDevice||!sources[item.index]||(!cacheScene&&item.pose.lookSlot&&item.pose.assetEmpty))continue;const {pose,bounds}=pageObjectPlacement(settings,item,width,height);pose._timelineScale=objectCamera(settings,sources,item.id)?.zoom??1;drawObject(settings,sources,item.id,()=>drawDevice(pose,sources[item.index],bounds,progress,false,item.id,true));}
       }
       caption(ctx,settings.caption,width,height,settings.background);return;
