@@ -34,7 +34,16 @@ export function loadMedia(info) {
         return;
       }
       cleanup();
-      resolve({ kind, name, example, blob, element, width, height, url });
+      const done = () => resolve({ kind, name, example, blob, element, width, height, url });
+      if (kind !== 'video') { done(); return; }
+      // Mobile webviews often leave a paused video's first frame undecoded, so the canvas drew
+      // nothing until the person pressed play or moved the playhead. A tiny seek makes the
+      // browser decode and present that frame first.
+      let settled = false;
+      const finish = () => { if (settled) return; settled = true; element.removeEventListener('seeked', finish); clearTimeout(wait); done(); };
+      const wait = setTimeout(finish, 1500);
+      element.addEventListener('seeked', finish);
+      try { element.currentTime = Math.min(0.001, element.duration / 2); } catch { finish(); }
     }
     function fail() {
       cleanup();
