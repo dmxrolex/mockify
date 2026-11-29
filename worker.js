@@ -1,7 +1,9 @@
 import { frameFile } from './chat-framing.js';
 import { looksRequest } from './looks-api.js';
 import {WELCOME_CREDITS,exportCreditCost,accountFromRow,premiumActive} from './credit-model.js';
-import {handlePayments} from './payments.js';
+import {handlePayments,bot,ensureWebhookUpdates} from './payments.js';
+import {attributeReferral,referralOverview,setWallet,requestWithdrawal} from './referral-api.js';
+import {notifyOwner} from './referral-bot.js';
 import {ensureSchema,isAdmin,redeemPromo,adminRequest} from './promo-api.js';
 import {cutoutRequest} from './cutout-api.js';
 const encoder = new TextEncoder();
@@ -89,6 +91,8 @@ export async function verifyTelegram(initData, botId, publicKey = telegramPublic
     photoUrl: typeof user.photo_url === 'string' && /^https:\/\//.test(user.photo_url) ? user.photo_url.slice(0, 2048) : '',
     premium: user.is_premium === true,
     language: typeof user.language_code === 'string' ? user.language_code.slice(0, 16) : 'en',
+    // Signed with the rest of the launch data: a referral link's ref_<code> arrives here.
+    ...(/^[\w-]{1,64}$/.test(fields.get('start_param') ?? '') ? { startParam: fields.get('start_param') } : {}),
   };
 }
 
@@ -116,7 +120,8 @@ export default {
         await ensureSchema(env);
         await env.DB.prepare(
           "INSERT INTO users (id, profile, created_at, last_seen_at, source) VALUES (?, ?, ?, ?, 'app') ON CONFLICT(id) DO UPDATE SET profile=excluded.profile, last_seen_at=excluded.last_seen_at, source='app'"
-        ).bind(user.id, JSON.stringify(user), Date.now(), Date.now()).run();
+        ).bind(user.id, JSON.stringify((({startParam,...profile})=>profile)(user)), Date.now(), Date.now()).run();
+        if(user.startParam)await attributeReferral(env,user.id,user.startParam).catch(()=>{});
         return json({ user:{...user,...await accountFor(env,user.id),...(isAdmin(env,user)?{admin:true}:{})} });
       } catch { return json({ error: 'Profile service unavailable. Try again.' }, 503); }
     }
@@ -228,6 +233,21 @@ export default {
       await env.DB.prepare('UPDATE exports SET status = ?, message_id = ? WHERE id = ? AND user_id = ?').bind('sent',String(delivered.result.message_id),id,user.id).run();
       await env.DB.prepare("UPDATE export_charges SET status='complete' WHERE id=? AND user_id=?").bind(id,user.id).run();
       return json({delivered:true,messageId:delivered.result.message_id,account:await accountFor(env,user.id)});
+    }
+    if(url.pathname==='/api/referrals'){
+      if(request.method!=='POST')return json({error:'Method not allowed'},405);
+      if(request.headers.get('Origin')!==url.origin)return json({error:'Origin rejected'},403);
+      let user;try{user=await verifyTelegram(request.headers.get('X-Telegram-Init-Data'),env.TELEGRAM_BOT_ID);}catch{return json({error:'Reopen the app in Telegram to continue.'},401);}
+      let body;try{const raw=await request.text();if(raw.length>2048)return json({error:'Too large'},413);body=JSON.parse(raw||'{}');}catch{return json({error:'Invalid request'},400);}
+      try{
+        if(body.action==='overview')return json(await referralOverview(env,user));
+        if(body.action==='wallet'){const result=await setWallet(env,user,body.address);return json(result.body,result.status);}
+        if(body.action==='withdraw'){
+          await ensureWebhookUpdates(env).catch(()=>{});
+          const result=await requestWithdrawal(env,user,{notify:withdrawal=>notifyOwner(env,bot,withdrawal)});return json(result.body,result.status);
+        }
+        return json({error:'Not found'},404);
+      }catch{return json({error:'Something went wrong. Please retry.'},503);}
     }
     if(url.pathname==='/api/cutout'){
       if(request.method!=='POST')return json({error:'Method not allowed'},405);

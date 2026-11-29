@@ -26,6 +26,7 @@ import CropInspector from './crop-editor.jsx';
 import {backgroundGeometry} from './image-model.js';
 import {canvasGestureActive} from './canvas-gesture.js';
 import TelegramEntry from './telegram-entry.jsx';
+import ReferralPage from './referral-page.jsx';
 import DownloadSheet from './download-sheet.jsx';
 import AnimatedSticker, { preloadStickers } from './animated-sticker.jsx';
 import SettingsPage from './settings-page.jsx';
@@ -145,7 +146,7 @@ const panels = [['adjust','Adjust'], ['size', 'Size'], ['background', 'Backgroun
 
 function readPage() {
   const route = location.hash.slice(1);
-  return route === 'drafts' ? 'files' : ['files', 'settings', 'editor', 'profile','balance','subscription'].includes(route) ? route : 'home';
+  return route === 'drafts' ? 'files' : ['files', 'settings', 'editor', 'profile','balance','subscription','referral'].includes(route) ? route : 'home';
 }
 
 function restorePreferences() {
@@ -870,6 +871,8 @@ function App({initialTelegram=null,initialProfile=null}) {
 
   function openBalance(){balanceReturn.current=page==='balance'?'settings':page;switchPanel(main.current,()=>navigate('balance'));}
   function closeBalance(){switchPanel(main.current,()=>navigate(balanceReturn.current));}
+  function openReferral(){switchPanel(main.current,()=>navigate('referral'));}
+  function closeReferral(){switchPanel(main.current,()=>navigate('settings'));}
   function openSubscription(){subscriptionReturn.current=page==='subscription'?'settings':page;switchPanel(main.current,()=>navigate('subscription'));}
   function closeSubscription(){switchPanel(main.current,()=>navigate(subscriptionReturn.current));}
 
@@ -978,9 +981,9 @@ function App({initialTelegram=null,initialProfile=null}) {
   useEffect(() => {
     main.current?.scrollTo(0, 0);
     if (!telegram?.BackButton) return;
-    const goHome = () => exporting?setExporting(false):page==='settings'&&settingsBack?settingsBack():page==='balance'?closeBalance():page==='subscription'?closeSubscription():page==='editor'?routeState.current.requestEditorExit():navigate('home');
+    const goHome = () => exporting?setExporting(false):page==='settings'&&settingsBack?settingsBack():page==='balance'?closeBalance():page==='referral'?closeReferral():page==='subscription'?closeSubscription():page==='editor'?routeState.current.requestEditorExit():navigate('home');
     // Telegram's own back arrow handles every screen that sits on top of a tab.
-    if (page === 'editor' || page === 'profile'||page==='balance'||page==='subscription'||(page==='settings'&&settingsBack)) telegram.BackButton.show();
+    if (page === 'editor' || page === 'profile'||page==='balance'||page==='referral'||page==='subscription'||(page==='settings'&&settingsBack)) telegram.BackButton.show();
     else telegram.BackButton.hide();
     telegram.BackButton.onClick(goHome);
     return () => telegram.BackButton.offClick(goHome);
@@ -1137,7 +1140,7 @@ function App({initialTelegram=null,initialProfile=null}) {
   }
 
   const editing = page === 'editor';
-  const balancePage=page==='balance';
+  const balancePage=page==='balance'||page==='referral';
   const subscriptionPage=page==='subscription';
   const activeSource = project.items[project.active]?.source;
   useEffect(()=>{
@@ -1160,7 +1163,7 @@ function App({initialTelegram=null,initialProfile=null}) {
   return <div data-welcome={welcomeOpen?'true':undefined} onContextMenu={event=>{if(!event.target.closest('input,textarea,[contenteditable="true"]'))event.preventDefault();}} onCopy={event=>{if(!event.target.closest('input,textarea,[contenteditable="true"]'))event.preventDefault();}} className={'app-shell' + (editing ? ' is-editor' : '') + (balancePage?' is-balance':'') + (subscriptionPage?' is-subscription':'') + (telegram ? ' in-telegram' : '')}>
     {/* Inside Telegram, sub-pages use Telegram's back arrow, so their header is just the safe-area spacer. */}
     {nativeBack&&(subscriptionPage||balancePage||(page==='settings'&&settingsBack))?<header className="header is-bare" aria-hidden="true"/>:<header className="header">
-      {subscriptionPage||balancePage?<><button type="button" className="balance-back" aria-label={t('Back')} onClick={subscriptionPage?closeSubscription:closeBalance}><Icon name="arrowback"/></button>{subscriptionPage&&<><span className="store-title">{t('My subscription')}</span></>}</>:editing ? <>
+      {subscriptionPage||balancePage?<><button type="button" className="balance-back" aria-label={t('Back')} onClick={subscriptionPage?closeSubscription:page==='referral'?closeReferral:closeBalance}><Icon name="arrowback"/></button>{subscriptionPage&&<><span className="store-title">{t('My subscription')}</span></>}</>:editing ? <>
         <button className="round-action editor-back" type="button" aria-label={t("Home")} title={t("Home")} onPointerDown={jellyPress} onClick={() => requestEditorExit()}><Icon name="navhome"/></button>
         <span className="editor-title" aria-hidden="true"/>
         <span className="history-pill"><button className="editor-undo" type="button" aria-label={t('Undo')} disabled={!canUndo} onPointerDown={jellyPress} onClick={undo}><Icon name="undo"/></button><button className="editor-redo" type="button" aria-label={t('Redo')} disabled={!canRedo} onPointerDown={jellyPress} onClick={redo}><Icon name="redo"/></button></span>
@@ -1188,8 +1191,9 @@ function App({initialTelegram=null,initialProfile=null}) {
       {lookSave&&<LookSaveSheet thumb={lookSave.thumb} texts={lookSave.texts} initialName={lookSave.name} updating={!!lookSave.update} busy={lookBusy} error={lookError} limit={lookLimit(premium)} count={looks?.length??0} premium={premium} onPremium={()=>{setLookSave(null);openSubscription();}} onSave={commitLookSave} onClose={()=>setLookSave(null)}/>}
       {managingLook&&<LookManageSheet look={managingLook} onUse={()=>useLook(managingLook,editing)} onRename={name=>renameLook(managingLook,name)} onUpdate={editing&&!managingLook.starter?()=>{const target=managingLook;setManagingLook(null);openLookSave(target);}:null} onDelete={()=>deleteSavedLook(managingLook)} onClose={()=>setManagingLook(null)}/>}
       {page === 'files' && <DraftPage list={draftList} onOpen={openDraft} onRemove={draft => drafts.remove(draft.id).then(refreshDrafts).catch(() => notify('Could not delete the draft'))}/>}
-      {page === 'settings' && <SettingsPage preferences={preferences} update={updatePreferences} onBalance={openBalance} onSubscription={openSubscription} profile={profile} botUsername={config?.botUsername} draftCount={draftList?.length??0} telegram={telegram} onAccount={updateAccount} nativeBack={nativeBack} onSubpage={setSettingsBack}/>}
-      {balancePage&&<BalancePage onSubscription={openSubscription} balance={profile?.credits??0} premium={premiumActive(profile)} payment={payment} onSelection={purchaseSelection} discount={discountFor(profile,'credits')}/>}
+      {page === 'settings' && <SettingsPage preferences={preferences} update={updatePreferences} onBalance={openBalance} onSubscription={openSubscription} onReferral={openReferral} profile={profile} botUsername={config?.botUsername} draftCount={draftList?.length??0} telegram={telegram} onAccount={updateAccount} nativeBack={nativeBack} onSubpage={setSettingsBack}/>}
+      {page==='referral'&&<ReferralPage telegram={telegram} botUsername={config?.botUsername}/>}
+      {page==='balance'&&<BalancePage onSubscription={openSubscription} balance={profile?.credits??0} premium={premiumActive(profile)} payment={payment} onSelection={purchaseSelection} discount={discountFor(profile,'credits')}/>}
       {subscriptionPage&&<SubscriptionPage subscription={profile?.subscription} payment={payment} onSelection={purchaseSelection} discount={discountFor(profile,'premium')}/>}
       {page === 'profile' && <ProfilePage profile={profile} authStatus={authStatus} telegram={telegram} config={config} onRetry={()=>signIn(telegram)}/>}
       {editing && <Editor onPremium={openSubscription} looks={looks??[]} onUseLook={look=>useLook(look,true)} onManageLook={setManagingLook} onSaveLook={()=>openLookSave()} backHandler={editorBack} exporting={exporting} project={project} profile={profile} telegram={telegram} mutateProject={setProject} ready={ready} notify={notify} busy={busy} undo={undo} canUndo={canUndo}
