@@ -4,16 +4,26 @@ import {subscriptionOffers,extendMonths} from './subscription-model.js';
 import {startReply,START_VIDEO,START_EMOJI_PACK,packEmoji} from './bot-messages.js';
 import {recordBotUser} from './promo-api.js';
 import {discountFor,discountedStars} from './promo-model.js';
+import {creditReferral,attributeReferral} from './referral-api.js';
+import {handleWithdrawalCallback,notifyReferrer} from './referral-bot.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export function productFor(id){const pack=creditPacks.find(pack=>pack.id===id);if(pack)return {id,kind:'credits',credits:pack.credits,months:0,stars:pack.stars,title:pack.credits+' Mockify Stars',description:pack.bonus?`${pack.credits-pack.bonus} stars + ${pack.bonus} bonus stars.`:`${pack.credits} stars for photo and video exports.`};const offer=subscriptionOffers.find(offer=>'premium-'+offer.months===id);return offer?{id,kind:'premium',credits:0,months:offer.months,stars:offer.stars,title:'Mockify Premium',description:`${offer.months} month${offer.months===1?'':'s'} of unlimited exports and drafts. One-time payment, no automatic renewal.`}:null;}
-async function bot(env,method,body){const response=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(7000)}),data=await response.json();if(!response.ok||!data.ok)throw new Error('Telegram payment service unavailable. Please retry.');return data.result;}
+export async function bot(env,method,body){const response=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(7000)}),data=await response.json();if(!response.ok||!data.ok)throw new Error('Telegram payment service unavailable. Please retry.');return data.result;}
 export async function webhookSecret(env){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.TELEGRAM_BOT_TOKEN),{name:'HMAC',hash:'SHA-256'},false,['sign']);return [...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('pixova-stars-webhook-v1:'+env.PAYMENTS_BASE_URL)))].map(value=>value.toString(16).padStart(2,'0')).join('');}
 function equal(a,b){if(typeof a!=='string'||a.length!==b.length)return false;let difference=0;for(let i=0;i<b.length;i++)difference|=a.charCodeAt(i)^b.charCodeAt(i);return difference===0;}
+const UPDATES=['message','pre_checkout_query','callback_query'];
+// Older setups only asked for messages and checkouts; the owner's withdrawal buttons also need
+// callback queries. Re-registers the same webhook with them once, when it is missing.
+export async function ensureWebhookUpdates(env){
+  const expected=env.PAYMENTS_BASE_URL+'/api/telegram/webhook',info=await bot(env,'getWebhookInfo',{});
+  if(info.url!==expected||(info.allowed_updates??[]).includes('callback_query'))return false;
+  await bot(env,'setWebhook',{url:expected,secret_token:await webhookSecret(env),allowed_updates:UPDATES,drop_pending_updates:false});return true;
+}
 export async function setupPayments(env){
   if(!env.PAYMENTS_BASE_URL||!env.TELEGRAM_BOT_TOKEN)throw new Error('Payment configuration missing.');
   const expected=env.PAYMENTS_BASE_URL+'/api/telegram/webhook',info=await bot(env,'getWebhookInfo',{});
   if(info.url&&info.url!==expected)throw new Error('An existing webhook is configured for this bot. It must be reviewed before changing payment delivery.');
-  await bot(env,'setWebhook',{url:expected,secret_token:await webhookSecret(env),allowed_updates:['message','pre_checkout_query'],drop_pending_updates:false});
+  await bot(env,'setWebhook',{url:expected,secret_token:await webhookSecret(env),allowed_updates:UPDATES,drop_pending_updates:false});
   return {configured:true,url:expected};
 }
 async function orderFor(env,payload){if(typeof payload!=='string'||!payload.startsWith('pixova:'))return null;return env.DB.prepare('SELECT * FROM payment_orders WHERE id=?').bind(payload.slice(7)).first();}
@@ -65,6 +75,7 @@ async function webhook(request,env){
   if(Number(request.headers.get('Content-Length'))>131072)return json({error:'Too large'},413);
   let update;try{const text=await request.text();if(text.length>131072)return json({error:'Too large'},413);update=JSON.parse(text);}catch{return json({error:'Invalid update'},400);}
   try{
+    if(update.callback_query){await handleWithdrawalCallback(env,bot,update.callback_query);return json({ok:true});}
     if(update.pre_checkout_query){
       const query=update.pre_checkout_query,order=await orderFor(env,query.invoice_payload);
       if(order?.checkout_id===query.id&&order.checkout_answered)return json({ok:true});
@@ -74,11 +85,11 @@ async function webhook(request,env){
       if(valid)await env.DB.prepare('UPDATE payment_orders SET checkout_answered=1 WHERE id=? AND checkout_id=?').bind(order.id,query.id).run();
     }
     const message=update.message,payment=message?.successful_payment;
-    if(payment){const order=await orderFor(env,payment.invoice_payload);if(!matches(order,message.from?.id,payment)||typeof payment.telegram_payment_charge_id!=='string'){await support(env,{...message,text:'Unmatched payment: '+JSON.stringify(payment)});return json({ok:true});}await applyPayment(env,order,payment.telegram_payment_charge_id);}
+    if(payment){const order=await orderFor(env,payment.invoice_payload);if(!matches(order,message.from?.id,payment)||typeof payment.telegram_payment_charge_id!=='string'){await support(env,{...message,text:'Unmatched payment: '+JSON.stringify(payment)});return json({ok:true});}if(await applyPayment(env,order,payment.telegram_payment_charge_id)){try{const credit=await creditReferral(env,order,payment.telegram_payment_charge_id);if(credit)await notifyReferrer(env,bot,credit).catch(()=>{});}catch{}}}
     else if(message?.from?.id&&message.chat?.type==='private'&&frameableMedia(message)){const reply=await frameReply(message,env);if(reply)await bot(env,'sendMessage',reply);}
     else if(message?.from?.id&&message.chat?.type==='private'&&typeof message.text==='string'){
       const start=/^\/start(?:@([a-z0-9_]+))?(?:\s|$)/i.exec(message.text);
-      if(start&&(!start[1]||start[1].toLowerCase()===env.TELEGRAM_BOT_USERNAME?.toLowerCase())){try{await recordBotUser(env,message.from);}catch{}await sendStart(env,message);}
+      if(start&&(!start[1]||start[1].toLowerCase()===env.TELEGRAM_BOT_USERNAME?.toLowerCase())){try{await recordBotUser(env,message.from);const param=message.text.split(/\s+/)[1];if(param)await attributeReferral(env,String(message.from.id),param);}catch{}await sendStart(env,message);}
       else if(/^\/paysupport(?:@\w+)?(?:\s|$)/.test(message.text)){await support(env,message);await bot(env,'sendMessage',{chat_id:message.chat.id,text:'Payment support request received. Reply here with your issue and payment receipt so the Mockify team can review it.'});}
       else {const ticket=await env.DB.prepare('SELECT id FROM payment_support WHERE user_id=? LIMIT 1').bind(String(message.from.id)).first();if(ticket)await support(env,message);}
     }
