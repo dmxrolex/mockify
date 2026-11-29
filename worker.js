@@ -3,6 +3,7 @@ import { looksRequest } from './looks-api.js';
 import {WELCOME_CREDITS,exportCreditCost,accountFromRow,premiumActive} from './credit-model.js';
 import {handlePayments} from './payments.js';
 import {ensureSchema,isAdmin,redeemPromo,adminRequest} from './promo-api.js';
+import {cutoutRequest} from './cutout-api.js';
 const encoder = new TextEncoder();
 const telegramPublicKey = 'e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d';
 
@@ -227,6 +228,13 @@ export default {
       await env.DB.prepare('UPDATE exports SET status = ?, message_id = ? WHERE id = ? AND user_id = ?').bind('sent',String(delivered.result.message_id),id,user.id).run();
       await env.DB.prepare("UPDATE export_charges SET status='complete' WHERE id=? AND user_id=?").bind(id,user.id).run();
       return json({delivered:true,messageId:delivered.result.message_id,account:await accountFor(env,user.id)});
+    }
+    if(url.pathname==='/api/cutout'){
+      if(request.method!=='POST')return json({error:'Method not allowed'},405);
+      if(request.headers.get('Origin')!==url.origin)return json({error:'Origin rejected'},403);
+      let user;try{user=await verifyTelegram(request.headers.get('X-Telegram-Init-Data'),env.TELEGRAM_BOT_ID);}catch{return json({error:'Reopen the app in Telegram to continue.'},401);}
+      try{return await cutoutRequest(request,env,user,await accountFor(env,user.id),premiumActive);}
+      catch{return json({error:'Could not remove the background. Try again.'},503);}
     }
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
     const response = await env.ASSETS.fetch(request);

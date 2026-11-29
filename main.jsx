@@ -56,7 +56,7 @@ import PageObjects,{toggleFrameAtCurrentSize,applyBorderAtCurrentSize} from './p
 import BorderInspector from './border-panel.jsx';
 import {EditorContextRow,pageSwipeMargin,usePageSwipe,PagesSheet,ToolsSheet,AdjustInspector,ShadowInspector} from './page-controls.jsx';
 import {setObjectCutout,restoreObjectCutout} from './page-model.js';
-import {removeBackground,preloadCutout} from './cutout.js';
+import {removeBackground} from './cutout.js';
 import {hapticImpact} from './haptics.js';
 import {objectKeys,defaultImagePattern,ensurePages,pageFor,pageCount,pageMediaChoices,selectPage,selectObject,changePage,appendItems,addLibraryAsset,fillAssetFrame,duplicateObject,removeObject,setObjectLock} from './page-model.js';
 import { BlurInspector, BlurCanvas } from './blur-editor.jsx';
@@ -431,18 +431,18 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const collage = project.pages?scene.source.length>1:multiple&&project.layout==='collage';
   const fillMediaIds=fillTarget?new Set(pageMediaChoices(project).map(choice=>choice.itemId)):null;
   const currentPage=project.pages?pageFor(project):null,pageIndex=project.pages?project.pageIndex??0:project.active,count=project.pages?pageCount(project):project.items.length;
-  // Remove background (Premium): runs on the device, so it is free and private. The model loads
-  // on first use; the canvas stays usable meanwhile and Undo or Restore brings the photo back.
+  // Remove background (Premium): Cloudflare's BiRefNet via our worker. The canvas stays usable
+  // meanwhile; Undo or Restore brings the photo back.
   const [cutoutBusy,setCutoutBusy]=useState(false);
   async function cutoutObject(id){
     if(!premiumActive(profile)){notify(t('Remove background is part of Premium'));onPremium?.();return;}
     const object=pageFor(project)?.objects.find(item=>item.id===id),item=project.items.find(entry=>entry.id===object?.itemId);
     if(!item||cutoutBusy)return;setCutoutBusy(true);
-    try{const source=await removeBackground(item.source);mutateProject(prior=>setObjectCutout(prior,id,{id:itemId(),source,settings:{...item.settings}}));hapticImpact('medium');}
-    catch(error){notify(t(error.message?.startsWith('No clear')?error.message:'Could not remove the background. Try again.'));}
+    try{const source=await removeBackground(item.source,telegram);mutateProject(prior=>setObjectCutout(prior,id,{id:itemId(),source,settings:{...item.settings}}));hapticImpact('medium');}
+    catch(error){if(error.reason==='premium'){onPremium?.();}notify(t(error.message||'Could not remove the background. Try again.'));}
     finally{setCutoutBusy(false);}
   }
-  const objectActions={onCutout:cutoutObject,onCutoutPreload:()=>{if(premiumActive(profile))preloadCutout();},onRestoreCutout:id=>mutateProject(prior=>restoreObjectCutout(prior,id)),onPattern:(id,pattern)=>{
+  const objectActions={onCutout:cutoutObject,onRestoreCutout:id=>mutateProject(prior=>restoreObjectCutout(prior,id)),onPattern:(id,pattern)=>{
     mutateProject(prior=>{
       const object=pageFor(prior)?.objects.find(item=>item.id===id);
       return object?changePage(selectObject(prior,id),{imagePattern:pattern??object.pose.imagePattern??defaultImagePattern}):prior;
