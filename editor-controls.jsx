@@ -11,6 +11,7 @@ function Glyph({name}) {
     zoom:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 5.3 5.3M7.5 10.5h6m-3-3v6"/></>,
     blur:<><circle cx="12" cy="12" r="8" strokeDasharray="1 3"/><circle cx="12" cy="12" r="4.5" strokeDasharray="1 2.5"/><circle cx="12" cy="12" r="1"/></>,
     square:<rect x="4" y="4" width="16" height="16" rx="4"/>,
+    fillcanvas:<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>,
     story:<rect x="7" y="2.5" width="10" height="19" rx="3"/>,
     wide:<rect x="2.5" y="7" width="19" height="10" rx="3"/>,
     video:<><rect x="3" y="5" width="12" height="14" rx="3"/><path d="m15 10 6-4v12l-6-4"/></>,
@@ -105,8 +106,9 @@ export function EdgesControls({settings,update,source}) {
   return <div className="image-edges-controls"><label className="shadow-strength" style={{'--fill':value*2+'%'}}><span className="strength-fill" aria-hidden="true"/><span className="strength-label"><Glyph name="edges"/>{t("Corners")}</span><input type="range" aria-label={t("Image corners")} aria-valuetext={Math.round(shortest*value/100)+' px'} min="0" max="50" step="0.01" value={value} onChange={event=>update({imageEdges:event.target.valueAsNumber})}/></label><label className="corner-value"><input type="text" inputMode="decimal" enterKeyHint="done" aria-label={t('Corner radius in pixels')} value={draft} onFocus={event=>{setEditing(true);event.currentTarget.select();}} onChange={event=>setDraft(event.target.value)} onBlur={commit} onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.value=String(pixels);event.currentTarget.blur();}if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/><span aria-hidden="true">px</span></label></div>;
 }
 
-export function ImageControls({update,replaceSource,isVideo=false}) {
-  return <div className="ios-settings-group image-settings"><button type="button" className="ios-setting-row" onClick={replaceSource}><span className="ios-setting-icon"><Glyph name={isVideo?"video":"gallery"}/></span>{t(isVideo?"Replace video":"Replace image")}<Glyph name="next"/></button><button type="button" className="ios-setting-row" onClick={()=>update({x:0,y:0,scale:100,roll:0})}><span className="ios-setting-icon position"><Glyph name="square"/></span>{t(isVideo?"Fit video":"Fit image")}<Glyph name="next"/></button></div>;
+export function ImageControls({update,replaceSource,isVideo=false,onFit}) {
+  const fit=mode=>onFit?onFit(mode):update({x:0,y:0,scale:100,roll:0});
+  return <div className="ios-settings-group image-settings"><button type="button" className="ios-setting-row" onClick={replaceSource}><span className="ios-setting-icon"><Glyph name={isVideo?"video":"gallery"}/></span>{t(isVideo?"Replace video":"Replace image")}<Glyph name="next"/></button><button type="button" className="ios-setting-row" onClick={()=>fit('fit')}><span className="ios-setting-icon position"><Glyph name="square"/></span>{t('Fit to canvas')}<span className="ios-setting-value">{t('Whole image')}</span></button><button type="button" className="ios-setting-row" onClick={()=>fit('fill')}><span className="ios-setting-icon position"><Glyph name="fillcanvas"/></span>{t('Fill canvas')}<span className="ios-setting-value">{t('Edge to edge')}</span></button></div>;
 }
 
 export function PreviewZoom({settings,update}) {

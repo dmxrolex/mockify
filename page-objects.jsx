@@ -24,6 +24,15 @@ export function applyBorderAtCurrentSize(project,id,choice,width){
   after=pageScene(next);target=after.settings.pageObjects.find(item=>item.id===id);box=pageObjectGeometry(after.settings,media,w,h,target);
   return changePage(next,{x:target.pose.x+(old.cx-box.cx)/w*100,y:target.pose.y+(old.cy-box.cy)/h*100});
 }
+// Fit: the whole object as large as the canvas allows, centred and straight. Fill: it covers the
+// canvas edge to edge (the canvas crops what spills over). Works for photos, borders and frames.
+export function fitObjectToCanvas(project,id,mode='fit'){
+  const scene=pageScene(project),object=scene.settings.pageObjects.find(item=>item.id===id);if(!object)return project;
+  const media=scene.source[object.index],[width,height]=ratios[scene.settings.ratio];
+  const pose={...object.pose,x:0,y:0,roll:0,scale:100,autoLayout:false},box=pageObjectGeometry(scene.settings,media,width,height,{...object,pose});
+  const factor=(mode==='fill'?Math.max:Math.min)(width/Math.max(1,box.width),height/Math.max(1,box.height));
+  return changePage(selectObject(project,id),{x:0,y:0,roll:0,autoLayout:false,scale:Math.max(10,Math.min(1000,100*factor))});
+}
 export default function PageObjects({settings,sources,onSelect,onDeselect,onUpdate,onDuplicate,onRemove,onFrame,onEdges,onShadow,onFill,onFillSpot,onDropIntoFrame,onCrop,onPattern,onCutout,onRestoreCutout}){
   const root=useRef(null),[bounds,setBounds]=useState({width:0,height:0}),[frameId,setFrameId]=useState(null),[dropId,setDropId]=useState(null);
   useLayoutEffect(()=>{const element=root.current,observer=new ResizeObserver(()=>flushSync(()=>setBounds({width:element.clientWidth,height:element.clientHeight})));observer.observe(element);return()=>observer.disconnect();},[]);

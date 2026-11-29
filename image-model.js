@@ -46,7 +46,7 @@ export function presentationFor(media,cleanup='auto') {
 export function imageGeometry(settings,media,width,height) {
   const crop=cropRect(media,settings.imageCrop);
   const fit=settings.imageCropBasis?cropRect(media,settings.imageCropBasis):crop;
-  const scale=Math.min(width*.82/fit.width,height*.8/fit.height)*Math.max(.1,Math.min(3,(settings.scale??100)/100));
+  const scale=Math.min(width*.82/fit.width,height*.8/fit.height)*Math.max(.1,Math.min(6,(settings.scale??100)/100));
   const w=crop.width*scale,h=crop.height*scale;
   return {width:w,height:h,cx:width*(.5+(settings.x??0)/100),cy:height*(.5+(settings.y??0)/100),
     angle:(settings.roll??0)*Math.PI/180,radius:Math.min(w,h)*Math.max(0,Math.min(50,settings.imageEdges??4))/100};
