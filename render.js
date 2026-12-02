@@ -628,8 +628,9 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
       if(settings.shadow&&settings.shadowStyle!=='none'){
         const angle=((settings.shadowAngle??0)+90)*Math.PI/180,size=Math.min(box.width,box.height);
         if(settings.shadowStyle==='long')castShadow(ctx,texture,{width:box.width,height:box.height,reach:Math.min(width,height)*.31,angle:angle-box.angle,strength:settings.shadow,mirror:settings.imageFlip});
-        else {ctx.shadowColor=`rgba(0,0,0,${settings.shadow*.008})`;ctx.shadowBlur=size*(settings.shadowStyle==='hard'?.025:.12);
-        ctx.shadowOffsetX=Math.cos(angle)*size*.045;ctx.shadowOffsetY=Math.sin(angle)*size*.045;}
+        else {const look={hard:[.025,.045,.008],lift:[.07,.1,.0085]}[settings.shadowStyle]??[.12,.045,.008];
+        ctx.shadowColor=`rgba(0,0,0,${settings.shadow*look[2]})`;ctx.shadowBlur=size*look[0];
+        ctx.shadowOffsetX=Math.cos(angle)*size*look[1];ctx.shadowOffsetY=Math.sin(angle)*size*look[1];}
       }
       if(settings.imageFlip)ctx.scale(-1,1);
       ctx.drawImage(texture,-box.width/2,-box.height/2,box.width,box.height);ctx.restore();return;
@@ -695,9 +696,10 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
       }
       else {
       ctx.shadowColor = `rgba(27, 12, 56, ${settings.shadow * .006})`;
-      ctx.shadowBlur = size * textureHeight * (style === 'hard' ? .019 : .095);
-      ctx.shadowOffsetX = Math.cos(angle) * size * textureHeight * .06;
-      ctx.shadowOffsetY = Math.sin(angle) * size * textureHeight * .06;
+      const [blurAmount,reach]={hard:[.019,.06],lift:[.055,.11]}[style]??[.095,.06];
+      ctx.shadowBlur = size * textureHeight * blurAmount;
+      ctx.shadowOffsetX = Math.cos(angle) * size * textureHeight * reach;
+      ctx.shadowOffsetY = Math.sin(angle) * size * textureHeight * reach;
       }
     }
     if(settings.imageFlip)ctx.scale(-1,1);
