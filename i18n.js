@@ -1,6 +1,9 @@
 let language='en';
 export function setLanguage(value){language=value==='ru'?'ru':'en';document.documentElement.lang=language;}
 const ru={
+  'More colours':'Другие цвета',
+  'Swirl arrow':'Стрелка-вихрь','Focus brackets':'Скобки фокуса','Cross':'Крестик','Toast':'Уведомление-плашка','Message':'Сообщение','Tag':'Ярлык','Verified':'Галочка','Download button':'Кнопка «Скачать»','Finger tap':'Нажатие пальцем','Timer':'Таймер',
+  'Shadow direction':'Направление тени','Shadow intensity':'Сила тени','Drag the dial to point the shadow':'Поверните диск, чтобы направить тень',
   'Photos go on top, videos join the end':'Фото поверх, видео в конец','Photos and videos from your gallery':'Фото и видео из галереи',
   'Media':'Медиа','Clip':'Клип','Mockups, shapes and art':'Мокапы, фигуры и арт',
   'Aurora':'Аврора','Gold':'Золото','Neon':'Неон',

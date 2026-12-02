@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {createPortal,flushSync} from 'react-dom';
 import { switchPanel } from './ui-motion.js';
-import { ColorPicker } from './editor-controls.jsx';
+import { ColorPicker, QuickColours } from './editor-controls.jsx';
 import { fontFor, loadTextFont, textFonts } from './text-fonts.js';
 import { addText, deleteText, patchText, sceneLayers, clamp, textAnchors, textGeometry, textModel } from './text-model.js';
 
@@ -85,6 +85,7 @@ export function TextInspector({settings,update,onDone,onAdd,onProfile,profile,ba
       <div className="ios-settings-group">
         {row('fonts','font','Font',fontFor(model.font).name)}
         {row('colour','colour','Colour',<i className="ios-colour-dot" style={{background:model.color}}/>)}
+        <QuickColours value={model.color} disabled={!hasText} onChange={color=>patch({color})} onMore={()=>changeView('colour')}/>
       </div><div className="ios-settings-group">{row('position','position','Position',model.mode==='tiled'?'Tiled':'')}{row('effects','effects','Style','')}</div>
     </div>}
     {view==='fonts'&&<div className="text-font-browser">
