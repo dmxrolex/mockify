@@ -8,7 +8,7 @@ import {switchPanel} from './ui-motion.js';
 import {captureCanvasGesture,releaseCanvasGesture} from './canvas-gesture.js';
 import SelectionToolbar,{SelectionIcon} from './selection-toolbar.jsx';
 import {PanelHeader} from './tune-panel.jsx';
-import {ColorPicker} from './editor-controls.jsx';
+import {ColorPicker,QuickColours} from './editor-controls.jsx';
 import {Range,Switch} from './text-editor.jsx';
 import {sceneLayers} from './text-model.js';
 import {calloutGeometry,calloutKinds,calloutModel,calloutNames,arrowPath,isCallout,newCallout} from './callout-model.js';
@@ -119,6 +119,7 @@ export function CalloutInspector({settings,update,onDone}){
       </div>
       <fieldset className="callout-options ios-settings-group" disabled={!m}>
         {m?.kind!=='spotlight'&&<button type="button" className="ios-setting-row" onClick={()=>go('colour')}><span className="ios-setting-icon colour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></span><span>{t('Colour')}</span><span className="ios-setting-value"><i className="ios-colour-dot" style={{background:m?.color??'#ff3b30'}}/></span><svg className="ios-next" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>}
+        {m?.kind!=='spotlight'&&<QuickColours value={m?.color??'#ff3b30'} disabled={!m} onChange={color=>patch({color})} onMore={()=>go('colour')}/>}
         {(!m||m.kind==='arrow')&&<><Range label="Arrow thickness" caption="Thickness" min={2} max={16} value={m?.width??7} onChange={width=>patch({width})}/><Range label="Arrow curve" caption="Curve" min={-40} max={40} value={m?.bend??22} onChange={bend=>patch({bend})}/></>}
         {m?.kind==='box'&&<><Switch label="Highlight fill" caption="Highlight" checked={!!m.fill} onChange={fill=>patch({fill})}/><Range label="Box thickness" caption="Thickness" min={2} max={16} value={m.width} onChange={width=>patch({width})}/></>}
         {m?.kind==='step'&&<><div className="text-switch-row callout-number"><span>{t('Number')}</span><span className="callout-stepper"><button type="button" aria-label={t('Previous number')} disabled={(m.n??1)<=1} onClick={()=>patch({n:Math.max(1,(m.n??1)-1)})}>−</button><output>{m.n??1}</output><button type="button" aria-label={t('Next number')} disabled={(m.n??1)>=99} onClick={()=>patch({n:Math.min(99,(m.n??1)+1)})}>+</button></span></div><Range label="Step size" caption="Size" min={12} max={48} value={m.size} onChange={size=>patch({size})}/></>}

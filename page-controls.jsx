@@ -7,7 +7,8 @@ import './page-controls.css';
 import {jellyPress} from './ui-motion.js';
 import {Picker} from './editor-controls.jsx';
 import {SelectionIcon} from './selection-toolbar.jsx';
-import TunePanel from './tune-panel.jsx';
+import TunePanel,{PanelHeader} from './tune-panel.jsx';
+import {hapticSelection} from './haptics.js';
 
 export function PageIcon({name}){
   const paths={merge:'M3 7h7v10H3ZM14 7h7v10h-7ZM10 12h4',pages:'M8 3h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 8v11a3 3 0 0 0 3 3h9',page:'M6 3h9l4 4v14H6Zm9 0v5h4',left:'m14 6-6 6 6 6',right:'m10 6 6 6-6 6',plus:'M12 5v14M5 12h14',check:'m5 12 4 4L19 6',trash:'M4 7h16M9 4h6M6 7l1 13h10l1-13M10 10v7m4-7v7',split:'M3 5h6v14H3ZM15 5h6v14h-6M12 3v3m0 3v3m0 3v3m0 3v1'};
@@ -69,17 +70,50 @@ const adjustIcons={
   saturation:<path d="M12 3.5c-3 4-6.5 7.2-6.5 10.7a6.5 6.5 0 0 0 13 0c0-3.5-3.5-6.7-6.5-10.7Z"/>,
   warmth:<path d="M10 5a2 2 0 0 1 4 0v8.6a4 4 0 1 1-4 0ZM12 9v7"/>,
 };
-const shadowStyles=[['none','None',<path d="M5 5l14 14M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/>],['soft','Soft',<><rect x="5" y="4" width="11" height="14" rx="3"/><path d="M9 21h8a3 3 0 0 0 3-3V9" opacity=".45"/></>],['hard','Hard',<><rect x="4" y="4" width="11" height="14" rx="3"/><path d="M8 21h9a3 3 0 0 0 3-3V8" strokeWidth="2.6"/></>],['long','Long',<><rect x="4" y="3" width="9" height="12" rx="2.5"/><path d="M13 9l7 7v5h-7l-7-6"/></>]];
-// Shadow as its own tool: a style row, then Intensity and Direction on the shared slider.
+// Shadow: style tiles that show the real shadow, a dial to point it, and its strength.
+const shadowLooks=[['none','None'],['soft','Soft'],['hard','Hard'],['long','Long']];
+// CSS stand-in for each style, cast in the chosen direction (shadowAngle 0 falls straight down).
+export function shadowPreview(style,angle=45,strength=55,size=1){
+  if(style==='none')return 'none';
+  const a=(angle+90)*Math.PI/180,x=Math.cos(a),y=Math.sin(a),alpha=(Math.max(8,strength)/100*.85).toFixed(2);
+  if(style==='long')return Array.from({length:10},(_,i)=>`${(x*(i+1)*1.6*size).toFixed(1)}px ${(y*(i+1)*1.6*size).toFixed(1)}px 0 rgba(0,0,0,${(alpha*(1-i/12)).toFixed(2)})`).join(',');
+  if(style==='hard')return `${(x*4*size).toFixed(1)}px ${(y*4*size).toFixed(1)}px ${1.5*size}px rgba(0,0,0,${alpha})`;
+  return `${(x*5*size).toFixed(1)}px ${(y*5*size).toFixed(1)}px ${12*size}px rgba(0,0,0,${alpha})`;
+}
+function ShadowDial({angle,style,strength,disabled,onChange}){
+  const ref=useRef(null),last=useRef(angle);
+  const a=(angle+90)*Math.PI/180,knob={left:50+Math.cos(a)*38+'%',top:50+Math.sin(a)*38+'%'};
+  function set(event){
+    const r=ref.current.getBoundingClientRect(),dx=event.clientX-r.left-r.width/2,dy=event.clientY-r.top-r.height/2;
+    let next=Math.round((Math.atan2(dy,dx)*180/Math.PI-90+720)%360);
+    const snap=Math.round(next/45)*45%360;if(Math.min(Math.abs(snap-next),360-Math.abs(snap-next))<7)next=snap;
+    if(next!==last.current){if(next%45===0)hapticSelection();last.current=next;onChange(next);}
+  }
+  return <div ref={ref} className="shade-dial" role="slider" tabIndex={disabled?-1:0} aria-disabled={disabled||undefined} aria-label={t('Shadow direction')} aria-valuemin={0} aria-valuemax={359} aria-valuenow={angle} aria-valuetext={angle+'°'}
+    onPointerDown={event=>{if(disabled)return;event.currentTarget.setPointerCapture(event.pointerId);set(event);}}
+    onPointerMove={event=>{if(!disabled&&event.currentTarget.hasPointerCapture(event.pointerId))set(event);}}
+    onKeyDown={event=>{if(disabled)return;const step={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5}[event.key];if(step){event.preventDefault();onChange((angle+step+360)%360);}}}>
+    {[0,45,90,135,180,225,270,315].map(mark=>{const m=(mark+90)*Math.PI/180;return <i key={mark} className="shade-dial-tick" style={{left:50+Math.cos(m)*38+'%',top:50+Math.sin(m)*38+'%'}}/>;})}
+    <span className="shade-dial-card" style={{boxShadow:shadowPreview(style==='none'?'soft':style,angle,strength,1.2)}}/>
+    <span className="shade-dial-knob" style={knob}/>
+  </div>;
+}
 export function ShadowInspector({settings,update,onDone}){
-  const none=settings.shadowStyle==='none';
-  const items=[
-    {key:'shadow',label:'Intensity',icon:<><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" opacity=".6"/></>,min:0,max:100,initial:55,value:settings.shadow??55,suffix:'%',display:(settings.shadow??55)+'%',disabled:none,onChange:value=>update({shadow:value})},
-    {key:'shadowAngle',label:'Direction',icon:<path d="M12 4v16m0 0-5-5m5 5 5-5" style={{transform:`rotate(${(settings.shadowAngle??45)-90}deg)`,transformOrigin:'12px 12px'}}/>,min:0,max:359,initial:45,value:settings.shadowAngle??45,display:(settings.shadowAngle??45)+'°',disabled:none,tint:'#64d2ff',onChange:value=>update({shadowAngle:value})},
-  ];
-  return <TunePanel title="Shadow" items={items} changed={(settings.shadowStyle??'soft')!=='soft'} onDone={onDone} onReset={()=>update({shadow:55,shadowAngle:45,shadowStyle:'soft'})}>
-    <div className="shadow-styles" role="radiogroup" aria-label={t('Shadow style')}>{shadowStyles.map(([key,label,icon])=><button key={key} type="button" role="radio" aria-checked={(settings.shadowStyle??'soft')===key} onClick={()=>update({shadowStyle:key,...(key!=='none'&&!settings.shadow?{shadow:55}:{})})}><svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>{t(label)}</button>)}</div>
-  </TunePanel>;
+  const style=settings.shadowStyle??'soft',none=style==='none',strength=settings.shadow??55,angle=settings.shadowAngle??45;
+  const changed=style!=='soft'||strength!==55||angle!==45;
+  return <section className="tune-panel shadow-panel" aria-label={t('Shadow')}>
+    <PanelHeader title="Shadow" onBack={onDone} onDone={onDone} actions={<button type="button" className="tune-text" disabled={!changed} onClick={()=>update({shadow:55,shadowAngle:45,shadowStyle:'soft'})}>{t('Reset')}</button>}/>
+    <div className="shadow-looks" role="radiogroup" aria-label={t('Shadow style')}>{shadowLooks.map(([key,label])=><button key={key} type="button" role="radio" aria-checked={style===key} onClick={()=>{if(key===style)return;hapticSelection();update({shadowStyle:key,...(key!=='none'&&!settings.shadow?{shadow:55}:{})});}}>
+      <span className="shadow-look-face">{key==='none'?<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m6.5 17.5 11-11"/></svg>:<i style={{boxShadow:shadowPreview(key,angle,Math.max(45,strength))}}/>}</span><small>{t(label)}</small></button>)}</div>
+    <div className="shadow-controls" data-disabled={none||undefined}>
+      <ShadowDial angle={angle} style={style} strength={strength} disabled={none} onChange={shadowAngle=>update({shadowAngle})}/>
+      <label className="tune-slider shadow-strength-slider" style={{'--from':'0%','--to':strength+'%','--tint':'#f5f5f7'}}>
+        <span className="tune-slider-label">{t('Intensity')}<output>{strength}%</output></span>
+        <input type="range" min="0" max="100" value={strength} disabled={none} aria-label={t('Shadow intensity')} onChange={event=>update({shadow:event.target.valueAsNumber})}/>
+        <span className="shadow-hint">{t('Drag the dial to point the shadow')}</span>
+      </label>
+    </div>
+  </section>;
 }
 export function AdjustInspector({settings,update,onDone,disabled=false}){
   const items=[['brightness','Brightness','#ff9f0a'],['contrast','Contrast','#8e9aaf'],['saturation','Saturation','#bf5af2'],['warmth','Warmth','#ff6b4a']].map(([key,label,tint])=>({key,label,tint,icon:adjustIcons[key],min:-100,max:100,initial:0,value:settings[key]??0,disabled,onChange:value=>update({[key]:value})}));

@@ -764,3 +764,14 @@ a,button,canvas,svg { -webkit-touch-callout:none; -webkit-user-drag:none; }
 /* Low-power phones (perf-mode.js): no live blur behind glass panels; their tinted fills stay. */
 :root[data-power="low"] { --glass-blur: none; }
 :root[data-power="low"] .ref-toast { -webkit-backdrop-filter:none; backdrop-filter:none; background:#2c2c2e; }
+
+/* Quick colour swatches inside the Text and Annotate panels. */
+.quick-swatches { display:flex; justify-content:space-between; gap:2px; padding:8px 12px 10px; }
+.quick-swatches button { display:grid; place-items:center; inline-size:34px; block-size:44px; padding:0; border:0; background:none; -webkit-tap-highlight-color:transparent; }
+.quick-swatches button span { inline-size:26px; block-size:26px; border-radius:50%; box-shadow:inset 0 0 0 1px #ffffff2e; transition:scale .2s var(--spring),box-shadow .15s; }
+.quick-swatches button[aria-checked=true] span,.quick-swatches-more[aria-pressed=true] span { box-shadow:0 0 0 2px #1c1c1e,0 0 0 4px #fff; }
+.quick-swatches button:not(:disabled):active span { scale:.85; }
+.quick-swatches button:disabled { opacity:.35; }
+.quick-swatches button:focus-visible { outline:none; } .quick-swatches button:focus-visible span { box-shadow:0 0 0 2px #1c1c1e,0 0 0 4px #0a84ff; }
+.quick-swatches-more span { background:conic-gradient(#ff3b30,#ffcc00,#30d158,#5ac8fa,#0a84ff,#af52de,#ff2d55,#ff3b30); }
+@media(prefers-reduced-motion:reduce) { .quick-swatches button span { transition:none; } }

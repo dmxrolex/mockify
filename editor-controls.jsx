@@ -136,6 +136,15 @@ function hexToHsv(hex) {
   const h=delta?(max===rgb[0]?(rgb[1]-rgb[2])/delta:max===rgb[1]?(rgb[2]-rgb[0])/delta+2:(rgb[0]-rgb[1])/delta+4)*60:0;
   return[(h+360)%360,max?delta/max:0,max];
 }
+// One-tap colours for text and annotations; the rainbow swatch opens the full picker.
+const swatchColours=['#ffffff','#111111','#ff3b30','#ff9500','#ffcc00','#30d158','#0a84ff','#af52de','#ff2d55'];
+export function QuickColours({value,onChange,onMore,label='Colour',disabled=false}) {
+  const current=String(value??'').toLowerCase();
+  return <div className="quick-swatches" role="radiogroup" aria-label={t(label)}>
+    {swatchColours.map(colour=><button key={colour} type="button" role="radio" aria-checked={current===colour} aria-label={colour} disabled={disabled} onClick={()=>{hapticSelection();onChange(colour);}}><span style={{background:colour}}/></button>)}
+    <button type="button" className="quick-swatches-more" aria-label={t('More colours')} aria-pressed={!swatchColours.includes(current)} disabled={disabled} onClick={onMore}><span/></button>
+  </div>;
+}
 export function ColorPicker({value,onChange,onClose,compact=false}) {
   const [hsv,setHsv]=useState(()=>hexToHsv(value)),[h,s,v]=hsv;
   const change=next=>{setHsv(next);onChange(hsvToHex(...next));};

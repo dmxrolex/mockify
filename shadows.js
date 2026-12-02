@@ -15,11 +15,14 @@ export function createLongShadow({preview=false}={}){
     initial.globalCompositeOperation='source-in';initial.fillStyle='#fff';initial.fillRect(0,0,w,h);initial.globalCompositeOperation='source-over';
     const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))*scale)),vx=dx*scale/steps,vy=dy*scale/steps,total=steps+1;
     for(let count=1;count<total;){const offset=Math.min(count,total-count),graphics=b.getContext('2d');graphics.clearRect(0,0,w,h);graphics.drawImage(a,0,0);graphics.drawImage(a,vx*offset,vy*offset);[a,b]=[b,a];count+=offset;}
+    // Fade from the silhouette's leading edge, not its centre: a reach shorter than
+    // half the object would otherwise be transparent before it leaves the object.
+    const ux=Math.cos(angle),uy=Math.sin(angle),edge=Math.abs(ux)*width/2+Math.abs(uy)*height/2,start=edge*.55;
     const graphics=a.getContext('2d'),cx=(ox+width/2)*scale,cy=(oy+height/2)*scale;
-    const shade=graphics.createLinearGradient(cx,cy,cx+dx*scale,cy+dy*scale);shade.addColorStop(0,'#19151fe6');shade.addColorStop(.7,'#19151f72');shade.addColorStop(1,'#19151f00');
+    const shade=graphics.createLinearGradient(cx+ux*start*scale,cy+uy*start*scale,cx+(ux*edge+dx)*scale,cy+(uy*edge+dy)*scale);shade.addColorStop(0,'#19151fe6');shade.addColorStop(.7,'#19151f72');shade.addColorStop(1,'#19151f00');
     graphics.globalCompositeOperation='source-in';graphics.fillStyle=shade;graphics.fillRect(0,0,w,h);graphics.globalCompositeOperation='source-over';
     soften(graphics,{mode:'whole',whole:24},++revision);
-    ctx.save();ctx.globalAlpha*=Math.min(1,strength/100)*.65;ctx.drawImage(a,-width/2-ox,-height/2-oy,w/scale,h/scale);ctx.restore();
+    ctx.save();ctx.globalAlpha*=Math.min(1,strength/100)*.8;ctx.drawImage(a,-width/2-ox,-height/2-oy,w/scale,h/scale);ctx.restore();
   };
   paint.dispose=()=>{first.width=first.height=second.width=second.height=1;soften.dispose();};return paint;
 }

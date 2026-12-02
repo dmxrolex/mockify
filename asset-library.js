@@ -45,6 +45,16 @@ export const assetLibrary=[
   {id:'cursor',group:'callouts',name:'Cursor',width:500,height:600,view:'0 0 100 120'},
   {id:'newbadge',group:'callouts',name:'New badge',width:640,height:280,view:'0 0 64 28'},
   {id:'likes',group:'callouts',name:'Likes',width:720,height:400,view:'0 0 90 50'},
+  {id:'swirl',group:'arrows',name:'Swirl arrow',width:900,height:600,view:'0 0 150 100'},
+  {id:'brackets',group:'arrows',name:'Focus brackets',width:900,height:500,view:'0 0 180 100'},
+  {id:'cross',group:'arrows',name:'Cross',width:600,height:600},
+  {id:'toast',group:'callouts',name:'Toast',width:1000,height:240,view:'0 0 200 48'},
+  {id:'message',group:'callouts',name:'Message',width:1000,height:360,view:'0 0 200 72'},
+  {id:'tag',group:'callouts',name:'Tag',width:800,height:320,view:'0 0 100 40'},
+  {id:'verified',group:'callouts',name:'Verified',width:600,height:600},
+  {id:'download',group:'callouts',name:'Download button',width:1000,height:280,view:'0 0 180 50'},
+  {id:'finger',group:'callouts',name:'Finger tap',width:600,height:720,view:'0 0 100 120'},
+  {id:'timer',group:'camera',name:'Timer',width:720,height:280,view:'0 0 90 35'},
 ];
 const star=(cx,cy,r)=>Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,d=i%2?r*.45:r;return (cx+Math.cos(a)*d).toFixed(2)+','+(cy+Math.sin(a)*d).toFixed(2);}).join(' ');
 const burst=Array.from({length:32},(_,i)=>{const a=-Math.PI/2+i*Math.PI/16,d=i%2?38:47;return (50+Math.cos(a)*d).toFixed(2)+','+(50+Math.sin(a)*d).toFixed(2);}).join(' ');
@@ -92,6 +102,16 @@ export function assetSVG(kind,preview=false){
     newbadge:`<rect x="1" y="1" width="62" height="26" rx="13" fill="#0a84ff"/><text x="32" y="18.6" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" letter-spacing=".8" font-family="-apple-system,'SF Pro Text','Helvetica Neue',Arial,sans-serif">NEW</text>`,
     likes:`<path d="M10 2h70a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H50l-5 7-5-7H10a8 8 0 0 1-8-8V10a8 8 0 0 1 8-8Z" fill="#ff375f"/><path d="M27 33c-8-6-11-10-9.5-14 1.5-3.6 6.5-4 9.5-.6 3-3.4 8-3 9.5.6 1.5 4-1.5 8-9.5 14Z" fill="#fff"/><text x="44" y="27.2" fill="#fff" font-size="15" font-weight="700" font-family="-apple-system,'SF Pro Text','Helvetica Neue',Arial,sans-serif">128</text>`,
     cursor:'<path d="M20 8v86l22-20 16 36 14-6-16-35h30Z" fill="#111" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>',
+    swirl:`<path d="M10 86C30 40 70 20 96 38c18 12 6 34-12 26-16-7-6-36 24-42 14-3 22 1 30 6" ${line} stroke-width="6"/><path d="m124 10 16 18-22 8" ${line} stroke-width="6"/>`,
+    brackets:`<path d="M24 8H10v84h14M156 8h14v84h-14" ${line} stroke-width="7"/>`,
+    cross:'<path d="M20 20 80 80M80 20 20 80" fill="none" stroke="#ff3b30" stroke-width="12" stroke-linecap="round"/>',
+    toast:`<rect x="1" y="1" width="198" height="46" rx="23" fill="#1c1c1e" fill-opacity=".92"/><circle cx="24" cy="24" r="11" fill="#30d158"/><path d="m18.5 24.5 3.8 3.8 7.2-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="44" y="29.5" fill="#fff" font-size="15" font-weight="600" font-family="-apple-system,'SF Pro Text','Helvetica Neue',Arial,sans-serif">Saved to Photos</text>`,
+    message:`<path d="M16 6h168a12 12 0 0 1 12 12v30a12 12 0 0 1-12 12H40L26 70l2-10H16A12 12 0 0 1 4 48V18A12 12 0 0 1 16 6Z" fill="#2b5278"/><text x="18" y="30" fill="#fff" font-size="13.5" font-weight="500" font-family="-apple-system,'SF Pro Text','Helvetica Neue',Arial,sans-serif">This looks amazing! 🔥</text><text x="150" y="51" fill="#ffffffa0" font-size="9" font-family="-apple-system,'SF Pro Text','Helvetica Neue',Arial,sans-serif">12:30 ✓✓</text>`,
+    tag:`<path d="M4 6h66l26 14-26 14H4a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z" fill="#ffcc00"/><circle cx="78" cy="20" r="3.5" fill="#1c1c1e"/><text x="36" y="26" text-anchor="middle" fill="#1c1c1e" font-size="16" font-weight="800" letter-spacing=".5" font-family="-apple-system,'SF Pro Text','Helvetica Neue',Arial,sans-serif">SALE</text>`,
+    verified:'<path d="M50 6l11 8 13-2 5 12 12 5-2 13 8 11-8 11 2 13-12 5-5 12-13-2-11 8-11-8-13 2-5-12-12-5 2-13-8-11 8-11-2-13 12-5 5-12 13 2Z" fill="#2aa4f4"/><path d="m33 51 11 11 23-25" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>',
+    download:`<rect x="1" y="1" width="178" height="48" rx="24" fill="#0a84ff"/><path d="M34 14v16m0 0-7-7m7 7 7-7M25 36h18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="104" y="31.5" text-anchor="middle" fill="#fff" font-size="17" font-weight="700" font-family="-apple-system,'SF Pro Text','Helvetica Neue',Arial,sans-serif">Download</text>`,
+    finger:'<circle cx="46" cy="22" r="17" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3"/><path d="M40 22a6 6 0 0 1 12 0v34l14-4a8 8 0 0 1 10 6l2 22c1 14-8 30-26 30H44c-10 0-16-6-20-14L14 76a7 7 0 0 1 11-8l15 14Z" fill="#fff" stroke="#1c1c1e" stroke-width="4" stroke-linejoin="round"/>',
+    timer:`<rect x="1" y="1" width="88" height="33" rx="16.5" fill="#000" fill-opacity=".55"/><circle cx="18" cy="17.5" r="8" fill="none" stroke="#ffcc00" stroke-width="2.4"/><path d="M18 13v5l3 2" fill="none" stroke="#ffcc00" stroke-width="2.2" stroke-linecap="round"/><text x="34" y="22.5" fill="#fff" font-size="14" font-weight="700" font-family="-apple-system,'SF Pro Text','Helvetica Neue',Arial,sans-serif">00:05</text>`,
   };
   const view=asset.view??'0 0 100 100';
   // Shapes with their own viewBox keep their proportions; the legacy 100×100 ones stretch to fit.
