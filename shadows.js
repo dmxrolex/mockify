@@ -5,7 +5,7 @@ function size(canvas,width,height){if(canvas.width!==width||canvas.height!==heig
 // avoid the opacity steps produced by stacking many translucent shadow copies.
 export function createLongShadow({preview=false}={}){
   const first=makeCanvas(),second=makeCanvas(),soften=createBlurProcessor({maxSize:preview?360:900});let revision=0;
-  const paint=(ctx,source,{width,height,reach,angle,strength,mirror=false})=>{
+  const paint=(ctx,source,{width,height,reach,angle,strength,softness=50,color='#19151f',mirror=false})=>{
     if(!strength)return;
     const dx=Math.cos(angle)*reach,dy=Math.sin(angle)*reach,pad=Math.max(2,Math.min(width,height)*.035);
     const fullW=width+Math.abs(dx)+pad*2,fullH=height+Math.abs(dy)+pad*2,scale=Math.min(1,(preview?720:1536)/Math.max(fullW,fullH));
@@ -19,9 +19,9 @@ export function createLongShadow({preview=false}={}){
     // half the object would otherwise be transparent before it leaves the object.
     const ux=Math.cos(angle),uy=Math.sin(angle),edge=Math.abs(ux)*width/2+Math.abs(uy)*height/2,start=edge*.55;
     const graphics=a.getContext('2d'),cx=(ox+width/2)*scale,cy=(oy+height/2)*scale;
-    const shade=graphics.createLinearGradient(cx+ux*start*scale,cy+uy*start*scale,cx+(ux*edge+dx)*scale,cy+(uy*edge+dy)*scale);shade.addColorStop(0,'#19151fe6');shade.addColorStop(.7,'#19151f72');shade.addColorStop(1,'#19151f00');
+    const shade=graphics.createLinearGradient(cx+ux*start*scale,cy+uy*start*scale,cx+(ux*edge+dx)*scale,cy+(uy*edge+dy)*scale);const tint=color==='#000000'?'#19151f':color;shade.addColorStop(0,tint+'e6');shade.addColorStop(.7,tint+'72');shade.addColorStop(1,tint+'00');
     graphics.globalCompositeOperation='source-in';graphics.fillStyle=shade;graphics.fillRect(0,0,w,h);graphics.globalCompositeOperation='source-over';
-    soften(graphics,{mode:'whole',whole:24},++revision);
+    soften(graphics,{mode:'whole',whole:Math.round(4+softness*.4)},++revision);
     ctx.save();ctx.globalAlpha*=Math.min(1,strength/100)*.8;ctx.drawImage(a,-width/2-ox,-height/2-oy,w/scale,h/scale);ctx.restore();
   };
   paint.dispose=()=>{first.width=first.height=second.width=second.height=1;soften.dispose();};return paint;

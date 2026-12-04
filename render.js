@@ -15,6 +15,7 @@ import { imageGeometry, imageSettings, cropRect, backgroundGeometry } from './im
 import { sceneLayers,textGeometry,textModel } from './text-model.js';
 import { createBlurProcessor } from './blur-model.js';
 import {createLongShadow} from './shadows.js';
+import {shadowParams,applyShadow,longShadowReach} from './shadow-look.js';
 
 export const ratios = {
   square: [1080, 1080],
@@ -625,13 +626,9 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
         ctx.restore();return;
       }
       ctx.save();ctx.translate(x+box.cx,y+box.cy);ctx.rotate(box.angle);
-      if(settings.shadow&&settings.shadowStyle!=='none'){
-        const angle=((settings.shadowAngle??0)+90)*Math.PI/180,size=Math.min(box.width,box.height);
-        if(settings.shadowStyle==='long')castShadow(ctx,texture,{width:box.width,height:box.height,reach:Math.min(width,height)*.31,angle:angle-box.angle,strength:settings.shadow,mirror:settings.imageFlip});
-        else {const look={hard:[.025,.045,.008],lift:[.07,.1,.0085]}[settings.shadowStyle]??[.12,.045,.008];
-        ctx.shadowColor=`rgba(0,0,0,${settings.shadow*look[2]})`;ctx.shadowBlur=size*look[0];
-        ctx.shadowOffsetX=Math.cos(angle)*size*look[1];ctx.shadowOffsetY=Math.sin(angle)*size*look[1];}
-      }
+      const look=shadowParams({...settings,shadowAngle:settings.shadowAngle??0});
+      if(look.strength&&look.style==='long')castShadow(ctx,texture,{width:box.width,height:box.height,reach:longShadowReach(look,Math.min(width,height)),angle:(look.angle+90)*Math.PI/180-box.angle,strength:look.strength,softness:look.softness,color:look.color,mirror:settings.imageFlip});
+      else applyShadow(ctx,look,{width:box.width,height:box.height});
       if(settings.imageFlip)ctx.scale(-1,1);
       ctx.drawImage(texture,-box.width/2,-box.height/2,box.width,box.height);ctx.restore();return;
     }
@@ -686,22 +683,9 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     ctx.translate(x + width * (.5 + (settings.x + motion.x) / 100), y + offsetY + height * (settings.y + motion.y) / 100);
     ctx.rotate(roll * Math.PI / 180);
     ctx.scale(size, size);
-    const style = settings.shadowStyle;
-    if (settings.shadow && style !== 'none') {
-      const angle = (settings.shadowAngle + 90) * Math.PI / 180;
-      if (style === 'long') {
-        const reach = Math.min(width, height) * .31;
-        const distance = reach / size;
-        castShadow(ctx,projection,{width:projection.width,height:projection.height,reach:distance,angle:angle-roll*Math.PI/180,strength:settings.shadow,mirror:settings.imageFlip});
-      }
-      else {
-      ctx.shadowColor = `rgba(27, 12, 56, ${settings.shadow * .006})`;
-      const [blurAmount,reach]={hard:[.019,.06],lift:[.055,.11]}[style]??[.095,.06];
-      ctx.shadowBlur = size * textureHeight * blurAmount;
-      ctx.shadowOffsetX = Math.cos(angle) * size * textureHeight * reach;
-      ctx.shadowOffsetY = Math.sin(angle) * size * textureHeight * reach;
-      }
-    }
+    const look=shadowParams(settings);
+    if(look.strength&&look.style==='long')castShadow(ctx,projection,{width:projection.width,height:projection.height,reach:longShadowReach(look,Math.min(width,height))/size,angle:(look.angle+90)*Math.PI/180-roll*Math.PI/180,strength:look.strength,softness:look.softness,color:look.color,mirror:settings.imageFlip});
+    else applyShadow(ctx,look,{width:projection.width,height:projection.height});
     if(settings.imageFlip)ctx.scale(-1,1);
     ctx.drawImage(projection, -projection.width / 2, -projection.height / 2);
     ctx.restore();

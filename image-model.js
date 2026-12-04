@@ -16,7 +16,7 @@ export function patchImage(settings,id,changes) {
 }
 export function duplicateImage(settings,id) {
   const pose=imageSettings(settings,id),copy={id:crypto.randomUUID(),type:'image'};
-  for(const key of ['imageCrop','imageCropBasis','scale','x','y','roll','imageEdges','imageFlip','shadow','shadowStyle','shadowAngle'])copy[key]=pose[key];
+  for(const key of ['imageCrop','imageCropBasis','scale','x','y','roll','imageEdges','imageFlip','shadow','shadowStyle','shadowAngle','shadowSoftness','shadowDistance','shadowColor'])copy[key]=pose[key];
   copy.x=(pose.x??0)+5;copy.y=(pose.y??0)+5;
   const layers=[...sceneLayers(settings)],index=layers.findIndex(layer=>layer.id===id);layers.splice(index+1,0,copy);
   return {layers,selectedLayerId:copy.id,...(settings.blurEffects?.[id]?{blurEffects:{...settings.blurEffects,[copy.id]:structuredClone(settings.blurEffects[id])}}:{})};

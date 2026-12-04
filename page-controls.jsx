@@ -1,11 +1,12 @@
 import {dismissBackdrop} from './dialog-dismiss.js';
 import {assetLibrary,assetGroups,assetPreview} from './asset-library.js';
-import React,{useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {t} from './i18n.js';
 import {ensurePages,pageFor,selectPage,selectObject,assignObject,pageMediaChoices,addPage,finishPages,deletePage} from './page-model.js';
 import './page-controls.css';
-import {jellyPress} from './ui-motion.js';
-import {Picker} from './editor-controls.jsx';
+import {jellyPress,switchPanel} from './ui-motion.js';
+import {Picker,ColorPicker,QuickColours} from './editor-controls.jsx';
+import {shadowParams,contactDepth} from './shadow-look.js';
 import {SelectionIcon} from './selection-toolbar.jsx';
 import TunePanel,{PanelHeader} from './tune-panel.jsx';
 import {hapticSelection,unlockClick,detentClick} from './haptics.js';
@@ -70,69 +71,108 @@ const adjustIcons={
   saturation:<path d="M12 3.5c-3 4-6.5 7.2-6.5 10.7a6.5 6.5 0 0 0 13 0c0-3.5-3.5-6.7-6.5-10.7Z"/>,
   warmth:<path d="M10 5a2 2 0 0 1 4 0v8.6a4 4 0 1 1-4 0ZM12 9v7"/>,
 };
-// Shadow: style icons on the left, a slim volume-style intensity bar on the right and a
-// detent wheel below that turns the shadow round the object. No labels; each control is named for AT.
-const shadowTypes=[['none','No shadow'],['soft','Soft shadow'],['lift','Lifted shadow'],['hard','Hard shadow'],['long','Long shadow']];
-export const shadowDefaults=settings=>settings?.device==='flat'?{shadow:38,shadowAngle:0,shadowStyle:'soft'}:{shadow:55,shadowAngle:45,shadowStyle:'soft'};
+// Shadow, after Keynote (drop/contact/curved), Canva (glow, page lift) and Photoroom (separate
+// softness and intensity, direction by dragging on a preview): pick a look, then move the light.
+const shadowLooks=[['none','None'],['soft','Soft'],['hard','Hard'],['lift','Floating'],['contact','Contact'],['curved','Curved'],['long','Long'],['glow','Glow']];
+const shadowColours=['#000000','#2a1d45','#0b2a5c','#0a84ff','#af52de','#ff2d55','#ff9500','#30d158','#ffffff'];
+export const shadowDefaults=settings=>({...(settings?.device==='flat'?{shadow:38,shadowAngle:0}:{shadow:55,shadowAngle:45}),shadowStyle:'soft',shadowSoftness:undefined,shadowDistance:undefined,shadowColor:undefined});
 const reduceMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-function ShadowGlyph({type,angle}){
-  const id=useId().replace(/:/g,''),a=(angle+90)*Math.PI/180,x=Math.cos(a),y=Math.sin(a);
-  const card=<rect x="7" y="6.5" width="10" height="11" rx="2.6" fill="#1c1c1e" stroke="currentColor" strokeWidth="1.6"/>;
-  if(type==='none')return <svg viewBox="0 0 24 24" aria-hidden="true">{card}<path d="M4.5 19.5 19.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>;
-  const shade={soft:{d:2.6,blur:1.5,o:.55},lift:{d:4,blur:2.2,o:.45,s:.8},hard:{d:2.2,blur:0,o:.6}}[type];
-  return <svg viewBox="0 0 24 24" aria-hidden="true">
-    {shade?.blur?<defs><filter id={id} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={shade.blur}/></filter></defs>:null}
-    {type==='long'?Array.from({length:7},(_,i)=><rect key={i} x={7+x*(i+1)*.9} y={6.5+y*(i+1)*.9} width="10" height="11" rx="2.6" fill="currentColor" opacity={.42*(1-i/8)}/>)
-      :<rect x={7+x*shade.d+(shade.s?1:0)} y={6.5+y*shade.d+(shade.s?1.1:0)} width={10*(shade.s??1)} height={11*(shade.s??1)} rx="2.6" fill="currentColor" opacity={shade.o} filter={shade.blur?`url(#${id})`:undefined}/>}
-    {card}
-  </svg>;
+// CSS stand-in of the canvas shadow, same proportions as shadow-look.js, for tiles and the stage.
+function miniShadow(look,width,height){
+  const unit=Math.sqrt(width*height),a=(look.angle+90)*Math.PI/180,x=Math.cos(a),y=Math.sin(a),alpha=Math.min(1,Math.max(.35,look.strength/100)*(look.style==='contact'||look.style==='curved'?1.5:1));
+  const rgba=(k)=>{const n=parseInt(look.color.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${(alpha*k).toFixed(2)})`;};
+  const blur=k=>(unit*k).toFixed(1)+'px';
+  if(look.style==='none')return {card:{}};
+  if(look.style==='glow')return {card:{boxShadow:`0 0 ${blur(.04+look.softness/100*.3)} ${blur(.03)} ${rgba(1)}`}};
+  if(look.style==='long'){const reach=unit*(.15+look.distance/100*.7);return {card:{boxShadow:Array.from({length:12},(_,i)=>{const d=reach*(i+1)/12;return `${(x*d).toFixed(1)}px ${(y*d).toFixed(1)}px ${(look.softness/100*3).toFixed(1)}px ${rgba(.5*(1-i/13))}`;}).join(',')}};}
+  // Ground shapes are exaggerated a little so they read at thumbnail size.
+  if(look.style==='contact'){const depth=contactDepth(width,height,look.distance)*1.8;return {card:{},extras:[{className:'shade-ground',style:{width:width*1.02,height:depth*2,left:`calc(50% + ${(x*width*.16*look.distance/100).toFixed(1)}px)`,top:`calc(50% + ${(height/2+depth*.45).toFixed(1)}px)`,filter:`blur(${Math.max(1,unit*(.012+look.softness/100*.07)).toFixed(1)}px)`,background:rgba(1)}}]};}
+  if(look.style==='curved')return {card:{},extras:[-1,1].map(side=>({className:'shade-curl',style:{width:width*.52,height:Math.max(4,height*.1),left:`calc(50% + ${(side*width*.27).toFixed(1)}px)`,top:`calc(50% + ${(height/2+height*.03+height*.05*look.distance/100).toFixed(1)}px)`,rotate:side*(3+look.distance/100*6)+'deg',filter:`blur(${Math.max(1,unit*(.015+look.softness/100*.05)).toFixed(1)}px)`,background:rgba(1)}}))};
+  const offset=unit*look.distance/100*.25;
+  return {card:{boxShadow:`${(x*offset).toFixed(1)}px ${(y*offset).toFixed(1)}px ${blur(look.softness/100*.24)} ${rgba(.8)}`}};
 }
-// iOS volume HUD: a short slim capsule that fills from the bottom and widens while held.
-function ShadowLevel({value,disabled,onChange}){
+function MiniScene({look,width,height,className}){
+  const {card,extras=[]}=miniShadow(look,width,height);
+  return <span className={className} aria-hidden="true">{extras.map((extra,i)=><i key={i} className={extra.className} style={extra.style}/>)}<b className="shade-card" style={{width,height,...card}}/></span>;
+}
+// The light: drag the sun anywhere on the stage. The shadow falls away from it; the further the
+// sun from the centre, the longer the shadow. Snaps to the centre and to every 45°.
+function LightStage({look,disabled,onChange}){
+  const ref=useRef(null),last=useRef(null),[active,setActive]=useState(false);
+  const [size,setSize]=useState({width:220,height:150});
+  useEffect(()=>{const node=ref.current;if(!node)return;const observer=new ResizeObserver(()=>setSize({width:node.clientWidth||220,height:node.clientHeight||150}));observer.observe(node);return ()=>observer.disconnect();},[]);
+  const rx=Math.max(40,size.width/2-20),ry=Math.max(30,size.height/2-20),inner=.42,light=(look.angle+90)*Math.PI/180-Math.PI;
+  const reach=inner+(1-inner)*look.distance/100,sun={x:Math.cos(light)*rx*reach,y:Math.sin(light)*ry*reach};
+  const directional=!disabled&&look.style!=='glow';
+  function place(event){
+    const r=ref.current.getBoundingClientRect(),dx=(event.clientX-r.left-r.width/2)/rx,dy=(event.clientY-r.top-r.height/2)/ry;
+    let distance=Math.round(Math.max(0,Math.min(1,(Math.hypot(dx,dy)-inner)/(1-inner)))*100),angle=Math.round((Math.atan2(dy,dx)*180/Math.PI+90+360)%360);
+    const snap=Math.round(angle/45)*45%360,near=Math.min(Math.abs(snap-angle),360-Math.abs(snap-angle))<6;if(near)angle=snap;
+    if(distance<4)distance=0;
+    const stop=near?'a'+snap:'s'+Math.floor(angle/15);
+    if(stop!==last.current){if(last.current!==null){detentClick();hapticSelection();}last.current=stop;}
+    onChange({shadowAngle:angle,shadowDistance:distance});
+  }
+  const stopDrag=()=>{last.current=null;setActive(false);};
+  return <div ref={ref} className="shade-stage" role="slider" aria-label={t('Light position')} aria-valuemin={0} aria-valuemax={359} aria-valuenow={look.angle} aria-valuetext={`${look.angle}°, ${look.distance}%`} aria-disabled={!directional||undefined} tabIndex={directional?0:-1} data-active={active||undefined}
+    onPointerDown={event=>{if(!directional)return;unlockClick();event.currentTarget.setPointerCapture(event.pointerId);setActive(true);place(event);}}
+    onPointerMove={event=>{if(active&&event.currentTarget.hasPointerCapture(event.pointerId))place(event);}}
+    onPointerUp={stopDrag} onPointerCancel={stopDrag}
+    onKeyDown={event=>{if(!directional)return;const turn={ArrowLeft:-5,ArrowRight:5}[event.key],push={ArrowUp:5,ArrowDown:-5}[event.key];
+      if(turn){event.preventDefault();onChange({shadowAngle:(look.angle+turn+360)%360});}else if(push){event.preventDefault();onChange({shadowDistance:Math.max(0,Math.min(100,look.distance+push))});}}}>
+    <svg className="shade-stage-guide" viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
+      <ellipse cx={size.width/2} cy={size.height/2} rx={rx} ry={ry}/>
+      <ellipse className="shade-stage-inner" cx={size.width/2} cy={size.height/2} rx={rx*inner} ry={ry*inner}/>
+      {[0,45,90,135,180,225,270,315].map(mark=>{const m=mark*Math.PI/180;return <circle key={mark} className="shade-stage-dot" cx={size.width/2+Math.cos(m)*rx} cy={size.height/2+Math.sin(m)*ry} r="1.6"/>;})}
+      {directional?<line x1={size.width/2+sun.x} y1={size.height/2+sun.y} x2={size.width/2} y2={size.height/2}/>:null}
+    </svg>
+    <MiniScene className="shade-stage-scene" look={look} width={36} height={50}/>
+    <span className="shade-sun" data-hidden={!directional||undefined} style={{left:`calc(50% + ${sun.x.toFixed(1)}px)`,top:`calc(50% + ${sun.y.toFixed(1)}px)`}} aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.8 5.8l1.4 1.4M16.8 16.8l1.4 1.4M5.8 18.2l1.4-1.4M16.8 7.2l1.4-1.4"/></svg>
+    </span>
+  </div>;
+}
+// Slim iOS volume-style capsule: drag up or down anywhere on it; shows its value while held.
+function SlimBar({value,label,icon,disabled,onChange}){
   const drag=useRef(null),[active,setActive]=useState(false);
   function move(event){const g=drag.current;if(!g)return;
     const next=Math.round(Math.max(0,Math.min(100,g.value+(g.y-event.clientY)/g.height*100)));
     if(next!==g.last){if(Math.floor(next/10)!==Math.floor(g.last/10)||next===0||next===100)hapticSelection();g.last=next;onChange(next);}}
-  return <div className="shade-level" role="slider" aria-orientation="vertical" aria-label={t('Shadow intensity')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={value+'%'} aria-disabled={disabled||undefined} tabIndex={disabled?-1:0} data-active={active||undefined}
-    onPointerDown={event=>{if(disabled)return;event.currentTarget.setPointerCapture(event.pointerId);drag.current={y:event.clientY,value,last:value,height:event.currentTarget.querySelector('.shade-level-track').getBoundingClientRect().height};setActive(true);}}
-    onPointerMove={move} onPointerUp={()=>{drag.current=null;setActive(false);}} onPointerCancel={()=>{drag.current=null;setActive(false);}}
+  const end=()=>{drag.current=null;setActive(false);};
+  return <div className="shade-bar" role="slider" aria-orientation="vertical" aria-label={t(label)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={value+'%'} aria-disabled={disabled||undefined} tabIndex={disabled?-1:0} data-active={active||undefined}
+    onPointerDown={event=>{if(disabled)return;event.currentTarget.setPointerCapture(event.pointerId);drag.current={y:event.clientY,value,last:value,height:event.currentTarget.querySelector('.shade-bar-track').getBoundingClientRect().height};setActive(true);}}
+    onPointerMove={move} onPointerUp={end} onPointerCancel={end}
     onKeyDown={event=>{if(disabled)return;const step={ArrowUp:5,ArrowRight:5,ArrowDown:-5,ArrowLeft:-5,PageUp:10,PageDown:-10}[event.key];if(step){event.preventDefault();onChange(Math.max(0,Math.min(100,value+step)));}}}>
-    <span className="shade-level-track"><span className="shade-level-fill" style={{blockSize:value+'%'}}/></span>
+    <output className="shade-bar-value" aria-hidden="true">{value}</output>
+    <span className="shade-bar-track"><span className="shade-bar-fill" style={{blockSize:value+'%'}}/></span>
+    <svg className="shade-bar-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
   </div>;
 }
-// Detent wheel: drag (or fling) sideways to turn the shadow; ticks every 5°, larger every 45°.
-const degreePx=2.4;
-function ShadowWheel({angle,disabled,onChange}){
-  const ref=useRef(null),drag=useRef(null),spin=useRef(0),current=useRef(angle),[width,setWidth]=useState(280);
-  current.current=angle;
-  useEffect(()=>{const node=ref.current;if(!node)return;const observer=new ResizeObserver(()=>setWidth(node.clientWidth||280));observer.observe(node);return ()=>{observer.disconnect();cancelAnimationFrame(spin.current);};},[]);
-  function turn(raw){const next=Math.round(((raw%360)+360)%360);const prev=current.current;
-    if(next!==prev){if(Math.floor(next/5)!==Math.floor(prev/5)||next%5===0){detentClick();hapticSelection();}current.current=next;onChange(next);}}
-  function release(){const g=drag.current;drag.current=null;if(!g)return;
-    let velocity=g.velocity;if(reduceMotion()||Math.abs(velocity)<.25)return;let value=g.raw;
-    const step=()=>{velocity*=.94;value-=velocity*16/degreePx;turn(value);if(Math.abs(velocity)>.05)spin.current=requestAnimationFrame(step);};spin.current=requestAnimationFrame(step);}
-  const span=width/2/degreePx,ticks=[];
-  for(let d=Math.ceil((angle-span)/5)*5;d<=angle+span;d+=5)ticks.push(d);
-  return <div ref={ref} className="shade-wheel" role="slider" aria-label={t('Shadow direction')} aria-valuemin={0} aria-valuemax={359} aria-valuenow={angle} aria-valuetext={angle+'°'} aria-disabled={disabled||undefined} tabIndex={disabled?-1:0}
-    onPointerDown={event=>{if(disabled)return;cancelAnimationFrame(spin.current);unlockClick();event.currentTarget.setPointerCapture(event.pointerId);drag.current={x:event.clientX,start:angle,raw:angle,time:event.timeStamp,velocity:0};}}
-    onPointerMove={event=>{const g=drag.current;if(!g)return;const raw=g.start-(event.clientX-g.x)/degreePx,dt=Math.max(1,event.timeStamp-g.time);
-      g.velocity=g.velocity*.4+((event.clientX-(g.lastX??g.x))/dt)*.6;g.lastX=event.clientX;g.time=event.timeStamp;g.raw=raw;turn(raw);}}
-    onPointerUp={release} onPointerCancel={()=>{drag.current=null;}}
-    onKeyDown={event=>{if(disabled)return;const step={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5}[event.key];if(step){event.preventDefault();onChange((angle+step+360)%360);}}}>
-    <span className="shade-wheel-ticks" aria-hidden="true">{ticks.map(d=>{const n=((d%360)+360)%360;return <i key={d} className="shade-wheel-tick" data-major={n%45===0||undefined} data-cardinal={n%90===0||undefined} style={{left:width/2-14+(d-angle)*degreePx+'px'}}/>;})}</span>
-    <span className="shade-wheel-needle" aria-hidden="true"/>
-  </div>;
-}
+const strengthIcon=<><rect x="4" y="4" width="11" height="11" rx="2.5"/><path d="M9 19h8.5a2.5 2.5 0 0 0 2.5-2.5V8" opacity=".55"/></>;
+const softnessIcon=<><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="7.5" strokeDasharray="1.5 3"/></>;
 export function ShadowInspector({settings,update,onDone}){
-  const defaults=shadowDefaults(settings),style=settings.shadowStyle??defaults.shadowStyle,none=style==='none',strength=settings.shadow??defaults.shadow,angle=settings.shadowAngle??defaults.shadowAngle;
-  const changed=style!==defaults.shadowStyle||strength!==defaults.shadow||angle!==defaults.shadowAngle;
-  return <section className="tune-panel shadow-panel" aria-label={t('Shadow')}>
-    <PanelHeader title="Shadow" onBack={onDone} onDone={onDone} actions={<button type="button" className="tune-text" disabled={!changed} onClick={()=>update(defaults)}>{t('Reset')}</button>}/>
-    <div className="shade-body" data-disabled={none||undefined}>
-      <div className="shade-types" role="radiogroup" aria-label={t('Shadow style')}>{shadowTypes.map(([key,label])=><button key={key} type="button" role="radio" aria-checked={style===key} aria-label={t(label)} title={t(label)} onClick={()=>{if(key===style)return;hapticSelection();update({shadowStyle:key,...(key!=='none'&&!settings.shadow?{shadow:defaults.shadow}:{})});}}><ShadowGlyph type={key} angle={angle}/></button>)}</div>
-      <ShadowLevel value={strength} disabled={none} onChange={shadow=>update({shadow})}/>
-      <ShadowWheel angle={angle} disabled={none} onChange={shadowAngle=>update({shadowAngle})}/>
+  const root=useRef(null),[view,setView]=useState('main');
+  const defaults=shadowDefaults(settings),look=shadowParams({...defaults,...Object.fromEntries(Object.entries(settings).filter(([,value])=>value!==undefined))}),none=look.style==='none';
+  const changed=look.style!=='soft'||look.strength!==defaults.shadow||look.angle!==defaults.shadowAngle||settings.shadowSoftness!=null||settings.shadowDistance!=null||settings.shadowColor!=null;
+  const go=next=>switchPanel(root.current,()=>setView(next));
+  function choose(style){if(style===look.style)return;hapticSelection();
+    // A new look starts from its own softness and distance; colour carries over except into/out of Glow.
+    const glowSwap=(style==='glow')!==(look.style==='glow');
+    update({shadowStyle:style,shadowSoftness:undefined,shadowDistance:undefined,...(glowSwap?{shadowColor:undefined}:{}),...(style!=='none'&&!settings.shadow?{shadow:defaults.shadow}:{})});}
+  return <section ref={root} className="tune-panel shadow-panel" aria-label={t('Shadow')}>
+    <PanelHeader title={view==='colour'?'Shadow colour':'Shadow'} onBack={view==='main'?onDone:()=>go('main')} onDone={view==='main'?onDone:()=>go('main')} actions={view==='main'?<button type="button" className="tune-text" disabled={!changed} onClick={()=>update(defaults)}>{t('Reset')}</button>:null}/>
+    {view==='colour'?<div className="text-colour-panel"><ColorPicker compact value={look.color} onChange={shadowColor=>update({shadowColor})} onClose={()=>go('main')}/></div>:<>
+    <div className="shade-looks" role="radiogroup" aria-label={t('Shadow style')}>{shadowLooks.map(([key,label])=><button key={key} type="button" role="radio" aria-checked={look.style===key} onClick={()=>choose(key)}>
+      {key==='none'?<span className="shade-tile shade-tile-none" aria-hidden="true"><b className="shade-card" style={{width:20,height:27}}/><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></span>
+        :<MiniScene className="shade-tile" look={shadowParams({...look,style:undefined,shadowStyle:key,shadow:Math.max(55,look.strength),shadowAngle:look.angle,shadowColor:key===look.style||(key!=='glow'&&look.style!=='glow')?settings.shadowColor:undefined})} width={20} height={27}/>}
+      <small>{t(label)}</small></button>)}</div>
+    <div className="shade-main" data-disabled={none||undefined}>
+      <LightStage look={look} disabled={none} onChange={update}/>
+      <SlimBar label="Shadow intensity" icon={strengthIcon} value={look.strength} disabled={none} onChange={shadow=>update({shadow})}/>
+      <SlimBar label="Softness" icon={softnessIcon} value={look.softness} disabled={none} onChange={shadowSoftness=>update({shadowSoftness})}/>
     </div>
+    <QuickColours label="Shadow colour" colours={shadowColours} value={look.color} disabled={none} onChange={shadowColor=>update({shadowColor})} onMore={()=>go('colour')}/>
+    </>}
   </section>;
 }
 export function AdjustInspector({settings,update,onDone,disabled=false}){
