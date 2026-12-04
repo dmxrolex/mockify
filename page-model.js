@@ -1,6 +1,6 @@
 import {assetFor,isAssetFrame,frameAspectFor} from './asset-library.js';
 // Pages contain references to uploaded media; transforms never copy image data.
-export const objectKeys = ['locked','autoLayout','imageCrop','imageCropBasis','imagePattern','assetKind','assetEmpty','brightness','contrast','saturation','warmth','device','finish','angle','scale','x','y','roll','zoom','cleanup','top','bottom','fit','shadow','shadowStyle','shadowAngle','statusTone','statusStyle','statusTime','statusBattery','imageEdges','imageFlip','hideDevice','motion','trimStart','trimEnd','videoCuts','videoCutPoints','borderStyle','borderWidth','frameAspect'];
+export const objectKeys = ['locked','autoLayout','imageCrop','imageCropBasis','imagePattern','assetKind','assetEmpty','brightness','contrast','saturation','warmth','device','finish','angle','scale','x','y','roll','zoom','cleanup','top','bottom','fit','shadow','shadowStyle','shadowAngle','shadowSoftness','shadowDistance','shadowColor','statusTone','statusStyle','statusTime','statusBattery','imageEdges','imageFlip','hideDevice','motion','trimStart','trimEnd','videoCuts','videoCutPoints','borderStyle','borderWidth','frameAspect'];
 const objectKeySet = new Set(objectKeys);
 
 export const defaultImagePattern={size:22,spacing:35,opacity:38,stagger:true,angle:0};

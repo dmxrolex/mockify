@@ -4,8 +4,8 @@ import {changePage,pageFor} from './page-model.js';
 
 // Looks carry the whole style: background, format and watermark as well as the phone.
 const pageKeys=['background','palette','imageColors','color','ratio','mark'];
-const framedKeys=['finish','shadowStyle','shadow','shadowAngle','cleanup','statusTone','statusStyle'];
-const flatKeys=['shadowStyle','shadow','shadowAngle','imageEdges'];
+const framedKeys=['finish','shadowStyle','shadow','shadowAngle','shadowSoftness','shadowDistance','shadowColor','cleanup','statusTone','statusStyle'];
+const flatKeys=['shadowStyle','shadow','shadowAngle','shadowSoftness','shadowDistance','shadowColor','imageEdges'];
 export const lookKeys=[...new Set([...pageKeys,...framedKeys,...flatKeys])];
 
 export const builtInLooks=[
