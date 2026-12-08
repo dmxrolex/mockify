@@ -1,5 +1,5 @@
 export const sample = { kind: 'image', name: 'Alpine sample', example: true };
-export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+export const MAX_IMPORT_BYTES = 100 * 1024 * 1024;
 
 export function isMedia(file) {
   if (!file) return false;
@@ -7,7 +7,7 @@ export function isMedia(file) {
 }
 
 export function fromFile(file) {
-  if (file.size > MAX_IMPORT_BYTES) throw new Error('Each file must be 20 MB or smaller.');
+  if (file.size > MAX_IMPORT_BYTES) throw new Error('Each file must be 100 MB or smaller.');
   const kind = file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|ogv)$/i.test(file.name) ? 'video' : 'image';
   return { kind, blob: file, name: file.name };
 }

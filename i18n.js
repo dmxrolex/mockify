@@ -75,7 +75,7 @@ const ru={
 "This invoice is no longer available. Open Mockify and choose the offer again.":"Этот счёт больше недоступен. Откройте Mockify и выберите предложение заново.",
 "Reopen the app from Telegram to claim your stars.":"Откройте приложение заново в Telegram, чтобы получить звёзды.",
 "Could not reserve stars. Please retry.":"Не удалось зарезервировать звёзды. Попробуйте ещё раз.",
-"Each file must be 20 MB or smaller.":"Размер каждого файла не должен превышать 20 МБ.",
+"Each file must be 100 MB or smaller.":"Размер каждого файла не должен превышать 100 МБ.",
 "bonus stars":"бонусных звёзд",
 "By purchasing, you agree to our Terms of Service.":"Совершая покупку, вы соглашаетесь с Условиями использования.",
 "Premium activated":"Premium активирован",
