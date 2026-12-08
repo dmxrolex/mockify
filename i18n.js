@@ -3,7 +3,7 @@ export function setLanguage(value){language=value==='ru'?'ru':'en';document.docu
 const ru={
   'More colours':'Другие цвета',
   'Swirl arrow':'Стрелка-вихрь','Focus brackets':'Скобки фокуса','Cross':'Крестик','Toast':'Уведомление-плашка','Message':'Сообщение','Tag':'Ярлык','Verified':'Галочка','Download button':'Кнопка «Скачать»','Finger tap':'Нажатие пальцем','Timer':'Таймер',
-  'Shadow direction':'Направление тени','Shadow intensity':'Сила тени','No shadow':'Без тени','Floating':'Парящая','Contact':'Контактная','Curved':'Изогнутая','Glow':'Свечение','Light position':'Положение света','Shadow colour':'Цвет тени','Softness':'Мягкость','Soft shadow':'Мягкая тень','Lifted shadow':'Парящая тень','Hard shadow':'Жёсткая тень','Long shadow':'Длинная тень',
+  'Shadow direction':'Направление тени','Shadow intensity':'Сила тени','No shadow':'Без тени','A photo in this design can no longer be read. Add it again and retry.':'Одно из фото в дизайне больше недоступно. Добавьте его снова и повторите.','This file could not be read. Please choose it again.':'Не удалось прочитать файл. Выберите его ещё раз.','Floating':'Парящая','Contact':'Контактная','Curved':'Изогнутая','Glow':'Свечение','Light position':'Положение света','Shadow colour':'Цвет тени','Softness':'Мягкость','Soft shadow':'Мягкая тень','Lifted shadow':'Парящая тень','Hard shadow':'Жёсткая тень','Long shadow':'Длинная тень',
   'Photos go on top, videos join the end':'Фото поверх, видео в конец','Photos and videos from your gallery':'Фото и видео из галереи',
   'Media':'Медиа','Clip':'Клип','Mockups, shapes and art':'Мокапы, фигуры и арт',
   'Aurora':'Аврора','Gold':'Золото','Neon':'Неон',
@@ -75,7 +75,7 @@ const ru={
 "This invoice is no longer available. Open Mockify and choose the offer again.":"Этот счёт больше недоступен. Откройте Mockify и выберите предложение заново.",
 "Reopen the app from Telegram to claim your stars.":"Откройте приложение заново в Telegram, чтобы получить звёзды.",
 "Could not reserve stars. Please retry.":"Не удалось зарезервировать звёзды. Попробуйте ещё раз.",
-"Each file must be 20 MB or smaller.":"Размер каждого файла не должен превышать 20 МБ.",
+"Each file must be 100 MB or smaller.":"Размер каждого файла не должен превышать 100 МБ.",
 "bonus stars":"бонусных звёзд",
 "By purchasing, you agree to our Terms of Service.":"Совершая покупку, вы соглашаетесь с Условиями использования.",
 "Premium activated":"Premium активирован",

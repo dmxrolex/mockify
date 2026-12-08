@@ -1,5 +1,5 @@
 import { frameAspectFor } from './asset-library.js';
-import { imageColors } from './image-colors.js';
+import { imageColors,hasTransparency } from './image-colors.js';
 const SOFT_BORDER=1.5;
 import { sceneLayers } from './text-model.js';
 
@@ -40,7 +40,9 @@ export function presentationFor(media,cleanup='auto') {
   return {...autoBackdrop(media),device:'flat',cleanup:'off',fit:'contain',imageEdges:7,shadow:38,shadowStyle:'soft',shadowAngle:0,
     ratio:aspect>1.25?'wide':aspect<.8?'portrait':'square',locked:false,scale:100,zoom:0,x:0,y:0,roll:0,selectedLayerId:null,hideDevice:false,
     // Photos that aren't phone screenshots start with a slim white border (removable in Borders).
-    ...(media.kind==='image'?{assetKind:'border',assetEmpty:false,borderStyle:'white',borderWidth:SOFT_BORDER,frameAspect:frameAspectFor('border',aspect,{borderWidth:SOFT_BORDER})}:{})};
+    // Cut-outs such as logos keep their own outline: no border, no rounded clip.
+    ...(media.kind==='image'&&hasTransparency(media)?{imageEdges:0}:{}),
+    ...(media.kind==='image'&&!hasTransparency(media)?{assetKind:'border',assetEmpty:false,borderStyle:'white',borderWidth:SOFT_BORDER,frameAspect:frameAspectFor('border',aspect,{borderWidth:SOFT_BORDER})}:{})};
 }
 
 export function imageGeometry(settings,media,width,height) {

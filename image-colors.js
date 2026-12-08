@@ -31,3 +31,15 @@ export function paletteFrom(data){
   const h=(Math.atan2(best.y,best.x)*180/Math.PI+360)%360,s=Math.min(78,Math.max(38,best.s/best.weight*100));
   return [hsl(h-8,s*.85,80),hsl(h,s,56),hsl(h+12,s*.9,27)];
 }
+// Cut-out images (logos, stickers): at least 4% clear pixels, including some on the outer edge.
+const alphaCache=new WeakMap();
+export function hasTransparency(media){
+  const element=media?.element;if(!element||media.kind==='video'||!media.width||!media.height)return false;
+  if(alphaCache.has(element))return alphaCache.get(element);
+  let result=false;
+  try{const c=document.createElement('canvas');c.width=c.height=48;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(element,0,0,48,48);
+    const d=ctx.getImageData(0,0,48,48).data;let clear=0,edge=0;
+    for(let i=0,p=0;i<d.length;i+=4,p++){if(d[i+3]<200){clear++;const x=p%48,y=(p/48)|0;if(x<2||y<2||x>45||y>45)edge++;}}
+    result=clear>48*48*.04&&edge>8;}catch{}
+  alphaCache.set(element,result);return result;
+}

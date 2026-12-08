@@ -57,7 +57,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
         if(controller.signal.aborted)return;plan.confirmed=index+1;plan.file=null;setProgress(Math.floor((index+1)/total*100));
       }
       await go('done');
-    }catch(failure){if(failure.account)onAccount(failure.account);if(!controller.signal.aborted){setError(t(failure.message)||'Download could not be prepared.');await go('choose');}}
+    }catch(failure){if(failure.account)onAccount(failure.account);if(!controller.signal.aborted){setError(failure?.name==='NotReadableError'||failure?.name==='NotFoundError'?t('A photo in this design can no longer be read. Add it again and retry.'):t(failure.message)||'Download could not be prepared.');await go('choose');}}
     finally{if(task.current===controller)task.current=null;if(audio&&audio.context.state!=='closed')audio.context.close().catch(()=>{});}
   }
 
