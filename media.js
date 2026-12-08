@@ -12,10 +12,20 @@ export function fromFile(file) {
   return { kind, blob: file, name: file.name };
 }
 
-export function loadMedia(info) {
-  if (!info) return Promise.resolve(null);
+// Android webviews (Telegram included) can revoke access to a picked file soon after the picker
+// closes; a later read at export then fails with NotReadableError. Copy picked files into memory
+// while access is still granted, so drafts and exports never touch the original file again.
+async function ownBlob(blob) {
+  if (!(typeof File !== 'undefined' && blob instanceof File)) return blob;
+  return new Blob([await blob.arrayBuffer()], { type: blob.type });
+}
+
+export async function loadMedia(info) {
+  if (!info) return null;
   const { kind, name, example, bytes, type } = info;
-  const blob = info.blob ?? (bytes ? new Blob([bytes], { type }) : undefined);
+  let blob = info.blob ?? (bytes ? new Blob([bytes], { type }) : undefined);
+  try { blob = await ownBlob(blob); }
+  catch { throw new Error('This file could not be read. Please choose it again.'); }
   const url = blob ? URL.createObjectURL(blob) : new URL('./assets/alpine.webp', import.meta.url).href;
   const element = kind === 'video' ? document.createElement('video') : new Image();
   return new Promise((resolve, reject) => {
