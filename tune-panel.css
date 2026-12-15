@@ -44,6 +44,7 @@
 .shade-looks button:focus-visible { outline:none; } .shade-looks button:focus-visible .shade-tile { box-shadow:0 0 0 2px #000,0 0 0 3.5px #fff; }
 .shade-card { position:absolute; inset:50% auto auto 50%; translate:-50% -50%; border-radius:5px; background:linear-gradient(160deg,#fff,#e5e5ea); }
 .shade-ground,.shade-curl { position:absolute; translate:-50% -50%; border-radius:50%; }
+.shade-reflect { position:absolute; translate:-50% -50%; border-radius:5px; background:linear-gradient(180deg,#e5e5ea,#e5e5ea00 85%); }
 .shade-tile-none svg { position:absolute; inset:12px; fill:none; stroke:#8e8e93; stroke-width:1.6; stroke-linecap:round; }
 .shade-main { display:grid; grid-template-columns:minmax(0,1fr) 34px 34px; gap:6px; block-size:160px; }
 .shade-stage { position:relative; border-radius:22px; background:radial-gradient(ellipse at 50% 45%,#4a4a4e,#2c2c2e 70%,#1c1c1e); overflow:hidden; touch-action:none; cursor:crosshair; -webkit-tap-highlight-color:transparent; }

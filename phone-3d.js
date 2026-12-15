@@ -217,13 +217,23 @@ function build(){
   for(const xf of [29,42.85])add(facingDown(new CircleGeometry(mm(.75),24)),screw,fromLeft(xf),bottomY,0);
   for(const xf of [15.4,17.65,19.91,22.16,24.42,47.43,49.69,51.94,54.2,56.45])add(facingDown(new CircleGeometry(mm(.53),20)),hole,fromLeft(xf),bottomY,0);
 
-  return {renderer,scene,camera,phone,screen,size:'',lensRing,metal,metalPlain,glass,island,band,simLine};
+  return {renderer,scene,camera,phone,screen,size:'',keyLight,rimLight,lensRing,metal,metalPlain,glass,island,band,simLine};
 }
 
-let model,currentFinish;
+// Lighting presets: key light (front, top left), rim light (behind, right) and how strongly the
+// studio environment reflects. Auto takes its rim colour from the page background, so the phone
+// picks up the scene around it.
+const lights={
+  auto:{key:['#ffffff',.85],rim:[null,1.1],environment:1},
+  studio:{key:['#ffffff',1.05],rim:['#ffffff',.6],environment:1.15},
+  warm:{key:['#ffd2a1',1.05],rim:['#ff8f5a',.95],environment:.85},
+  dark:{key:['#cfd8ff',.42],rim:['#7fa2ff',1.35],environment:.32},
+};
+export const lightIds=Object.keys(lights);
+let model,currentFinish,currentLight;
 // Renders the phone with the given front art (a canvas of the art at any scale) and pose. Returns
 // a canvas of VIEW_WIDTH × VIEW_HEIGHT times the art's scale, ready for drawImage.
-export function renderPhone3d(front,{yaw=0,pitch=0,finish='graphite'}={}){
+export function renderPhone3d(front,{yaw=0,pitch=0,finish='graphite',light='auto',tint='#8fa0ff'}={}){
   model??=build();
   const {renderer,scene,camera,phone,screen}=model;
   const scale=front.width/ART_WIDTH;
@@ -237,6 +247,15 @@ export function renderPhone3d(front,{yaw=0,pitch=0,finish='graphite'}={}){
     model.lensRing.color=metal.clone().lerp(new Color('#c9cbd1'),.35);
     model.band.color=metal.clone().multiplyScalar(.45);model.simLine.color=metal.clone().multiplyScalar(.55);
     currentFinish=finish;
+  }
+  const lightKey=(lights[light]?light:'auto')+tint;
+  if(currentLight!==lightKey){
+    const preset=lights[light]??lights.auto;
+    model.keyLight.color=new Color(preset.key[0]);model.keyLight.intensity=preset.key[1];
+    // Auto: the background colour, lifted so dark backgrounds still give a visible edge.
+    const rim=new Color(preset.rim[0]??(/^#[0-9a-f]{6}$/i.test(tint)?tint:'#8fa0ff'));if(!preset.rim[0])rim.lerp(new Color('#ffffff'),.35);
+    model.rimLight.color=rim;model.rimLight.intensity=preset.rim[1];
+    scene.environmentIntensity=preset.environment;currentLight=lightKey;
   }
   const width=Math.max(1,Math.round(VIEW_WIDTH*scale)),height=Math.max(1,Math.round(VIEW_HEIGHT*scale));
   if(renderer.domElement.width!==width||renderer.domElement.height!==height)renderer.setSize(width,height,false);

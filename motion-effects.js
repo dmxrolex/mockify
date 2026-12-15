@@ -26,7 +26,24 @@ export const motionEffects=[
 const depthIds=new Set(motionEffects.filter(effect=>effect.depth).map(effect=>effect.id));
 export const isDepthEffect=id=>depthIds.has(id);
 // Any page object (or the single scene) that needs the 3D phone model.
-export const sceneUsesDepthEffect=settings=>[settings,...(settings?.pageObjects??[]).map(object=>object.pose)].some(pose=>isDepthEffect(effectOf(pose)));
+export const sceneUsesDepthEffect=settings=>[settings,...(settings?.pageObjects??[]).map(object=>object.pose)].some(pose=>isDepthEffect(effectOf(pose))||(pose?.device!=='flat'&&hasAngle(pose)));
+
+// A still 3D angle chosen for a phone (degrees). Yaw turns it on its long axis, pitch leans it back.
+export const poseAngle=pose=>({yaw:Number(pose?.yaw)||0,pitch:Number(pose?.pitch)||0});
+export const hasAngle=pose=>{const {yaw,pitch}=poseAngle(pose);return Math.abs(yaw%360)>.01||Math.abs(pitch)>.01;};
+// One tap angles. The gentle ones are free; turned further (side, back, flat on a table) is Premium.
+export const anglePresets=[
+  {id:'front',label:'Front',yaw:0,pitch:0},
+  {id:'tilt',label:'Tilt',yaw:-16,pitch:6},
+  {id:'hero',label:'Hero',yaw:28,pitch:-8},
+  {id:'side',label:'Side',yaw:-62,pitch:4,premium:true},
+  {id:'flat',label:'Flat',yaw:-14,pitch:52,premium:true},
+  {id:'back',label:'Rear',yaw:200,pitch:6,premium:true},
+];
+const signed=yaw=>((yaw%360)+540)%360-180;
+export const isPremiumAngle=pose=>{if(pose?.device==='flat')return false;const {yaw,pitch}=poseAngle(pose);return Math.abs(signed(yaw))>35||Math.abs(pitch)>20;};
+export const sceneUsesPremiumAngle=settings=>[settings,...(settings?.pageObjects??[]).map(object=>object.pose)].some(isPremiumAngle);
+export const presetFor=pose=>{const {yaw,pitch}=poseAngle(pose);return anglePresets.find(preset=>Math.abs(signed(preset.yaw-yaw))<.5&&Math.abs(preset.pitch-pitch)<.5)?.id??null;};
 const premiumIds=new Set(motionEffects.filter(effect=>effect.premium).map(effect=>effect.id));
 export const isPremiumEffect=id=>premiumIds.has(id);
 // Any page object (or the single scene) using a Premium effect.
@@ -117,10 +134,12 @@ export function effectProgress(pose,progress,total){
 }
 // The pose with its effect applied; perspective is clamped to what the device art supports.
 export function movedPose(pose,progress,total){
-  const at=effectProgress(pose,progress,total);if(at===null)return {pose,turn:0,yaw:0,pitch:0};
+  // The still angle applies to phones; effects turn from it.
+  const base=pose?.device==='flat'?{yaw:0,pitch:0}:poseAngle(pose);
+  const at=effectProgress(pose,progress,total);if(at===null)return {pose,turn:0,...base};
   const m=motionAt(pose,at);
-  if(!hasMotion(pose))return {pose,turn:0,yaw:0,pitch:0};
-  return {pose:{...pose,scale:(pose.scale??100)*m.scale,roll:(pose.roll??0)+m.roll,x:(pose.x??0)+m.x,y:(pose.y??0)+m.y},turn:m.turn,yaw:m.yaw??0,pitch:m.pitch??0};
+  if(!hasMotion(pose))return {pose,turn:0,...base};
+  return {pose:{...pose,scale:(pose.scale??100)*m.scale,roll:(pose.roll??0)+m.roll,x:(pose.x??0)+m.x,y:(pose.y??0)+m.y},turn:m.turn,yaw:base.yaw+(m.yaw??0),pitch:base.pitch+(m.pitch??0),effectYaw:m.yaw??0};
 }
 export const turnedDirection=(angle,turn)=>Math.max(-1,Math.min(1,({front:0,left:-1,right:1}[angle]??0)+turn));
 

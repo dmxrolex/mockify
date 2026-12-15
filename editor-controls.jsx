@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { hapticSelection } from './haptics.js';
 import { backdrops, zoomLevel } from './render.js';
 import { imageColors } from './image-colors.js';
-import { motionEffects, effectOf, effectSeconds, hasMotion, isPremiumEffect, MIN_EFFECT_SECONDS, MAX_EFFECT_SECONDS } from './motion-effects.js';
+import { motionEffects, effectOf, effectSeconds, hasMotion, isPremiumEffect, isDepthEffect, anglePresets, presetFor, hasAngle, isPremiumAngle, MIN_EFFECT_SECONDS, MAX_EFFECT_SECONDS } from './motion-effects.js';
 
 function Glyph({name}) {
   const shapes={
@@ -92,6 +92,34 @@ const effectMarks={
   bounce:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M5 20.5h14" opacity=".55"/><path d="M3.5 17c1-3 2.5-3 3.5 0M17 17c1-3 2.5-3 3.5 0" opacity=".55"/></>,
 };
 const PremiumStar=()=><span className="effect-premium" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/></svg></span>;
+
+// Still 3D angles for the phone: one tap presets, plus dragging the phone on the canvas while this
+// panel is open. Light only matters once the phone is turned, so it stays visible but disabled
+// until then.
+const angleMarks={
+  front:<rect className="effect-phone" x="8" y="3.5" width="8" height="17" rx="2.2"/>,
+  tilt:<path className="effect-phone" d="M8.5 4.2 15.8 3a1.6 1.6 0 0 1 1.8 1.6v14.8a1.6 1.6 0 0 1-1.8 1.6l-7.3-1.2a1.7 1.7 0 0 1-1.4-1.7V5.9a1.7 1.7 0 0 1 1.4-1.7Z"/>,
+  hero:<path className="effect-phone" d="M15.5 4.6 8.2 3a1.6 1.6 0 0 0-1.9 1.6v14.8A1.6 1.6 0 0 0 8.2 21l7.3-1.6a1.7 1.7 0 0 0 1.3-1.7V6.3a1.7 1.7 0 0 0-1.3-1.7Z"/>,
+  side:<><path className="effect-phone" d="M10 3.5h3.2a1.3 1.3 0 0 1 1.3 1.3v14.4a1.3 1.3 0 0 1-1.3 1.3H10a1.3 1.3 0 0 1-1.3-1.3V4.8A1.3 1.3 0 0 1 10 3.5Z"/><path d="M14.5 5.5h1.3v4.2h-1.3" opacity=".6"/></>,
+  flat:<><path className="effect-phone" d="M8 7.5h8l2.6 10.2a1.5 1.5 0 0 1-1.5 1.8H6.9a1.5 1.5 0 0 1-1.5-1.8Z"/><path d="M4 21.5h16" opacity=".45"/></>,
+  back:<><rect className="effect-phone" x="8" y="3.5" width="8" height="17" rx="2.2"/><circle cx="10.6" cy="6.6" r="1.1"/><circle cx="10.6" cy="9.6" r="1.1"/><circle cx="13.1" cy="8.1" r="1.1"/></>,
+};
+const lightLabels=[['auto','Auto'],['studio','Studio'],['warm','Warm'],['dark','Dark']];
+export function AngleControls({settings,update,premium=false}){
+  const chosen=presetFor(settings),turned=hasAngle(settings)||isDepthEffect(effectOf(settings)),light=lightLabels.some(([key])=>key===settings.light)?settings.light:'auto',lightIndex=lightLabels.findIndex(([key])=>key===light);
+  return <div className="angle-options">
+    <div className="effect-row angle-row" role="radiogroup" aria-label={t('Angle')}>
+      {anglePresets.map(({id,label,yaw,pitch,premium:paid})=><button key={id} type="button" role="radio" aria-checked={chosen===id} aria-label={paid&&!premium?t(label)+', '+t('Premium'):undefined} className={'effect-choice angle-'+id} onClick={()=>{if(chosen===id)return;hapticSelection();update({yaw,pitch});}}>
+        <span className="effect-symbol"><svg viewBox="0 0 24 24" aria-hidden="true">{angleMarks[id]}</svg>{paid&&!premium&&<PremiumStar/>}</span>
+        <span className="effect-label">{t(label)}</span>
+      </button>)}
+    </div>
+    <p className="angle-hint">{!premium&&isPremiumAngle(settings)?t('Premium angle · free to try'):t('Drag the phone to turn it')}</p>
+    <div className="ios-segment angle-light" role="radiogroup" aria-label={t('Lighting')} aria-disabled={!turned||undefined} style={{'--count':lightLabels.length,'--segment':lightIndex}}>
+      {lightLabels.map(([key,label])=><button key={key} type="button" role="radio" aria-checked={light===key} disabled={!turned} onClick={()=>{if(light===key)return;hapticSelection();update({light:key});}}>{t(label)}</button>)}
+    </div>
+  </div>;
+}
 const clock=seconds=>{const s=Math.max(0,seconds);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4,premium=false,onPremium,pages=1,onMagic,onApplyAll,videoTime=0,videoLength=0}){
   const current=effectOf(settings),locked=!premium&&isPremiumEffect(current),seconds=effectSeconds(settings)||Math.max(MIN_EFFECT_SECONDS,Math.min(MAX_EFFECT_SECONDS,Math.round(defaultSeconds)));

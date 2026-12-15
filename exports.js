@@ -28,7 +28,7 @@ function makeArtboard(settings, scale) {
 export async function imageBlob(settings, media, photo, scale, mime, report=()=>{}, signal) {
   const check=()=>{if(signal?.aborted)throw new DOMException('Export canceled','AbortError');};
   check();report(.05);
-  await Promise.all([loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark),loadTextFonts(settings)]);
+  await Promise.all([loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark),loadTextFonts(settings),sceneUsesDepthEffect(settings)?loadPhone3d():null]);
   check();report(.15);
   await new Promise(resolve=>requestAnimationFrame(resolve));
   const { canvas, paint } = makeArtboard(settings, scale);
