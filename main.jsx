@@ -17,7 +17,7 @@ import {assetLibrary,assetFor,loadAsset} from './asset-library.js';
 import React, { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {flushSync} from 'react-dom';
-import { backdrops, createRenderer, defaults, detectPhone, finishes, loadDeviceArt, loadWatermarkBadge, ratios, suggestDevice, templates, zoomLevel } from './render.js';
+import { backdrops, createRenderer, defaults, detectPhone, finishes, loadDeviceArt, loadPhone3d, loadWatermarkBadge, ratios, suggestDevice, templates, zoomLevel } from './render.js';
 import { drafts, fromFile, isMedia, loadMedia, releaseMedia, setDraftOwner } from './media.js';
 import {useDrafts} from './use-drafts.js';
 import { authenticateTelegram, connectTelegram } from './telegram.js';
@@ -53,7 +53,7 @@ import { subscriptionInfo } from './subscription-model.js';
 import { discountFor } from './promo-model.js';
 import { PanelHeader } from './tune-panel.jsx';
 import { HeaderCoin } from './coin-motion.jsx';
-import { sceneHasMotion, EFFECT_SECONDS, effectLength, magicEffect } from './motion-effects.js';
+import { sceneHasMotion, sceneUsesDepthEffect, EFFECT_SECONDS, effectLength, magicEffect } from './motion-effects.js';
 import { setLanguage, t } from './i18n.js';
 import { setHapticsEnabled } from './haptics.js';
 import { changeScene, itemId, loadProject, newProject, ownedMedia, saveProject, sceneFor } from './project.js';
@@ -700,6 +700,9 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   function magicEffects(seconds){const premium=premiumActive(profile);mutateProject(prior=>applyEffectToPages(prior,(pose,index)=>({motion:magicEffect(pose,index,premium),...(seconds?{motionSeconds:seconds}:{})})));notify(t(count>1?'Magic effects added to every page':'Magic effect added'));}
   function applyEffectToAll(motion,seconds){mutateProject(prior=>applyEffectToPages(prior,()=>({motion,motionSeconds:seconds||undefined})));notify(t('Effect added to every page'));}
   const [effectPreview,setEffectPreview]=useState(false),stillHasMotion=!video&&sceneHasMotion(visibleScene.settings);
+  // Fetch the 3D phone as soon as a 3D effect is on the page, so the first turn is already solid.
+  const usesDepth=sceneUsesDepthEffect(visibleScene.settings);
+  useEffect(()=>{if(usesDepth)loadPhone3d().catch(()=>{});},[usesDepth]);
   useEffect(()=>{setEffectPreview(false);},[activePanel,pageIndex]);
   const effectLoop=stillHasMotion&&((activePanel==='motion'&&!reduceMotion)||effectPreview)?effectLength(visibleScene.settings):0;
   const [groupTool,setGroupTool]=useState({phone:'device',canvas:'background'}),[addOpen,setAddOpen]=useState(false);

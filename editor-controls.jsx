@@ -85,6 +85,10 @@ const effectMarks={
   rise:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M12 21.5v-4.5m-2.5 2 2.5-2.5 2.5 2.5" opacity=".7"/></>,
   swing:<><rect className="effect-phone" x="9" y="7" width="6" height="12" rx="1.8" transform="rotate(12 12 7)"/><path d="M12 2.5V7M5 8.5a8 8 0 0 0 14 0" opacity=".55"/></>,
   drift:<><rect className="effect-phone" x="9" y="6" width="6" height="12" rx="1.8"/><path d="M2.5 12h3.5m-1.6-1.8L2.5 12l1.9 1.8M21.5 12H18m1.6-1.8 1.9 1.8-1.9 1.8" opacity=".7"/></>,
+  // 3D: the phone turns on its own axis (360°), turns round to its back (Flip), or tilts in depth.
+  turn360:<><rect className="effect-phone" x="9" y="5" width="6" height="14" rx="1.8"/><path d="M17.5 9.4c2.5.6 4 1.6 4 2.6 0 1.9-4.3 3.5-9.5 3.5S2.5 13.9 2.5 12c0-1 1.5-2 4-2.6"/><path d="m10.4 13.6 1.6 1.9-1.8 1.6"/></>,
+  flip:<><rect className="effect-phone" x="9" y="5" width="6" height="14" rx="1.8"/><circle className="effect-phone" cx="11.3" cy="7.6" r=".9"/><path d="M4.5 9a7.5 7.5 0 0 1 3-3.4M19.5 15a7.5 7.5 0 0 1-3 3.4"/><path d="m3.6 6.2.9 2.8 2.8-.7M20.4 17.8l-.9-2.8-2.8.7"/></>,
+  tilt:<><path className="effect-phone" d="m8 6.5 7-2.5 1 13-7 2.5Z"/><path d="M12 2v2M12.5 20v2M3 12h2.5m13 0H21" opacity=".55"/></>,
   bounce:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M5 20.5h14" opacity=".55"/><path d="M3.5 17c1-3 2.5-3 3.5 0M17 17c1-3 2.5-3 3.5 0" opacity=".55"/></>,
 };
 const PremiumStar=()=><span className="effect-premium" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/></svg></span>;

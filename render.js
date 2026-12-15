@@ -16,6 +16,15 @@ import { sceneLayers,textGeometry,textModel } from './text-model.js';
 import { createBlurProcessor } from './blur-model.js';
 import {createLongShadow} from './shadows.js';
 import {shadowParams,applyShadow,longShadowReach} from './shadow-look.js';
+import {hasDepth,projectArtPoint,unprojectViewPoint,VIEW_WIDTH,VIEW_HEIGHT} from './phone-depth.js';
+
+// The 3D phone model (three.js) loads only when a 3D effect first needs it; until then the turn is
+// approximated with the 2D perspective so previews never stall.
+let phone3d=null,phone3dLoading=null;
+export function loadPhone3d(){
+  phone3dLoading??=import('./phone-3d.js').then(module=>(phone3d=module)).catch(error=>{phone3dLoading=null;throw error;});
+  return phone3dLoading;
+}
 
 export const ratios = {
   square: [1080, 1080],
@@ -170,15 +179,16 @@ export function mediaMapping(settings,media,width,height,index=0,count=1) {
     };
   }
   const art=deviceArt.iphone18,tw=art.width,th=art.height,[sx,sy,sw,sh]=art.screen;
-  const direction=turnedDirection(settings.angle,moved.turn);
+  const solid=hasDepth(moved.yaw,moved.pitch);
+  const direction=solid?0:turnedDirection(settings.angle,moved.turn);
   const strength=Math.abs(direction),fw=Math.round(tw*(1-strength*.105));
-  const depth=strength?Math.max(1,Math.round(tw*strength*.046)):0,ph=strength?Math.ceil(th*(1+strength*.066))+2:th,pw=strength?fw+depth:tw;
+  const depth=strength?Math.max(1,Math.round(tw*strength*.046)):0,ph=solid?VIEW_HEIGHT:strength?Math.ceil(th*(1+strength*.066))+2:th,pw=solid?VIEW_WIDTH:strength?fw+depth:tw;
   const level=count>1?0:zoomLevel(settings.zoom),base=Math.min(ch*.86/th,cw*.79/tw)*settings.scale/100,size=base*(1+Math.abs(level)*.0113);
   const cx=ox+cw*(.5+settings.x/100),cy=oy+ch*(.5+settings.y/100)+Math.sign(level)*ph*(size-base)/2,angle=settings.roll*Math.PI/180;
   const fit=(settings.fit==='contain'?Math.min:Math.max)(sw/media.width,sh/media.height),mw=media.width*fit,mh=media.height*fit;
   const dx=sx+(sw-mw)/2,dy=sy+(settings.fit==='contain'?(sh-mh)/2:0);
-  function projectPoint(x,y){if(!strength)return{x,y};const px=x/tw*fw,tall=th*(1+direction*.066*(2*x/tw-1));return{x:px+(direction>0?0:depth),y:(ph-2-tall)/2+y/th*tall};}
-  function unproject(x,y){if(!strength)return{x,y};const tx=(x-(direction>0?0:depth))/fw*tw,tall=th*(1+direction*.066*(2*tx/tw-1));return{x:tx,y:(y-(ph-2-tall)/2)/tall*th};}
+  function projectPoint(x,y){if(solid)return projectArtPoint(x,y,moved.yaw,moved.pitch);if(!strength)return{x,y};const px=x/tw*fw,tall=th*(1+direction*.066*(2*x/tw-1));return{x:px+(direction>0?0:depth),y:(ph-2-tall)/2+y/th*tall};}
+  function unproject(x,y){if(solid)return unprojectViewPoint(x,y,moved.yaw,moved.pitch);if(!strength)return{x,y};const tx=(x-(direction>0?0:depth))/fw*tw,tall=th*(1+direction*.066*(2*tx/tw-1));return{x:tx,y:(y-(ph-2-tall)/2)/tall*th};}
   const mirror=settings.imageFlip?-1:1;
   return {to:p=>{const q=projectPoint(dx+p.x*mw,dy+p.y*mh),r=rotate((q.x-pw/2)*size*mirror,(q.y-ph/2)*size,angle);return{x:cx+r.x,y:cy+r.y};},from:p=>{const r=rotate(p.x-cx,p.y-cy,-angle),q=unproject(r.x/size*mirror+pw/2,r.y/size+ph/2);return{x:(q.x-dx)/mw,y:(q.y-dy)/mh};}};
 }
@@ -628,6 +638,9 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
         ctx.restore();return;
       }
       ctx.save();ctx.translate(x+box.cx,y+box.cy);ctx.rotate(box.angle);
+      // 3D effects on a flat image turn it like a card.
+      const cardTurn=movedPose(settings,progress,settings.renderSeconds).yaw;
+      if(cardTurn)ctx.scale(Math.max(.03,Math.abs(Math.cos(cardTurn*Math.PI/180))),1);
       const look=shadowParams({...settings,shadowAngle:settings.shadowAngle??0});
       if(look.strength&&look.style==='long')castShadow(ctx,texture,{width:box.width,height:box.height,reach:longShadowReach(look,Math.min(width,height)),angle:(look.angle+90)*Math.PI/180-box.angle,strength:look.strength,softness:look.softness,color:look.color,mirror:settings.imageFlip});
       else applyShadow(ctx,look,{width:box.width,height:box.height});
@@ -648,13 +661,15 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     const textureHeight=Math.round(shape.height*textureScale);
     const motionProgress=effectProgress(settings,progress,settings.renderSeconds),motion=motionProgress===null?motionAt({},0):motionAt(settings,motionProgress);
     let size = Math.min(height * .86 / shape.height, width * .79 / shape.width) * settings.scale / 100 * motion.scale;
-    const direction = flat ? 0 : turnedDirection(settings.angle, motion.turn);
+    const yaw=motion.yaw??0,pitch=motion.pitch??0,solid=!flat&&art&&hasDepth(yaw,pitch);
+    if(solid&&!phone3d)loadPhone3d().catch(()=>{});
+    const direction = flat ? 0 : solid ? (phone3d ? 0 : Math.max(-1,Math.min(1,Math.sin(yaw*Math.PI/180)))) : turnedDirection(settings.angle, motion.turn);
     const roll = settings.roll + motion.roll;
     // Cache only page-object previews. Position, scale, signed zoom, rotation and
     // shadow remain live transforms of the same sharp projected artwork.
     const reusable=cacheScene&&reuseProjection;
     const frameArt=art?frameForFinish(art,settings.finish):null;
-    const projectionKey=reusable?JSON.stringify([adjustmentKey(settings),shape.width,shape.height,textureScale,settings.device,settings.finish,settings.fit,settings.cleanup,settings.top,settings.bottom,settings.statusTime,settings.statusBattery,settings.statusTone,settings.statusStyle,direction,settings.motion,settings.blurEffects?.[target],original.kind==='video'?original.element.currentTime:0,original.width,original.height,media.width,media.height,!!art,art?.image?.complete,art?.image?.naturalWidth,frameArt?.complete,frameArt?.naturalWidth,statusArt.complete,statusArt.naturalWidth]):'';
+    const projectionKey=reusable?JSON.stringify([adjustmentKey(settings),shape.width,shape.height,textureScale,settings.device,settings.finish,settings.fit,settings.cleanup,settings.top,settings.bottom,settings.statusTime,settings.statusBattery,settings.statusTone,settings.statusStyle,direction,solid&&phone3d?[Math.round(yaw*10),Math.round(pitch*10)]:0,settings.motion,settings.blurEffects?.[target],original.kind==='video'?original.element.currentTime:0,original.width,original.height,media.width,media.height,!!art,art?.image?.complete,art?.image?.naturalWidth,frameArt?.complete,frameArt?.naturalWidth,statusArt.complete,statusArt.naturalWidth]):'';
     const cachedProjection=reusable?projections.get(target):null;
     let projection;
     if(cachedProjection?.source===original&&cachedProjection.key===projectionKey){
@@ -671,7 +686,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     }
     else drawFrame(textureContext, shape, settings, media);
     textureContext.restore();
-    projection=project(texture, face, body, direction, finishes[settings.finish].rim);
+    projection=solid&&phone3d?phone3d.renderPhone3d(texture,{yaw,pitch,finish:settings.finish}):project(texture, face, body, direction, finishes[settings.finish].rim);
     if(reusable)projection=cacheProjection(target,projectionKey,original,projection);
     }
     size/=textureScale;

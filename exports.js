@@ -1,6 +1,6 @@
-import {sceneHasMotion} from './motion-effects.js';
+import {sceneHasMotion,sceneUsesDepthEffect} from './motion-effects.js';
 import {recordingInScene} from './video-plan.js';
-import { createRenderer, loadWatermarkBadge, ratios } from './render.js';
+import { createRenderer, loadPhone3d, loadWatermarkBadge, ratios } from './render.js';
 import { clipProgress } from './media.js';
 import {exportPageIndices} from './page-model.js';
 import { sceneFor } from './project.js';
@@ -100,6 +100,8 @@ export async function videoBlob(settings,sources,photo,mimeType,signal,progress,
     const recording=recordingInScene(settings,sources);
     if(!recording&&!sceneHasMotion(settings))throw new Error('No recording on this canvas.');
     if(!globalThis.VideoEncoder||(recording&&!globalThis.VideoDecoder))throw new Error('Quality video export is unavailable in this browser. Update Telegram or open the app in a supported browser.');
+    // The 3D phone must be ready before the first frame, or the export would show the 2D stand-in.
+    if(sceneUsesDepthEffect(settings))await loadPhone3d();
     const {offlineVideo,effectVideo}=await import('./offline-video.js');
     const blob=recording?await offlineVideo(settings,sources,photo,quality,signal,progress):await effectVideo(settings,sources,photo,quality,signal,progress);
     if(!blob)throw new Error('Quality video export is unavailable for this recording in this browser. Update Telegram or try a supported browser.');
