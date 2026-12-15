@@ -106,6 +106,7 @@ svg:not(:where(#tc-widget-root *, tc-root *)) { display: block; width: 1.25rem; 
 .artboard canvas { display: block; min-inline-size: 0; block-size: 100%; inline-size: auto; max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
 .artboard.portrait { --ratio: .8; }
 .artboard.story { --ratio: .5625; }
+.artboard.appstore { --ratio: .4602510; }
 .artboard.wide { --ratio: 1.7777778; }
 .artboard canvas { aspect-ratio: var(--ratio, 1); }
 .artboard.transparent canvas { background: repeating-conic-gradient(#242936 0 25%, #333a48 0 50%) 0 0/16px 16px; }
@@ -272,6 +273,7 @@ dialog progress { inline-size: 100%; }
 .none-symbol::after { content:""; position:absolute; inline-size:24px; block-size:2px; background:#eee; left:-3px; top:8px; transform:rotate(-45deg); }
 .ratio-symbol { inline-size:22px; block-size:22px; border:2px solid #eee; border-radius:4px; }
 .ratio-symbol.story { inline-size:14px; block-size:25px; }
+.ratio-symbol.appstore { inline-size:12px; block-size:26px; }
 .ratio-symbol.wide { inline-size:28px; block-size:16px; }
 .zoom-symbol { position:relative; font-size:42px; line-height:1; transform:rotate(-25deg); }
 .zoom-symbol b { position:absolute; font-size:12px; top:12px; left:13px; transform:rotate(25deg); }

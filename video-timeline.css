@@ -187,7 +187,12 @@
   .effect-rise[aria-checked=true] .effect-phone { animation:effect-rise 2.4s cubic-bezier(.3,1.5,.5,1) infinite; }
   .effect-swing[aria-checked=true] .effect-phone { transform-origin:top; animation:effect-swing 2s ease-in-out infinite; }
   .effect-bounce[aria-checked=true] .effect-phone { animation:effect-bounce 1.2s cubic-bezier(.3,0,.7,1) infinite; }
+  .effect-turn360[aria-checked=true] .effect-phone { animation:effect-turn 2.4s cubic-bezier(.65,0,.35,1) infinite; }
+  .effect-flip[aria-checked=true] .effect-phone { animation:effect-flip 2.8s cubic-bezier(.65,0,.35,1) infinite; }
+  .effect-tilt[aria-checked=true] .effect-phone { animation:effect-sway 2.8s ease-in-out infinite; }
   @keyframes effect-spin { to { rotate:360deg; } }
+  @keyframes effect-turn { 50% { scale:-1 1; } }
+  @keyframes effect-flip { 30%,55% { scale:-1 1; } 85%,to { scale:1 1; } }
   @keyframes effect-float { 50% { translate:0 -2px; rotate:-4deg; } }
   @keyframes effect-sway { 25% { rotate:9deg; scale:.82 1; } 75% { rotate:-9deg; scale:.82 1; } }
   @keyframes effect-push { to { scale:1.22; } }

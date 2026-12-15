@@ -32,6 +32,9 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
   const pageIndices=exportPageIndices(project),totalPages=pageIndices.length;
   const bundle=totalPages>1;
   function price(value,owner=account,from=0){let cost=0;for(let index=from;index<totalPages;index++){const page=sceneFor(project,pageIndices[index]);cost+=exportCreditCost(recordingInScene(page.settings,page.source)||sceneHasMotion(page.settings)?'video':'image',value,premiumActive(owner));}return cost;}
+  // App Store pages export at exactly 1320 × 2868, so there is one size to offer.
+  const storeOnly=!moving&&pageIndices.every(index=>sceneFor(project,index).settings.ratio==='appstore');
+  useLayoutEffect(()=>{if(storeOnly&&quality!=='standard')setQualityState('standard');},[storeOnly,quality]);
   const included=premiumActive(account),effectLocked=!included&&pageIndices.some(index=>sceneUsesPremiumEffect(sceneFor(project,index).settings)),exportKey=quality+(animated?':'+fps:''),remaining=prepared.current?.quality===exportKey?prepared.current.confirmed:0;
   const go=next=>switchPanel(body.current,()=>setPhase(next));
   useLayoutEffect(()=>{dialog.current.showModal();return()=>{task.current?.abort();for(const url of urls.current)setTimeout(()=>URL.revokeObjectURL(url),30000);};},[]);
@@ -74,7 +77,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
       {phase==='choose'&&<>
         <fieldset className="download-quality"><legend className="visually-hidden">{t("Download quality")}</legend>
           {/* Named by outcome: what the file will be, not an abstract quality level. */}
-          {(moving?[['standard','HD 720p','Smaller file · Faster to send'],['high','Full HD 1080p','Sharper video · Larger file']]:[['standard','Full HD','Smaller file · Faster to send'],['high','Ultra HD','Sharpest detail · Larger file']]).map(([value,label,detail])=><label key={value}><span><strong>{t(label)}</strong><small>{tooLarge(value)?t('Too long · trim to under {time}').replace('{time}',maxClip(value)):moving?t(detail.split(' · ')[0])+' · '+megabytes(value)+' MB':t(detail)}</small></span><CreditAmount included={included} value={price(value)}/><input type="radio" name="download-quality" value={value} checked={quality===value} disabled={tooLarge(value)} onChange={()=>setQuality(value)}/></label>)}
+          {(moving?[['standard','HD 720p','Smaller file · Faster to send'],['high','Full HD 1080p','Sharper video · Larger file']]:storeOnly?[['standard','App Store size','1320 × 2868 · Ready to upload']]:[['standard','Full HD','Smaller file · Faster to send'],['high','Ultra HD','Sharpest detail · Larger file']]).map(([value,label,detail])=><label key={value}><span><strong>{t(label)}</strong><small>{tooLarge(value)?t('Too long · trim to under {time}').replace('{time}',maxClip(value)):moving?t(detail.split(' · ')[0])+' · '+megabytes(value)+' MB':t(detail)}</small></span><CreditAmount included={included} value={price(value)}/><input type="radio" name="download-quality" value={value} checked={quality===value} disabled={tooLarge(value)} onChange={()=>setQuality(value)}/></label>)}
         </fieldset>
         {/* Effects on a still: 60 fps reads as smooth motion; 30 fps makes a smaller file. */}
         {animated&&<label className="download-smooth"><span><strong>{t('Smooth motion')}</strong><small>{t(fps===60?'60 fps · Best for effects':'30 fps · Smaller file')}</small></span>

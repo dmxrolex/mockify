@@ -10,7 +10,7 @@ const fullSlot = {x:0,y:0,width:1,height:1};
 const autoPlaced = object => !object.pose.assetKind&&!object.pose.hideDevice&&object.pose.autoLayout!==false&&(object.pose.device==='flat'?object.pose.autoLayout===true:object.pose.locked===true);
 const PHONE_ASPECT = 1350/2760;
 const aspectOf = object => object.pose.device==='flat'?Math.max(.2,Math.min(5,Number(object.aspect)||1)):PHONE_ASPECT;
-const ratios = {square:1,story:9/16,wide:16/9,portrait:4/5};
+const ratios = {square:1,story:9/16,wide:16/9,portrait:4/5,appstore:1320/2868};
 const uid = () => globalThis.crypto?.randomUUID?.() ?? 'object-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const identityKeys=['assetKind','assetEmpty','frameAspect','borderStyle','borderWidth','lookSlot','imageCrop','imageCropBasis','locked','hideDevice','imageFlip','motion','motionSeconds','motionFrom','motionTo','imagePattern'];
 // One object's full settings: the scene settings, then that object's own pose, with identity keys

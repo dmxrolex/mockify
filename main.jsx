@@ -17,7 +17,7 @@ import {assetLibrary,assetFor,loadAsset} from './asset-library.js';
 import React, { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {flushSync} from 'react-dom';
-import { backdrops, createRenderer, defaults, detectPhone, finishes, loadDeviceArt, loadWatermarkBadge, ratios, suggestDevice, templates, zoomLevel } from './render.js';
+import { backdrops, createRenderer, defaults, detectPhone, finishes, loadDeviceArt, loadPhone3d, loadWatermarkBadge, ratios, suggestDevice, templates, zoomLevel } from './render.js';
 import { drafts, fromFile, isMedia, loadMedia, releaseMedia, setDraftOwner } from './media.js';
 import {useDrafts} from './use-drafts.js';
 import { authenticateTelegram, connectTelegram } from './telegram.js';
@@ -53,7 +53,7 @@ import { subscriptionInfo } from './subscription-model.js';
 import { discountFor } from './promo-model.js';
 import { PanelHeader } from './tune-panel.jsx';
 import { HeaderCoin } from './coin-motion.jsx';
-import { sceneHasMotion, EFFECT_SECONDS, effectLength, magicEffect } from './motion-effects.js';
+import { sceneHasMotion, sceneUsesDepthEffect, EFFECT_SECONDS, effectLength, magicEffect } from './motion-effects.js';
 import { setLanguage, t } from './i18n.js';
 import { setHapticsEnabled } from './haptics.js';
 import { changeScene, itemId, loadProject, newProject, ownedMedia, saveProject, sceneFor } from './project.js';
@@ -700,6 +700,9 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   function magicEffects(seconds){const premium=premiumActive(profile);mutateProject(prior=>applyEffectToPages(prior,(pose,index)=>({motion:magicEffect(pose,index,premium),...(seconds?{motionSeconds:seconds}:{})})));notify(t(count>1?'Magic effects added to every page':'Magic effect added'));}
   function applyEffectToAll(motion,seconds){mutateProject(prior=>applyEffectToPages(prior,()=>({motion,motionSeconds:seconds||undefined})));notify(t('Effect added to every page'));}
   const [effectPreview,setEffectPreview]=useState(false),stillHasMotion=!video&&sceneHasMotion(visibleScene.settings);
+  // Fetch the 3D phone as soon as a 3D effect is on the page, so the first turn is already solid.
+  const usesDepth=sceneUsesDepthEffect(visibleScene.settings);
+  useEffect(()=>{if(usesDepth)loadPhone3d().catch(()=>{});},[usesDepth]);
   useEffect(()=>{setEffectPreview(false);},[activePanel,pageIndex]);
   const effectLoop=stillHasMotion&&((activePanel==='motion'&&!reduceMotion)||effectPreview)?effectLength(visibleScene.settings):0;
   const [groupTool,setGroupTool]=useState({phone:'device',canvas:'background'}),[addOpen,setAddOpen]=useState(false);
@@ -777,7 +780,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       removeSource={removeSource} openTime={() => setSheet('time')} collage={collage} removeFrame={project.pages&&settings.device!=='flat'?()=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,pageFor(prior).selectedObjectId)):undefined} shadowWheel={shadowWheel} onShadowWheel={setShadowWheel}/></fieldset>;
   }
   return <div className="editor page" data-typing={typing?'true':undefined} data-video={video?'true':undefined} data-sheet={sheet ?? undefined} data-panel={activePanel ?? undefined} data-free={settings.device==='flat'?'true':undefined} data-shadow-wheel={activePanel==='shadow'&&shadowWheel?'true':undefined}>
-    <div className="preview" style={{'--canvas-ratio':{portrait:.8,story:.5625,wide:16/9}[visibleScene.settings.ratio]??1,'--canvas-cap':'100dvh'}} data-page-swipe={swipeEnabled?true:undefined} {...pageSwipe}>
+    <div className="preview" style={{'--canvas-ratio':{portrait:.8,story:.5625,wide:16/9,appstore:1320/2868}[visibleScene.settings.ratio]??1,'--canvas-cap':'100dvh'}} data-page-swipe={swipeEnabled?true:undefined} {...pageSwipe}>
       <Artboard key={currentPage?.id??'single'} effectLoop={effectLoop} livePlayback={video&&playing&&timeline?sequence.liveFrame:null} peeking={peek>.001} onEmptyAdd={()=>chooseSource()} touchRecorder={liveTouches?{source:scene.source[targetObject.index],index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),now:()=>currentRef.current,count:recordedCount,onTouch:touch=>{recorded.current.push(touch);setRecordedCount(recorded.current.length);}}:null} scene={artboardScene} mediaError={sequence.error} onRetryMedia={sequence.retry} ready={ready} time={video ? progress : 0} onAdd={()=>setAddOpen(true)} busy={busy||assetBusy} video={video} textEditing={sheet==='text'} onTextTyping={setTyping} typingHost={typingHost} onCrop={()=>switchControls('crop')} pickPhoto={pickPhoto} onBackgroundDuplicate={()=>{if(photo)mutateProject(prior=>appendItems(ensurePages(prior),[{id:itemId(),source:photo,settings:{...defaults,device:'flat',fit:'contain',cleanup:'off'}}],{overlay:true}));}} updateText={update} onSelectCallout={()=>{if(sheet!=='callout')switchControls(null,'callout');}} onSelectText={selectText} textFocus={textFocus} onSelectImage={selectImage} onImageEdges={openImageEdges} blurSession={activePanel==='blur'?blurSession:null} setBlurSession={setBlurSession} changeBlur={changeBlur} blurPreview={blurPreview} setBlurPreview={setBlurPreview} blurAdjusting={blurAdjusting} objectActions={objectActions} cutoutBusy={cutoutBusy} showcaseEditing={!!video&&!playing&&activePanel==='showcase'} showcasePlaying={!!video&&playing} showcaseEditor={timeline&&activePanel==='showcase'&&!playing&&placementMoment&&targetObject?{source:scene.source[targetObject.index],media:visibleScene.source,index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),moment:placementMoment,onAdd:point=>addSequenceEffect('tap',point),onPatch:patchPlacement,disabled:false}:null}/>
       {video&&!settings.imagePattern&&activePanel==='phone'&&videoSettings.device!=='flat'&&settings.pageObjects?.length>0&&<PreviewZoom settings={videoSettings} update={updateVideo}/>}
       {!video&&settings.pageObjects&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')} ratio={settings.ratio} onRatio={ratio=>update({ratio})} effectPlaying={!!effectLoop} onEffectPlay={stillHasMotion&&activePanel!=='motion'?()=>setEffectPreview(on=>!on):undefined}/>}

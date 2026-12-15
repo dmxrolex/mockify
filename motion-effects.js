@@ -10,6 +10,8 @@ export const motionEffects=[
   {id:'push',label:'Zoom in'},
   {id:'zoomout',label:'Zoom out'},
   {id:'pulse',label:'Pulse'},
+  // Real 3D: the phone model turns in space and shows its sides and back.
+  {id:'turn360',label:'360°',depth:true},
   // Premium: richer camera-style moves, the kind promo videos and keynotes use.
   {id:'orbit',label:'Orbit',premium:true},
   {id:'hover',label:'Hover',premium:true},
@@ -18,7 +20,13 @@ export const motionEffects=[
   {id:'swing',label:'Swing',premium:true},
   {id:'drift',label:'Drift',premium:true},
   {id:'bounce',label:'Bounce',premium:true},
+  {id:'flip',label:'Flip',premium:true,depth:true},
+  {id:'tilt',label:'Tilt 3D',premium:true,depth:true},
 ];
+const depthIds=new Set(motionEffects.filter(effect=>effect.depth).map(effect=>effect.id));
+export const isDepthEffect=id=>depthIds.has(id);
+// Any page object (or the single scene) that needs the 3D phone model.
+export const sceneUsesDepthEffect=settings=>[settings,...(settings?.pageObjects??[]).map(object=>object.pose)].some(pose=>isDepthEffect(effectOf(pose)));
 const premiumIds=new Set(motionEffects.filter(effect=>effect.premium).map(effect=>effect.id));
 export const isPremiumEffect=id=>premiumIds.has(id);
 // Any page object (or the single scene) using a Premium effect.
@@ -50,9 +58,11 @@ const smooth=p=>p<.5?4*p*p*p:1-(-2*p+2)**3/2;
 const outCubic=t=>1-(1-t)**3;
 const outBack=t=>{const c=1.4,u=t-1;return 1+(c+1)*u*u*u+c*u*u;};
 const part=(p,length)=>Math.min(1,p/length);
+const between=(p,a,b)=>smooth(Math.max(0,Math.min(1,(p-a)/(b-a))));
 
 // Offsets on top of the pose: scale factor, roll in degrees, x/y in the pose's percent units,
-// and turn added to the phone's left/right perspective (-1..1).
+// turn added to the phone's left/right perspective (-1..1), and for 3D effects yaw/pitch in degrees.
+// Every 3D effect is upright (yaw and pitch 0) at the start, so still exports stay pixel-exact.
 export function motionAt(pose,progress=0){
   const p=Math.max(0,Math.min(1,Number(progress)||0));
   switch(effectOf(pose)){
@@ -78,6 +88,12 @@ export function motionAt(pose,progress=0){
     case 'drift':return {scale:1,roll:-1.2*wave(p),x:4*wave(p),y:0,turn:.35*wave(p)};
     // Two hops a loop; each lands softly back in place.
     case 'bounce':return {scale:1,roll:0,x:0,y:-6*Math.abs(Math.sin(p*Math.PI*2)),turn:0};
+    // A full turn around the phone's own axis with a slight lean, like a product turntable.
+    case 'turn360':return {scale:1-.06*Math.sin(Math.PI*p),roll:0,x:0,y:0,turn:0,yaw:360*smooth(p),pitch:7*Math.sin(Math.PI*p)};
+    // Turns round to show the back, holds, then completes the turn to the front.
+    case 'flip':return {scale:1-.05*Math.sin(Math.PI*p),roll:0,x:0,y:0,turn:0,yaw:180*between(p,.1,.42)+180*between(p,.6,.92),pitch:5*Math.sin(Math.PI*p)};
+    // Slow figure-eight tilt, like a phone held up to the light.
+    case 'tilt':return {scale:1,roll:0,x:0,y:-1*wave(p),turn:0,yaw:24*wave(p),pitch:-9*Math.sin(p*Math.PI*4)};
     default:return {scale:1,roll:0,x:0,y:0,turn:0};
   }
 }
@@ -101,17 +117,17 @@ export function effectProgress(pose,progress,total){
 }
 // The pose with its effect applied; perspective is clamped to what the device art supports.
 export function movedPose(pose,progress,total){
-  const at=effectProgress(pose,progress,total);if(at===null)return {pose,turn:0};
+  const at=effectProgress(pose,progress,total);if(at===null)return {pose,turn:0,yaw:0,pitch:0};
   const m=motionAt(pose,at);
-  if(!hasMotion(pose))return {pose,turn:0};
-  return {pose:{...pose,scale:(pose.scale??100)*m.scale,roll:(pose.roll??0)+m.roll,x:(pose.x??0)+m.x,y:(pose.y??0)+m.y},turn:m.turn};
+  if(!hasMotion(pose))return {pose,turn:0,yaw:0,pitch:0};
+  return {pose:{...pose,scale:(pose.scale??100)*m.scale,roll:(pose.roll??0)+m.roll,x:(pose.x??0)+m.x,y:(pose.y??0)+m.y},turn:m.turn,yaw:m.yaw??0,pitch:m.pitch??0};
 }
 export const turnedDirection=(angle,turn)=>Math.max(-1,Math.min(1,({front:0,left:-1,right:1}[angle]??0)+turn));
 
 // Magic: one tap picks a fitting effect for every page, varied page to page so a set of
 // screenshots plays like a promo. Phones get turning, camera-like moves; flat images get softer
 // ones. Premium effects are used only for Premium accounts.
-const magicSets={phone:{premium:['orbit','hover','reveal','float','drift'],free:['float','sway','push','spin']},flat:{premium:['rise','float','pulse','hover','push'],free:['float','pulse','push','zoomout']}};
+const magicSets={phone:{premium:['orbit','tilt','reveal','turn360','hover','flip'],free:['float','sway','turn360','push']},flat:{premium:['rise','float','pulse','hover','push'],free:['float','pulse','push','zoomout']}};
 export function magicEffect(pose,pageIndex,premium=false){
   const set=magicSets[pose?.device==='flat'?'flat':'phone'][premium?'premium':'free'];
   return set[((pageIndex%set.length)+set.length)%set.length];

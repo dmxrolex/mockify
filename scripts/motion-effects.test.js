@@ -14,7 +14,7 @@ test('spin makes one full turn; zoom grows 16%; none changes nothing',()=>{
   assert.deepEqual(motionAt({motion:'still'},.4),{scale:1,roll:0,x:0,y:0,turn:0});
   assert.equal(effectOf({motion:'unknown'}),'still');
   // Saved drafts rely on these ids staying put.
-  assert.deepEqual(motionEffects.map(e=>e.id),['still','spin','float','sway','push','zoomout','pulse','orbit','hover','reveal','rise','swing','drift','bounce']);
+  assert.deepEqual(motionEffects.map(e=>e.id),['still','spin','float','sway','push','zoomout','pulse','turn360','orbit','hover','reveal','rise','swing','drift','bounce','flip','tilt']);
   close(motionAt({motion:'zoomout'},0).scale,1.16);close(motionAt({motion:'zoomout'},1).scale,1);
 });
 test('entrances settle into the pose; Premium is flagged per effect and per scene',()=>{
@@ -51,4 +51,24 @@ test('an effect window rests outside it, runs once across it, or repeats inside 
   close(effectProgress({...pose,motionSeconds:2},5/10,10),.5);
   close(effectProgress({motion:'spin'},.25,10),.25);
   assert.equal(effectProgress({motion:'spin',motionFrom:3,motionTo:3.1},.31,10),.31);
+});
+
+test('3D effects start and end upright, and screen points round-trip through the 3D view',async()=>{
+  const {motionAt,isDepthEffect,sceneUsesDepthEffect}=await import('../motion-effects.js');
+  const {projectArtPoint,unprojectViewPoint,hasDepth}=await import('../phone-depth.js');
+  for(const id of ['turn360','flip','tilt']){
+    assert.ok(isDepthEffect(id));
+    for(const p of [0,1]){const m=motionAt({motion:id},p);assert.ok(!hasDepth(m.yaw,m.pitch),id+' upright at '+p);}
+    assert.ok(hasDepth(motionAt({motion:id},.3).yaw,motionAt({motion:id},.3).pitch));
+  }
+  assert.ok(sceneUsesDepthEffect({pageObjects:[{pose:{motion:'flip'}}]}));
+  assert.ok(!sceneUsesDepthEffect({motion:'spin'}));
+  for(const [yaw,pitch] of [[0,0],[35,-8],[-60,10],[170,4]]){
+    for(const [x,y] of [[675,1380],[100,300],[1200,2500]]){
+      const v=projectArtPoint(x,y,yaw,pitch),back=unprojectViewPoint(v.x,v.y,yaw,pitch);
+      assert.ok(Math.abs(back.x-x)<.01&&Math.abs(back.y-y)<.01,`round trip ${yaw},${pitch}`);
+    }
+  }
+  // Upright, the front plane maps 1:1 onto the view (so 2D and 3D frames line up).
+  const c=projectArtPoint(0,0,0,0);assert.ok(Math.abs(c.x-(1566/2-675))<1&&Math.abs(c.y-(3008/2-1380))<1);
 });

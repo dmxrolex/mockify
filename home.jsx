@@ -13,7 +13,7 @@ function CreateIcon({ type }) {
   </svg>;
 }
 
-const ratioLabel={square:'1:1',story:'9:16',wide:'16:9',portrait:'4:5'};
+const ratioLabel={square:'1:1',story:'9:16',wide:'16:9',portrait:'4:5',appstore:'App Store'};
 // Preview with its size badge, and the name in a small bar attached underneath.
 function LookCard({look,name,...events}){
   return <button type="button" className="home-look-card" aria-label={name} {...events}>
