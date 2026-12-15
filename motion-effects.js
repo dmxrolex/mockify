@@ -8,7 +8,21 @@ export const motionEffects=[
   {id:'float',label:'Float'},
   {id:'sway',label:'Turn'},
   {id:'push',label:'Zoom in'},
+  {id:'zoomout',label:'Zoom out'},
+  {id:'pulse',label:'Pulse'},
+  // Premium: richer camera-style moves, the kind promo videos and keynotes use.
+  {id:'orbit',label:'Orbit',premium:true},
+  {id:'hover',label:'Hover',premium:true},
+  {id:'reveal',label:'Reveal',premium:true},
+  {id:'rise',label:'Rise',premium:true},
+  {id:'swing',label:'Swing',premium:true},
+  {id:'drift',label:'Drift',premium:true},
+  {id:'bounce',label:'Bounce',premium:true},
 ];
+const premiumIds=new Set(motionEffects.filter(effect=>effect.premium).map(effect=>effect.id));
+export const isPremiumEffect=id=>premiumIds.has(id);
+// Any page object (or the single scene) using a Premium effect.
+export const sceneUsesPremiumEffect=settings=>[settings,...(settings?.pageObjects??[]).map(object=>object.pose)].some(pose=>isPremiumEffect(effectOf(pose)));
 export const EFFECT_SECONDS=4;            // default length of the video a still mockup exports as
 export const MIN_EFFECT_SECONDS=2,MAX_EFFECT_SECONDS=20;
 const ids=new Set(motionEffects.map(effect=>effect.id));
@@ -33,6 +47,9 @@ export function cycleProgress(pose,progress,total){
 
 const wave=p=>Math.sin(p*Math.PI*2);
 const smooth=p=>p<.5?4*p*p*p:1-(-2*p+2)**3/2;
+const outCubic=t=>1-(1-t)**3;
+const outBack=t=>{const c=1.4,u=t-1;return 1+(c+1)*u*u*u+c*u*u;};
+const part=(p,length)=>Math.min(1,p/length);
 
 // Offsets on top of the pose: scale factor, roll in degrees, x/y in the pose's percent units,
 // and turn added to the phone's left/right perspective (-1..1).
@@ -45,6 +62,22 @@ export function motionAt(pose,progress=0){
     case 'float':return {scale:1,roll:2.2*wave(p+.25),x:0,y:-2.4*wave(p),turn:0};
     case 'sway':return {scale:1,roll:7*wave(p),x:0,y:0,turn:.55*wave(p)};
     case 'push':return {scale:1+.16*(1-Math.cos(p*Math.PI))/2,roll:0,x:0,y:0,turn:0};
+    case 'zoomout':return {scale:1.16-.16*(1-Math.cos(p*Math.PI))/2,roll:0,x:0,y:0,turn:0};
+    // Two soft beats a loop, like a breathing button.
+    case 'pulse':return {scale:1+.045*(1-Math.cos(p*Math.PI*4))/2,roll:0,x:0,y:0,turn:0};
+    // Swings round from one side to the other, drifting with the turn so it reads as a camera orbit.
+    case 'orbit':return {scale:1+.025*Math.cos(p*Math.PI*4),roll:-1.5*wave(p),x:1.6*wave(p),y:0,turn:.95*wave(p)};
+    // Float with a slow 3D tilt.
+    case 'hover':return {scale:1,roll:1.6*wave(p+.25),x:.8*wave(p+.25),y:-2*wave(p),turn:.32*wave(p)};
+    // Keynote-style entrance: turns in from the side and settles, then holds.
+    case 'reveal':{const e=outCubic(part(p,.45));return {scale:.84+.16*e,roll:-8*(1-e),x:0,y:8*(1-e),turn:-.9*(1-e)};}
+    // Slides up from below with a small overshoot, then holds.
+    case 'rise':{const e=outBack(part(p,.4));return {scale:.96+.04*part(p,.4),roll:0,x:0,y:28*(1-e),turn:0};}
+    // Pendulum swing; the side shift makes it feel hung from the top.
+    case 'swing':return {scale:1,roll:8*wave(p),x:-1.4*wave(p),y:0,turn:0};
+    case 'drift':return {scale:1,roll:-1.2*wave(p),x:4*wave(p),y:0,turn:.35*wave(p)};
+    // Two hops a loop; each lands softly back in place.
+    case 'bounce':return {scale:1,roll:0,x:0,y:-6*Math.abs(Math.sin(p*Math.PI*2)),turn:0};
     default:return {scale:1,roll:0,x:0,y:0,turn:0};
   }
 }
@@ -56,3 +89,12 @@ export function movedPose(pose,progress,total){
   return {pose:{...pose,scale:(pose.scale??100)*m.scale,roll:(pose.roll??0)+m.roll,x:(pose.x??0)+m.x,y:(pose.y??0)+m.y},turn:m.turn};
 }
 export const turnedDirection=(angle,turn)=>Math.max(-1,Math.min(1,({front:0,left:-1,right:1}[angle]??0)+turn));
+
+// Magic: one tap picks a fitting effect for every page, varied page to page so a set of
+// screenshots plays like a promo. Phones get turning, camera-like moves; flat images get softer
+// ones. Premium effects are used only for Premium accounts.
+const magicSets={phone:{premium:['orbit','hover','reveal','float','drift'],free:['float','sway','push','spin']},flat:{premium:['rise','float','pulse','hover','push'],free:['float','pulse','push','zoomout']}};
+export function magicEffect(pose,pageIndex,premium=false){
+  const set=magicSets[pose?.device==='flat'?'flat':'phone'][premium?'premium':'free'];
+  return set[((pageIndex%set.length)+set.length)%set.length];
+}

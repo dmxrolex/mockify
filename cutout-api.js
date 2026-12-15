@@ -2,7 +2,8 @@
 // The Images Free plan covers 5,000 unique transformations a month and never bills past that
 // (new requests are refused instead), so this costs nothing. Premium only, with a daily cap per
 // person so one account can't use up everyone's monthly allowance.
-export const CUTOUT_DAILY_LIMIT=10;
+import {CUTOUT_DAILY_LIMIT} from './cutout-limits.js';
+export {CUTOUT_DAILY_LIMIT};
 const MAX_BYTES=8*1024*1024,types=['image/jpeg','image/png','image/webp'];
 const ready=new WeakMap();
 function ensureTable(db){

@@ -40,6 +40,9 @@
 .account-rows .plan-icon-video { background:#218293; }
 .account-rows .plan-icon-quality { background:#9b7426; }
 .account-rows .plan-icon-drafts { background:#25805a; }
+.account-rows .plan-icon-cutout { background:#c24d7a; }
+.account-rows .plan-icon-effects { background:#6e52d8; }
+.account-rows .plan-icon-looks { background:#c0702a; }
 .purchase-options { min-inline-size:0; margin:0; padding:0; border:0; }
 .purchase-option-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .purchase-option {
