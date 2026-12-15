@@ -171,7 +171,7 @@ function restorePreferences() {
   setLanguage(result.language);setHapticsEnabled(result.haptics);return result;
 }
 
-function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false, time = 0, interactive=false, loop = 0 }) {
+function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false, time = 0, interactive=false, loop = 0, live = null }) {
   const canvas = useRef(null);
   const render = useRef(null);
   const frame = useRef(0);
@@ -180,16 +180,32 @@ function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false
   const allSources=Array.isArray(source)?source:[source];
   const videos=allSources.filter((media,index)=>media?.kind==='video'&&(!settings._timelineEvaluated||settings.pageObjects?.some(o=>o.index===index)));
   const videoKey=JSON.stringify(videos.map(media=>media.url));
-  const snapshot=useRef(null);
+  const snapshot=useRef(null),playingLive=useRef(false);
   snapshot.current={settings,source,photo,time,interactive,videos};
   // Effects preview: loop the effect on the canvas without re-rendering React every frame.
   useEffect(()=>{
     if(!loop)return;
-    let id=0;const start=performance.now();
-    const tick=now=>{snapshot.current={...snapshot.current,time:((now-start)/1000/loop)%1};paint();id=requestAnimationFrame(tick);};
+    let id=0,last=0;const start=performance.now();
+    const tick=now=>{id=requestAnimationFrame(tick);if(lowPower&&now-last<30)return;last=now;snapshot.current={...snapshot.current,time:((now-start)/1000/loop)%1};paint();};
     id=requestAnimationFrame(tick);
     return()=>{cancelAnimationFrame(id);snapshot.current={...snapshot.current,time};queuePaint();};
   },[loop]);
+  // Playback: paint each display frame from the playback clock (which follows the recording),
+  // so the video and its effects move together without waiting for React. Slow phones paint at ~30 fps.
+  useEffect(()=>{
+    if(!live)return;
+    playingLive.current=true;let id=0,last=0;
+    const tick=now=>{
+      id=requestAnimationFrame(tick);
+      if(lowPower&&now-last<30)return;
+      const frame=live();if(!frame)return;last=now;
+      const base=snapshot.current;
+      snapshot.current={...base,source:frame.sources,time:frame.progress,settings:{...base.settings,pageObjects:frame.settings.pageObjects,layers:frame.settings.layers,_timelineTime:frame.settings._timelineTime,_timelineCameras:frame.settings._timelineCameras,_timelineLegacyCameras:frame.settings._timelineLegacyCameras,_timelineGestures:frame.settings._timelineGestures}};
+      paint();
+    };
+    id=requestAnimationFrame(tick);
+    return()=>{cancelAnimationFrame(id);playingLive.current=false;queuePaint();};
+  },[live]);
   useEffect(()=>()=>{render.current?.dispose();render.current=null;},[]);
   useEffect(() => {
     const element = canvas.current;
@@ -228,7 +244,7 @@ function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false
     render.current(state.settings,state.source,state.photo,state.time,state.interactive);
   }
   function queuePaint() {
-    if(frame.current)return;
+    if(frame.current||playingLive.current)return;
     frame.current=requestAnimationFrame(()=>{frame.current=0;paint();});
   }
   useLayoutEffect(()=>{
@@ -365,7 +381,7 @@ function TimeSheet({ settings, update, onClose }) {
   </Sheet>;
 }
 
-function Artboard({ peeking=false, effectLoop=0, onEmptyAdd, touchRecorder, scene, ready, time, onAdd, busy, video, textEditing, updateText, onSelectText, textFocus, onSelectImage, onImageEdges, blurSession, setBlurSession, changeBlur, blurPreview, setBlurPreview, blurAdjusting, objectActions, showcaseEditor, showcaseEditing, showcasePlaying, onTextTyping, typingHost, onCrop, onBackgroundDuplicate, pickPhoto, mediaError, onRetryMedia, onSelectCallout, cutoutBusy }) {
+function Artboard({ peeking=false, effectLoop=0, livePlayback=null, onEmptyAdd, touchRecorder, scene, ready, time, onAdd, busy, video, textEditing, updateText, onSelectText, textFocus, onSelectImage, onImageEdges, blurSession, setBlurSession, changeBlur, blurPreview, setBlurPreview, blurAdjusting, objectActions, showcaseEditor, showcaseEditing, showcasePlaying, onTextTyping, typingHost, onCrop, onBackgroundDuplicate, pickPhoto, mediaError, onRetryMedia, onSelectCallout, cutoutBusy }) {
   const { settings, source, photo } = scene;
   const [blurView,setBlurView]=useState({scale:1,x:0,y:0});
   useEffect(()=>{setBlurView({scale:1,x:0,y:0});},[!!blurSession,blurSession?.target]);
@@ -373,7 +389,7 @@ function Artboard({ peeking=false, effectLoop=0, onEmptyAdd, touchRecorder, scen
     <div className="artboard-frame">
       <div className="artboard-content" style={blurSession?{transform:`translate(${blurView.x}px,${blurView.y}px) scale(${blurView.scale})`}:undefined}>
       {!blurSession&&settings.background==='photo'&&photo&&settings.selectedLayerId==='background'&&<ImageHandles background settings={{...settings,imagePattern:null,scale:100,x:0,y:0,roll:0,imageEdges:0,imageFlip:false,...settings.backgroundPose,locked:settings.backgroundPose?.locked??false,selectedLayerId:'device'}} media={photo} geometryFor={backgroundGeometry} update={patch=>{const {selectedLayerId,...pose}=patch;updateText({backgroundPose:{...settings.backgroundPose,...pose},...('selectedLayerId' in patch?{selectedLayerId:selectedLayerId===null?null:'background'}:{})});}} onSelect={()=>{}} onEdges={()=>{}} onDuplicate={onBackgroundDuplicate} onRemove={()=>updateText({background:'gradient',selectedLayerId:null})} onMore={[{label:'Crop',icon:'crop',action:()=>onCrop('background')},{label:'Replace image',icon:'fill',action:pickPhoto}]}/>}
-      <FrameCanvas settings={blurPreview&&blurSession?{...settings,...patchBlur(settings,blurSession.target,{regions:blurPreview})}:{...settings,_showcaseEditing:showcaseEditing}} source={source ?? blank} photo={photo} ready={ready} time={time} interactive={blurAdjusting||!!blurPreview} loop={effectLoop}/>
+      <FrameCanvas settings={blurPreview&&blurSession?{...settings,...patchBlur(settings,blurSession.target,{regions:blurPreview})}:{...settings,_showcaseEditing:showcaseEditing}} source={source ?? blank} photo={photo} ready={ready} time={time} interactive={blurAdjusting||!!blurPreview} loop={effectLoop} live={blurSession?null:livePlayback}/>
       {!blurSession&&!showcaseEditor&&!showcasePlaying&&!effectLoop&&!peeking&&settings.pageObjects&&objectActions&&<PageObjects settings={video?{...settings,renderProgress:time}:settings} sources={source} {...objectActions}/>}
       {!blurSession&&!showcaseEditor&&!showcasePlaying&&updateText&&source&&!Array.isArray(source)&&settings.device==='flat'&&imageLayers(settings).map(layer=><ImageHandles key={layer.id} id={layer.id} settings={settings} media={source} update={updateText} onSelect={onSelectImage} onEdges={onImageEdges} onMore={[{label:'Crop',icon:'crop',action:()=>onCrop(layer.id)}]}/>)}
       {!blurSession&&!showcaseEditor&&!showcasePlaying&&!effectLoop&&!peeking&&updateText&&settings.pageObjects&&<CalloutHandles settings={settings} update={updateText} onSelect={onSelectCallout}/>}
@@ -746,7 +762,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   }
   return <div className="editor page" data-typing={typing?'true':undefined} data-video={video?'true':undefined} data-sheet={sheet ?? undefined} data-panel={activePanel ?? undefined} data-free={settings.device==='flat'?'true':undefined} data-shadow-wheel={activePanel==='shadow'&&shadowWheel?'true':undefined}>
     <div className="preview" style={{'--canvas-ratio':{portrait:.8,story:.5625,wide:16/9}[visibleScene.settings.ratio]??1,'--canvas-cap':'100dvh'}} data-page-swipe={swipeEnabled?true:undefined} {...pageSwipe}>
-      <Artboard key={currentPage?.id??'single'} effectLoop={effectLoop} peeking={peek>.001} onEmptyAdd={()=>chooseSource()} touchRecorder={liveTouches?{source:scene.source[targetObject.index],index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),now:()=>currentRef.current,count:recordedCount,onTouch:touch=>{recorded.current.push(touch);setRecordedCount(recorded.current.length);}}:null} scene={artboardScene} mediaError={sequence.error} onRetryMedia={sequence.retry} ready={ready} time={video ? progress : 0} onAdd={()=>setAddOpen(true)} busy={busy||assetBusy} video={video} textEditing={sheet==='text'} onTextTyping={setTyping} typingHost={typingHost} onCrop={()=>switchControls('crop')} pickPhoto={pickPhoto} onBackgroundDuplicate={()=>{if(photo)mutateProject(prior=>appendItems(ensurePages(prior),[{id:itemId(),source:photo,settings:{...defaults,device:'flat',fit:'contain',cleanup:'off'}}],{overlay:true}));}} updateText={update} onSelectCallout={()=>{if(sheet!=='callout')switchControls(null,'callout');}} onSelectText={selectText} textFocus={textFocus} onSelectImage={selectImage} onImageEdges={openImageEdges} blurSession={activePanel==='blur'?blurSession:null} setBlurSession={setBlurSession} changeBlur={changeBlur} blurPreview={blurPreview} setBlurPreview={setBlurPreview} blurAdjusting={blurAdjusting} objectActions={objectActions} cutoutBusy={cutoutBusy} showcaseEditing={!!video&&!playing&&activePanel==='showcase'} showcasePlaying={!!video&&playing} showcaseEditor={timeline&&activePanel==='showcase'&&!playing&&placementMoment&&targetObject?{source:scene.source[targetObject.index],media:visibleScene.source,index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),moment:placementMoment,onAdd:point=>addSequenceEffect('tap',point),onPatch:patchPlacement,disabled:false}:null}/>
+      <Artboard key={currentPage?.id??'single'} effectLoop={effectLoop} livePlayback={video&&playing&&timeline?sequence.liveFrame:null} peeking={peek>.001} onEmptyAdd={()=>chooseSource()} touchRecorder={liveTouches?{source:scene.source[targetObject.index],index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),now:()=>currentRef.current,count:recordedCount,onTouch:touch=>{recorded.current.push(touch);setRecordedCount(recorded.current.length);}}:null} scene={artboardScene} mediaError={sequence.error} onRetryMedia={sequence.retry} ready={ready} time={video ? progress : 0} onAdd={()=>setAddOpen(true)} busy={busy||assetBusy} video={video} textEditing={sheet==='text'} onTextTyping={setTyping} typingHost={typingHost} onCrop={()=>switchControls('crop')} pickPhoto={pickPhoto} onBackgroundDuplicate={()=>{if(photo)mutateProject(prior=>appendItems(ensurePages(prior),[{id:itemId(),source:photo,settings:{...defaults,device:'flat',fit:'contain',cleanup:'off'}}],{overlay:true}));}} updateText={update} onSelectCallout={()=>{if(sheet!=='callout')switchControls(null,'callout');}} onSelectText={selectText} textFocus={textFocus} onSelectImage={selectImage} onImageEdges={openImageEdges} blurSession={activePanel==='blur'?blurSession:null} setBlurSession={setBlurSession} changeBlur={changeBlur} blurPreview={blurPreview} setBlurPreview={setBlurPreview} blurAdjusting={blurAdjusting} objectActions={objectActions} cutoutBusy={cutoutBusy} showcaseEditing={!!video&&!playing&&activePanel==='showcase'} showcasePlaying={!!video&&playing} showcaseEditor={timeline&&activePanel==='showcase'&&!playing&&placementMoment&&targetObject?{source:scene.source[targetObject.index],media:visibleScene.source,index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),moment:placementMoment,onAdd:point=>addSequenceEffect('tap',point),onPatch:patchPlacement,disabled:false}:null}/>
       {video&&!settings.imagePattern&&activePanel==='phone'&&videoSettings.device!=='flat'&&settings.pageObjects?.length>0&&<PreviewZoom settings={videoSettings} update={updateVideo}/>}
       {!video&&settings.pageObjects&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')} ratio={settings.ratio} onRatio={ratio=>update({ratio})}/>}
       {video&&count>1&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')}/>}
