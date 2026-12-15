@@ -6,7 +6,7 @@ import {cleanStatusProfile,inpaintStatusRows,widenRows,frostSample} from './stat
 import {cameraAt,anchoredZoom,orderedMoments,sourceSignature} from './showcase-model.js';
 import {evaluateTimeline,timelineDuration} from './timeline-model.js';
 import {assetShape,drawAssetFrame,isAssetFrame} from './asset-library.js';
-import {motionAt,movedPose,turnedDirection,cycleProgress} from './motion-effects.js';
+import {motionAt,movedPose,turnedDirection,effectProgress} from './motion-effects.js';
 import {busyRows,quietRun} from './status-gap.js';
 import {createAdjuster,adjustmentKey} from './adjustments.js';
 import { drawTextOverlay } from './text-model.js';
@@ -644,7 +644,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     const previewHeight=Math.max(width,height)*Math.max(settings._timelineScale??1,1)*(original.kind==='video'?Math.max(1.25,1+Math.abs(zoomLevel(settings.zoom))*.018):interactivePreview?1:2);
     const textureScale=cacheScene?Math.min(1,previewHeight/shape.height):1;
     const textureHeight=Math.round(shape.height*textureScale);
-    const motion = motionAt(settings, cycleProgress(settings,progress,settings.renderSeconds));
+    const motionProgress=effectProgress(settings,progress,settings.renderSeconds),motion=motionProgress===null?motionAt({},0):motionAt(settings,motionProgress);
     let size = Math.min(height * .86 / shape.height, width * .79 / shape.width) * settings.scale / 100 * motion.scale;
     const direction = flat ? 0 : turnedDirection(settings.angle, motion.turn);
     const roll = settings.roll + motion.roll;

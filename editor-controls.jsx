@@ -88,7 +88,8 @@ const effectMarks={
   bounce:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M5 20.5h14" opacity=".55"/><path d="M3.5 17c1-3 2.5-3 3.5 0M17 17c1-3 2.5-3 3.5 0" opacity=".55"/></>,
 };
 const PremiumStar=()=><span className="effect-premium" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/></svg></span>;
-export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4,premium=false,onPremium,pages=1,onMagic,onApplyAll}){
+const clock=seconds=>{const s=Math.max(0,seconds);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
+export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4,premium=false,onPremium,pages=1,onMagic,onApplyAll,videoTime=0,videoLength=0}){
   const current=effectOf(settings),locked=!premium&&isPremiumEffect(current),seconds=effectSeconds(settings)||Math.max(MIN_EFFECT_SECONDS,Math.min(MAX_EFFECT_SECONDS,Math.round(defaultSeconds)));
   return <fieldset className="effect-options" disabled={disabled}><legend className="visually-hidden">{t('Effects')}</legend>
     <div className="effect-row" role="radiogroup" aria-label={t('Effects')}>
@@ -103,6 +104,14 @@ export function EffectsControls({settings,update,disabled=false,video=false,defa
       <span className="tune-slider-label">{t(video?'Repeats every':'Length')}<output>{seconds} {t('s')}</output></span>
       <input type="range" min={MIN_EFFECT_SECONDS} max={MAX_EFFECT_SECONDS} step="1" value={seconds} aria-label={t(video?'Effect repeats every':'Effect length')} aria-valuetext={seconds+' '+t('seconds')} disabled={!hasMotion(settings)} onChange={event=>update({motionSeconds:event.target.valueAsNumber})}/>
     </label>}
+    {/* On a recording: where the effect plays. Set from the playhead, so scrubbing picks the frame. */}
+    {video&&videoLength>0&&(()=>{const from=Number.isFinite(settings.motionFrom)?settings.motionFrom:0,to=Number.isFinite(settings.motionTo)?settings.motionTo:videoLength,whole=!Number.isFinite(settings.motionFrom)&&!Number.isFinite(settings.motionTo),off=!hasMotion(settings);
+      const set=patch=>{hapticSelection();const next={motionFrom:from,motionTo:to,...patch};if(next.motionTo-next.motionFrom<.2)return;update(next);};
+      return <div className="effect-window" role="group" aria-label={t('Effect plays')}>
+        <button type="button" disabled={off} aria-label={t('Start effect at playhead')+', '+clock(from)} onClick={()=>set({motionFrom:Math.min(videoTime,to-.2)})}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M9 12h10m-4-4 4 4-4 4"/></svg><span><small>{t('Starts')}</small>{clock(from)}</span></button>
+        <button type="button" disabled={off} aria-label={t('End effect at playhead')+', '+clock(to)} onClick={()=>set({motionTo:Math.max(videoTime,from+.2)})}><span><small>{t('Ends')}</small>{clock(to)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 12h10m-4-4 4 4-4 4"/></svg></button>
+        <button type="button" className="effect-window-reset" disabled={off||whole} aria-label={t('Play effect through the whole video')} title={t('Whole video')} onClick={()=>{hapticSelection();update({motionFrom:undefined,motionTo:undefined});}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg></button>
+      </div>;})()}
     {/* One fixed-height row: the automation buttons, or the Premium note while a Premium effect is
         being tried. Swapping its contents never moves the panel or the canvas. */}
     {(locked||onMagic||(onApplyAll&&pages>1))&&<div className="effect-actions" data-premium={locked||undefined}>

@@ -31,7 +31,7 @@ export default function TimelineInspector({timeline,selection,onPatch,onDelete,o
   const volume=!kind&&mediaKind==='video'&&item;
   return <section className="text-inspector sequence-inspector" aria-label={t('Animation editor')} onKeyDown={e=>{if(e.key==='Escape')onDone();}}>
     <header className="sequence-inspector-heading">
-      <button type="button" className="sequence-inspector-delete" aria-label={t('Delete animation')} title={t('Delete animation')} disabled={!kind} onClick={onDelete}><VideoIcon name="trash"/></button>
+      <button type="button" className="sequence-inspector-delete" aria-label={t('Delete animation')} title={t('Delete animation')} disabled={!kind} onClick={()=>onDelete()}><VideoIcon name="trash"/></button>
       <h2>{t(kind?kinds.find(([value])=>value===kind)[1]:'Animation')}</h2>
       <button type="button" className="ios-text-done controls-back" onClick={onDone}>{t('Done')}</button>
     </header>

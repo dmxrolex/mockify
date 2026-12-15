@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {loadMedia,mediaInfo,releaseMedia} from './media.js';
 import {evaluateTimeline,timelineDuration,timelineFor} from './timeline-model.js';
+import {scrubFrames} from './scrub-frames.js';
 
 export function useSequencePlayback(settings,sources){
   const timeline=timelineFor(settings,sources),duration=timelineDuration(timeline);
@@ -16,6 +17,7 @@ export function useSequencePlayback(settings,sources){
   function dispose(id){
     const value=runtime.current.get(id);if(!value)return;
     value.element.removeEventListener('seeked',listeners.current.get(id));listeners.current.delete(id);
+    value.scrub?.dispose();
     pending.current.delete(value.element);playRequests.current.delete(value.element);origins.current.delete(id);runtime.current.delete(id);releaseMedia(value);
   }
   useEffect(()=>{
@@ -49,6 +51,7 @@ export function useSequencePlayback(settings,sources){
     for(const entry of result.entries){
       const value=runtime.current.get(entry.id);if(!value)continue;const video=value.element;active.add(entry.id);
       const target=Math.max(0,Math.min(Math.max(0,video.duration-.001),entry.sourceTime));
+      value.scrubTarget=target;
       const volume=Math.max(0,Math.min(1,Number(entry.volume)||0));video.volume=volume;video.muted=volume<=0;
       if(video.seeking)pending.current.set(video,target);
       else{
@@ -99,7 +102,11 @@ export function useSequencePlayback(settings,sources){
     const hidden=()=>{if(document.hidden){const time=projectTime();state.current.current=time;state.current.playing=false;setCurrent(time);setPlaying(false);sync(time,false);}};
     document.addEventListener('visibilitychange',hidden);return()=>document.removeEventListener('visibilitychange',hidden);
   },[]);
-  function seek(time){const next=Math.max(0,Math.min(duration,Number(time)||0));state.current.current=next;state.current.playing=false;setPlaying(false);setCurrent(next);sync(next,false);}
+  function seek(time){
+    const next=Math.max(0,Math.min(duration,Number(time)||0));state.current.current=next;state.current.playing=false;setPlaying(false);setCurrent(next);sync(next,false);
+    // Scrubbing: start the small-frame preview for the visible clips (once per clip).
+    for(const entry of evaluateTimeline(settings,sources,next).entries){const value=runtime.current.get(entry.id);if(value?.kind!=='video')continue;value.scrub??=scrubFrames(value);value.scrub.warm(entry.sourceTime);}
+  }
   function retry(){failures.current.clear();error.current=null;retryLoad(n=>n+1);}
   function toggle(){
     if(state.current.playing){const time=projectTime();state.current.current=time;state.current.playing=false;setCurrent(time);setPlaying(false);sync(time,false);return;}

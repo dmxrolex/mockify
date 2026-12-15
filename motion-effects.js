@@ -82,9 +82,27 @@ export function motionAt(pose,progress=0){
   }
 }
 
+// Optional window on a recording (`motionFrom`/`motionTo`, seconds of the video): outside it the
+// object rests; inside, the effect runs once across the window, or repeats every motionSeconds.
+export function effectWindow(pose,total){
+  const from=Number(pose?.motionFrom),to=Number(pose?.motionTo);
+  if(!(total>0)||!Number.isFinite(from)&&!Number.isFinite(to))return null;
+  const start=Math.max(0,Math.min(total,Number.isFinite(from)?from:0)),end=Math.max(0,Math.min(total,Number.isFinite(to)?to:total));
+  return end-start>=.2?{start,end}:null;
+}
+// Progress through the effect for a given progress through the whole video, or null while resting.
+export function effectProgress(pose,progress,total){
+  const window=effectWindow(pose,total);
+  if(!window)return cycleProgress(pose,progress,total);
+  const time=progress*total;if(time<window.start||time>window.end)return null;
+  const span=window.end-window.start,cycle=effectSeconds(pose);
+  if(!cycle)return (time-window.start)/span;
+  const x=(time-window.start)/cycle;return x-Math.floor(x+1e-9);
+}
 // The pose with its effect applied; perspective is clamped to what the device art supports.
 export function movedPose(pose,progress,total){
-  const m=motionAt(pose,cycleProgress(pose,progress,total));
+  const at=effectProgress(pose,progress,total);if(at===null)return {pose,turn:0};
+  const m=motionAt(pose,at);
   if(!hasMotion(pose))return {pose,turn:0};
   return {pose:{...pose,scale:(pose.scale??100)*m.scale,roll:(pose.roll??0)+m.roll,x:(pose.x??0)+m.x,y:(pose.y??0)+m.y},turn:m.turn};
 }

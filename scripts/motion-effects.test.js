@@ -42,3 +42,13 @@ test('Magic varies effects by page, uses Premium only for Premium, and skips sti
   assert.equal(next.pages[0].objects[0].pose.motion,'float');assert.equal(next.pages[1].objects[0].pose.motionSeconds,6);
   assert.equal(next.pages[0].objects[1].pose.motion,'spin');assert.equal(project.pages[0].objects[0].pose.motion,undefined);
 });
+test('an effect window rests outside it, runs once across it, or repeats inside it',async()=>{
+  const {effectProgress,movedPose}=await import('../motion-effects.js');
+  const pose={motion:'spin',motionFrom:2,motionTo:6};
+  assert.equal(effectProgress(pose,1/10,10),null);assert.equal(effectProgress(pose,7/10,10),null);
+  close(effectProgress(pose,4/10,10),.5);
+  assert.deepEqual(movedPose({...pose,roll:3},1/10,10).pose.roll,3);
+  close(effectProgress({...pose,motionSeconds:2},5/10,10),.5);
+  close(effectProgress({motion:'spin'},.25,10),.25);
+  assert.equal(effectProgress({motion:'spin',motionFrom:3,motionTo:3.1},.31,10),.31);
+});
