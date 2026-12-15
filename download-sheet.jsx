@@ -1,4 +1,5 @@
-import {videoPlan,effectPlan,recordingInScene,MAX_VIDEO_BYTES} from './video-plan.js';
+import {videoPlan,effectPlan,recordingInScene,MAX_VIDEO_BYTES,motionFps,setMotionFps} from './video-plan.js';
+import {hapticSelection} from './haptics.js';
 import {sceneHasMotion} from './motion-effects.js';
 import {watchExportLifecycle,keepScreenOn} from './export-lifecycle.js';
 import {exportPageIndices} from './page-model.js';
@@ -18,9 +19,11 @@ import {HeaderCoin} from './coin-motion.jsx';
 
 export default function DownloadSheet({project,telegram,onClose,onAbandon,account,onAccount=()=>{},onPremium}) {
   const dialog=useRef(null),body=useRef(null),task=useRef(null),urls=useRef([]),prepared=useRef(null),closing=useRef(false);
-  const [quality,setQuality]=useState(()=>{const scene=sceneFor(project),recording=recordingInScene(scene.settings,scene.source);return recording&&videoPlan(recording.settings,recording.source,'high',scene.source).estimatedBytes>MAX_VIDEO_BYTES?'standard':'high';}),[phase,setPhase]=useState('choose'),[progress,setProgress]=useState(0),[error,setError]=useState('');
+  // Start from the size the person last chose, unless that size cannot be sent for this video.
+  const [quality,setQualityState]=useState(()=>{const scene=sceneFor(project),recording=recordingInScene(scene.settings,scene.source),fits=!recording||videoPlan(recording.settings,recording.source,'high',scene.source).estimatedBytes<=MAX_VIDEO_BYTES;let saved=null;try{saved=localStorage.getItem('mockify.exportQuality');}catch{}return !fits?'standard':saved==='standard'?'standard':'high';}),[fps,setFps]=useState(motionFps),[phase,setPhase]=useState('choose'),[progress,setProgress]=useState(0),[error,setError]=useState('');
+  const setQuality=value=>{setQualityState(value);try{localStorage.setItem('mockify.exportQuality',value);}catch{}};
   const scene=sceneFor(project),recording=recordingInScene(scene.settings,scene.source),animated=!recording&&sceneHasMotion(scene.settings),moving=!!recording||animated;
-  const planFor=value=>recording?videoPlan(recording.settings,recording.source,value,scene.source):effectPlan(scene.settings,value);
+  const planFor=value=>recording?videoPlan(recording.settings,recording.source,value,scene.source):effectPlan(scene.settings,value,fps);
   const megabytes=value=>Math.max(1,Math.round(planFor(value).estimatedBytes/1024/1024));
   // Telegram bots can send up to ~50 MB: rule out sizes that cannot be delivered before the tap.
   const tooLarge=value=>moving&&planFor(value).estimatedBytes>MAX_VIDEO_BYTES;
@@ -29,7 +32,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
   const pageIndices=exportPageIndices(project),totalPages=pageIndices.length;
   const bundle=totalPages>1;
   function price(value,owner=account,from=0){let cost=0;for(let index=from;index<totalPages;index++){const page=sceneFor(project,pageIndices[index]);cost+=exportCreditCost(recordingInScene(page.settings,page.source)||sceneHasMotion(page.settings)?'video':'image',value,premiumActive(owner));}return cost;}
-  const included=premiumActive(account),remaining=prepared.current?.quality===quality?prepared.current.confirmed:0;
+  const included=premiumActive(account),exportKey=quality+(animated?':'+fps:''),remaining=prepared.current?.quality===exportKey?prepared.current.confirmed:0;
   const go=next=>switchPanel(body.current,()=>setPhase(next));
   useLayoutEffect(()=>{dialog.current.showModal();return()=>{task.current?.abort();for(const url of urls.current)setTimeout(()=>URL.revokeObjectURL(url),30000);};},[]);
   useEffect(()=>phase==='working'?keepScreenOn():undefined,[phase]);
@@ -48,7 +51,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
     try {
       if(telegram){const owner=await accountRequest(telegram);onAccount(owner);if(owner.credits<price(quality,owner,remaining))throw new Error('Not enough stars.');await ensureBotAccess(telegram);}
       await go('working');if(controller.signal.aborted)return;
-      if(prepared.current?.quality!==quality)prepared.current={quality,id:crypto.randomUUID(),confirmed:0,file:null};
+      if(prepared.current?.quality!==exportKey)prepared.current={quality:exportKey,id:crypto.randomUUID(),confirmed:0,file:null};
       const plan=prepared.current,total=totalPages;
       for(let index=plan.confirmed;index<total;index++){
         const file=plan.file??await prepareImage(project,quality,controller.signal,value=>setProgress(Math.floor((index+value*.8)/total*100)),pageIndices[index],audio);
@@ -73,6 +76,9 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
           {/* Named by outcome: what the file will be, not an abstract quality level. */}
           {(moving?[['standard','HD 720p','Smaller file · Faster to send'],['high','Full HD 1080p','Sharper video · Larger file']]:[['standard','Full HD','Smaller file · Faster to send'],['high','Ultra HD','Sharpest detail · Larger file']]).map(([value,label,detail])=><label key={value}><span><strong>{t(label)}</strong><small>{tooLarge(value)?t('Too long · trim to under {time}').replace('{time}',maxClip(value)):moving?t(detail.split(' · ')[0])+' · '+megabytes(value)+' MB':t(detail)}</small></span><CreditAmount included={included} value={price(value)}/><input type="radio" name="download-quality" value={value} checked={quality===value} disabled={tooLarge(value)} onChange={()=>setQuality(value)}/></label>)}
         </fieldset>
+        {/* Effects on a still: 60 fps reads as smooth motion; 30 fps makes a smaller file. */}
+        {animated&&<label className="download-smooth"><span><strong>{t('Smooth motion')}</strong><small>{t(fps===60?'60 fps · Best for effects':'30 fps · Smaller file')}</small></span>
+          <input type="checkbox" role="switch" checked={fps===60} onChange={event=>{const next=event.target.checked?60:30;hapticSelection();setMotionFps(next);setFps(next);}}/></label>}
         {nothingFits&&<p className="download-limit">{t('This video is too long to send. Trim it to under {time} in the editor, then export.').replace('{time}',maxClip('standard'))}</p>}
         {/* Balance rides on top of the Download button as a small gold tab. */}
         <div className="download-pay">

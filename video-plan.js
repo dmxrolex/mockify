@@ -1,9 +1,17 @@
 import {keptVideoSegments,playableVideoSeconds,sourceTimeForElapsed} from './video-edits.js';
 import {timelineFor,timelineDuration} from './timeline-model.js';
 import {effectLength} from './motion-effects.js';
+import {lowPower} from './perf-mode.js';
 const dimensions={square:[1080,1080],story:[1080,1920],wide:[1920,1080],portrait:[1080,1350]};
 export const videoPresets={standard:{shortEdge:720,videoBitsPerSecond:4_000_000},high:{shortEdge:1080,videoBitsPerSecond:8_000_000}};
 export const MAX_VIDEO_BYTES=48_000_000;
+// Effect videos from stills: 60 fps by default (slow phones start at 30). The choice is remembered.
+const MOTION_FPS_KEY='mockify.motionFps';
+export function motionFps(){
+  try{const saved=globalThis.localStorage?.getItem(MOTION_FPS_KEY);if(saved==='30'||saved==='60')return Number(saved);}catch{}
+  return lowPower?30:60;
+}
+export function setMotionFps(fps){try{globalThis.localStorage?.setItem(MOTION_FPS_KEY,String(fps===30?30:60));}catch{}}
 export function timelineMediaSchedule(settings,source){
   const timeline=settings.timeline;if(timeline?.version!==2)return [];
   const sources=Array.isArray(source)?source:[source],objects=new Map((settings.pageObjects??[]).map(object=>[object.id,object]));
@@ -40,8 +48,10 @@ export function syncSecondaryClips(clips,primary,elapsed,playing,force=false){
   }
 }
 // A still mockup with an effect exports as a short video at the canvas format.
-export function effectPlan(settings,quality='high'){
+export function effectPlan(settings,quality='high',fpsChoice=motionFps()){
   const preset=videoPresets[quality]??videoPresets.high,[width,height]=dimensions[settings.ratio]??dimensions.square,scale=preset.shortEdge/Math.min(width,height),seconds=effectLength(settings);
-  return {width:Math.round(width*scale/2)*2,height:Math.round(height*scale/2)*2,fps:30,videoBitsPerSecond:preset.videoBitsPerSecond,seconds,estimatedBytes:Math.ceil(seconds*preset.videoBitsPerSecond/8*1.08)};
+  // Twice the frames need more bits to stay clean; motion over flat colour is otherwise prone to banding and blocks.
+  const fps=fpsChoice===30?30:60,bits=Math.round(preset.videoBitsPerSecond*(fps===60?1.5:1));
+  return {width:Math.round(width*scale/2)*2,height:Math.round(height*scale/2)*2,fps,videoBitsPerSecond:bits,seconds,estimatedBytes:Math.ceil(seconds*bits/8*1.08)};
 }
 
