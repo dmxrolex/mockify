@@ -147,7 +147,16 @@
 
 /* Effects: round glass choices matching the Tap / Hold / Swipe / Zoom buttons. */
 .effect-options { min-inline-size:0; padding:0; margin:0; border:0; }
-.effect-row { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; }
+/* A horizontal strip like the iOS Photos filters: 14 effects stay one row tall and swipe sideways. */
+.effect-row { display:grid; grid-auto-flow:column; grid-auto-columns:66px; gap:2px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scroll-padding-inline:8px; padding-inline:4px; margin-inline:-4px; scrollbar-width:none; -webkit-mask:linear-gradient(90deg,#0000,#000 10px calc(100% - 18px),#0000); mask:linear-gradient(90deg,#0000,#000 10px calc(100% - 18px),#0000); }
+.effect-row::-webkit-scrollbar { display:none; }
+.effect-choice { scroll-snap-align:start; }
+.effect-symbol { position:relative; }
+.effect-premium { position:absolute; inset:0 0 auto auto; display:grid; place-items:center; inline-size:16px; block-size:16px; border-radius:50%; background:linear-gradient(145deg,#ffd76a,#f0a92a); box-shadow:0 0 0 2px #000; }
+.effect-premium svg { inline-size:10px; block-size:10px; fill:#4a2c00; stroke:none; }
+.effect-premium-note { display:flex; align-items:center; justify-content:center; flex-wrap:nowrap; gap:10px; margin:6px 4px 0; color:#ffd76a; font:500 12.5px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:center; }
+.effect-premium-note button { flex:none; min-block-size:32px; padding:0 12px; border:0; border-radius:16px; background:#ffd76a1f; color:#ffd76a; font:600 12.5px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+.effect-premium-note button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 .effect-choice { display:grid; justify-items:center; gap:6px; min-block-size:78px; padding:2px 0 4px; border:0; background:none; color:#8e8e93; font:500 12px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; -webkit-tap-highlight-color:transparent; }
 .effect-symbol { display:grid; place-items:center; inline-size:52px; block-size:52px; border-radius:50%; background:var(--glass-fill),#1c1c1e; box-shadow:var(--glass-edge); color:#f5f5f7; transition:background-color .2s,color .2s,scale .22s var(--spring),box-shadow .2s; }
 .effect-symbol svg { inline-size:26px; block-size:26px; overflow:visible; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
@@ -163,10 +172,24 @@
   .effect-float[aria-checked=true] .effect-phone { animation:effect-float 2.4s ease-in-out infinite; }
   .effect-sway[aria-checked=true] .effect-phone { animation:effect-sway 2.4s ease-in-out infinite; }
   .effect-push[aria-checked=true] .effect-phone { animation:effect-push 2.4s ease-in-out infinite alternate; }
+  .effect-zoomout[aria-checked=true] .effect-phone { animation:effect-push 2.4s ease-in-out infinite alternate-reverse; }
+  .effect-pulse[aria-checked=true] .effect-phone { animation:effect-pulse 1.2s ease-in-out infinite; }
+  .effect-orbit[aria-checked=true] .effect-phone,.effect-drift[aria-checked=true] .effect-phone { animation:effect-orbit 2.8s ease-in-out infinite; }
+  .effect-hover[aria-checked=true] .effect-phone { animation:effect-float 2.4s ease-in-out infinite; }
+  .effect-reveal[aria-checked=true] .effect-phone { animation:effect-reveal 2.4s cubic-bezier(.2,.8,.2,1) infinite; }
+  .effect-rise[aria-checked=true] .effect-phone { animation:effect-rise 2.4s cubic-bezier(.3,1.5,.5,1) infinite; }
+  .effect-swing[aria-checked=true] .effect-phone { transform-origin:top; animation:effect-swing 2s ease-in-out infinite; }
+  .effect-bounce[aria-checked=true] .effect-phone { animation:effect-bounce 1.2s cubic-bezier(.3,0,.7,1) infinite; }
   @keyframes effect-spin { to { rotate:360deg; } }
   @keyframes effect-float { 50% { translate:0 -2px; rotate:-4deg; } }
   @keyframes effect-sway { 25% { rotate:9deg; scale:.82 1; } 75% { rotate:-9deg; scale:.82 1; } }
   @keyframes effect-push { to { scale:1.22; } }
+  @keyframes effect-pulse { 50% { scale:1.14; } }
+  @keyframes effect-orbit { 25% { translate:2px 0; scale:.8 1; } 75% { translate:-2px 0; scale:.8 1; } }
+  @keyframes effect-reveal { from { opacity:0; translate:-3px 2px; rotate:-12deg; scale:.8; } 45%,to { opacity:1; translate:0; rotate:0deg; scale:1; } }
+  @keyframes effect-rise { from { translate:0 5px; opacity:.2; } 40%,to { translate:0; opacity:1; } }
+  @keyframes effect-swing { 25% { rotate:10deg; } 75% { rotate:-10deg; } }
+  @keyframes effect-bounce { 25% { translate:0 -3.5px; } 50% { translate:0; } 75% { translate:0 -3.5px; } }
 }
 
 

@@ -1,6 +1,6 @@
 import {videoPlan,effectPlan,recordingInScene,MAX_VIDEO_BYTES,motionFps,setMotionFps} from './video-plan.js';
 import {hapticSelection} from './haptics.js';
-import {sceneHasMotion} from './motion-effects.js';
+import {sceneHasMotion,sceneUsesPremiumEffect} from './motion-effects.js';
 import {watchExportLifecycle,keepScreenOn} from './export-lifecycle.js';
 import {exportPageIndices} from './page-model.js';
 import {sceneFor} from './project.js';
@@ -32,7 +32,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
   const pageIndices=exportPageIndices(project),totalPages=pageIndices.length;
   const bundle=totalPages>1;
   function price(value,owner=account,from=0){let cost=0;for(let index=from;index<totalPages;index++){const page=sceneFor(project,pageIndices[index]);cost+=exportCreditCost(recordingInScene(page.settings,page.source)||sceneHasMotion(page.settings)?'video':'image',value,premiumActive(owner));}return cost;}
-  const included=premiumActive(account),exportKey=quality+(animated?':'+fps:''),remaining=prepared.current?.quality===exportKey?prepared.current.confirmed:0;
+  const included=premiumActive(account),effectLocked=!included&&pageIndices.some(index=>sceneUsesPremiumEffect(sceneFor(project,index).settings)),exportKey=quality+(animated?':'+fps:''),remaining=prepared.current?.quality===exportKey?prepared.current.confirmed:0;
   const go=next=>switchPanel(body.current,()=>setPhase(next));
   useLayoutEffect(()=>{dialog.current.showModal();return()=>{task.current?.abort();for(const url of urls.current)setTimeout(()=>URL.revokeObjectURL(url),30000);};},[]);
   useEffect(()=>phase==='working'?keepScreenOn():undefined,[phase]);
@@ -79,11 +79,12 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
         {/* Effects on a still: 60 fps reads as smooth motion; 30 fps makes a smaller file. */}
         {animated&&<label className="download-smooth"><span><strong>{t('Smooth motion')}</strong><small>{t(fps===60?'60 fps · Best for effects':'30 fps · Smaller file')}</small></span>
           <input type="checkbox" role="switch" checked={fps===60} onChange={event=>{const next=event.target.checked?60:30;hapticSelection();setMotionFps(next);setFps(next);}}/></label>}
+        {effectLocked&&<p className="download-limit download-effect-lock">{t('This design uses a Premium effect. Get Premium to export it, or pick a free effect.')}</p>}
         {nothingFits&&<p className="download-limit">{t('This video is too long to send. Trim it to under {time} in the editor, then export.').replace('{time}',maxClip('standard'))}</p>}
         {/* Balance rides on top of the Download button as a small gold tab. */}
         <div className="download-pay">
           {account&&<span className="download-balance"><span>{t('Your balance')}</span><strong><HeaderCoin/>{(account.credits??0).toLocaleString(document.documentElement.lang)}</strong></span>}
-        <button type="button" className="download-primary download-priced" autoFocus aria-label={t('Download')} disabled={nothingFits||tooLarge(quality)} onClick={download}><span>{t("Download")}</span><CreditAmount included={included} freeLabel="Free with Premium" value={price(quality,account,remaining)}/></button>
+        <button type="button" className="download-primary download-priced" autoFocus aria-label={t(effectLocked?'Get Premium':'Download')} disabled={nothingFits||tooLarge(quality)||(effectLocked&&!onPremium)} onClick={effectLocked?onPremium:download}>{effectLocked?<span>{t('Get Premium')}</span>:<><span>{t("Download")}</span><CreditAmount included={included} freeLabel="Free with Premium" value={price(quality,account,remaining)}/></>}</button>
         </div>
         {!included&&onPremium&&<button type="button" className="download-premium" onClick={onPremium}>{t('Unlimited exports with Premium')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>}
       </>}

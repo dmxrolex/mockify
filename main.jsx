@@ -327,7 +327,7 @@ function RoundChoice({label, selected, onClick, children, caption, className = '
   </button>;
 }
 
-function EditorControls({ videoSeconds, fitObject, panel, settings, update, source, photo, pickPhoto, replaceSource, openTime, collage, shadowWheel, onShadowWheel, removeFrame }) {
+function EditorControls({ premium=false, onPremium, videoSeconds, fitObject, panel, settings, update, source, photo, pickPhoto, replaceSource, openTime, collage, shadowWheel, onShadowWheel, removeFrame }) {
   const change = key => value => update({ [key]: value });
   switch (panel) {
     case 'edges': return <EdgesControls settings={settings} update={update} source={source}/>;
@@ -344,7 +344,7 @@ function EditorControls({ videoSeconds, fitObject, panel, settings, update, sour
     case 'shadow': return <ShadowControls settings={settings} update={update} wheel={shadowWheel} onWheelChange={onShadowWheel}/>;
     case 'screen': return <StatusControls settings={settings} update={update} openTime={openTime}/>;
     case 'motion':
-      return <EffectsControls settings={settings} update={update} video={source?.kind==='video'} defaultSeconds={source?.kind==='video'&&videoSeconds?videoSeconds:EFFECT_SECONDS}/>;
+      return <EffectsControls settings={settings} update={update} video={source?.kind==='video'} defaultSeconds={source?.kind==='video'&&videoSeconds?videoSeconds:EFFECT_SECONDS} premium={premium} onPremium={onPremium}/>;
     default:return null;
   }
 }
@@ -760,7 +760,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   }
   function controlsFor(key){
     const flat=!settings.pageObjects&&settings.device==='flat'&&['edges','image','shadow'].includes(key),locked=!hasSelectedObject&&['motion','device','image','edges','shadow','screen'].includes(key);
-    return <fieldset className="control-fields" disabled={locked} {...(locked?{inert:''}:{})}><EditorControls videoSeconds={duration} fitObject={mode=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>fitObjectToCanvas(prior,id,mode));}} panel={key} settings={flat?imageSettings(settings):settings} update={patch=>update(flat&&imageLayers(settings).some(layer=>layer.id===settings.selectedLayerId)?patchImage(settings,settings.selectedLayerId,patch):patch)} source={source} photo={photo} pickPhoto={pickPhoto} replaceSource={source?.kind==='video'?replaceVideoSource:replaceSource}
+    return <fieldset className="control-fields" disabled={locked} {...(locked?{inert:''}:{})}><EditorControls premium={premiumActive(profile)} onPremium={onPremium} videoSeconds={duration} fitObject={mode=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>fitObjectToCanvas(prior,id,mode));}} panel={key} settings={flat?imageSettings(settings):settings} update={patch=>update(flat&&imageLayers(settings).some(layer=>layer.id===settings.selectedLayerId)?patchImage(settings,settings.selectedLayerId,patch):patch)} source={source} photo={photo} pickPhoto={pickPhoto} replaceSource={source?.kind==='video'?replaceVideoSource:replaceSource}
       removeSource={removeSource} openTime={() => setSheet('time')} collage={collage} removeFrame={project.pages&&settings.device!=='flat'?()=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,pageFor(prior).selectedObjectId)):undefined} shadowWheel={shadowWheel} onShadowWheel={setShadowWheel}/></fieldset>;
   }
   return <div className="editor page" data-typing={typing?'true':undefined} data-video={video?'true':undefined} data-sheet={sheet ?? undefined} data-panel={activePanel ?? undefined} data-free={settings.device==='flat'?'true':undefined} data-shadow-wheel={activePanel==='shadow'&&shadowWheel?'true':undefined}>
@@ -784,7 +784,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
         <div className="controls" key={activePanel + ':' + project.active}>
           <PanelHeader title={{motion:'Effects',edges:'Corners',image:'Image',device:'Phone',screen:'Status bar',shadow:'Shadow',time:'Time',showcase:'Effects'}[activePanel]??'Edit'} backLabel={shadowWheel?'Back to shadow options':'Back to editor controls'} onBack={()=>shadowWheel?setShadowWheel(false):switchControls(null)} onDone={()=>{setShadowWheel(false);switchControls(null);}}/>
           <div className="control-options"><fieldset className="control-fields" disabled={!hasSelectedObject&&['motion','device','image','edges','shadow','screen'].includes(activePanel)} {...(!hasSelectedObject&&['motion','device','image','edges','shadow','screen'].includes(activePanel)?{inert:''}:{})}>
-          <EditorControls fitObject={mode=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>fitObjectToCanvas(prior,id,mode));}} panel={activePanel} settings={!settings.pageObjects&&settings.device==='flat'&&['edges','image','shadow'].includes(activePanel)?imageSettings(settings):settings} update={patch=>update(!settings.pageObjects&&settings.device==='flat'&&['edges','image','shadow'].includes(activePanel)&&imageLayers(settings).some(layer=>layer.id===settings.selectedLayerId)?patchImage(settings,settings.selectedLayerId,patch):patch)} source={source} photo={photo} pickPhoto={pickPhoto} replaceSource={source?.kind==='video'?replaceVideoSource:replaceSource}
+          <EditorControls premium={premiumActive(profile)} onPremium={onPremium} fitObject={mode=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>fitObjectToCanvas(prior,id,mode));}} panel={activePanel} settings={!settings.pageObjects&&settings.device==='flat'&&['edges','image','shadow'].includes(activePanel)?imageSettings(settings):settings} update={patch=>update(!settings.pageObjects&&settings.device==='flat'&&['edges','image','shadow'].includes(activePanel)&&imageLayers(settings).some(layer=>layer.id===settings.selectedLayerId)?patchImage(settings,settings.selectedLayerId,patch):patch)} source={source} photo={photo} pickPhoto={pickPhoto} replaceSource={source?.kind==='video'?replaceVideoSource:replaceSource}
             removeSource={removeSource} openTime={() => setSheet('time')} collage={collage} removeFrame={project.pages&&settings.device!=='flat'?()=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,pageFor(prior).selectedObjectId)):undefined} shadowWheel={shadowWheel} onShadowWheel={setShadowWheel}/>
           </fieldset></div>
         </div>

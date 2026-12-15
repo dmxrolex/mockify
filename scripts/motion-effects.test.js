@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {motionAt,movedPose,sceneHasMotion,effectOf,motionEffects,turnedDirection} from '../motion-effects.js';
+import {motionAt,movedPose,sceneHasMotion,effectOf,motionEffects,turnedDirection,isPremiumEffect,sceneUsesPremiumEffect} from '../motion-effects.js';
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ≈ ${b}`);
 test('looping effects start and end on the same frame',()=>{
-  for(const id of ['spin','float','sway']){
+  for(const id of ['spin','float','sway','pulse','orbit','hover','swing','drift','bounce']){
     const a=motionAt({motion:id},0),b=motionAt({motion:id},1);
     close(a.scale,b.scale);close(a.x,b.x);close(a.y,b.y);close(a.turn,b.turn);close(((a.roll%360)+360)%360,((b.roll%360)+360)%360);
   }
@@ -13,7 +13,15 @@ test('spin makes one full turn; zoom grows 16%; none changes nothing',()=>{
   close(motionAt({motion:'push'},1).scale,1.16);
   assert.deepEqual(motionAt({motion:'still'},.4),{scale:1,roll:0,x:0,y:0,turn:0});
   assert.equal(effectOf({motion:'unknown'}),'still');
-  assert.deepEqual(motionEffects.map(e=>e.id),['still','spin','float','sway','push']);
+  // Saved drafts rely on these ids staying put.
+  assert.deepEqual(motionEffects.map(e=>e.id),['still','spin','float','sway','push','zoomout','pulse','orbit','hover','reveal','rise','swing','drift','bounce']);
+  close(motionAt({motion:'zoomout'},0).scale,1.16);close(motionAt({motion:'zoomout'},1).scale,1);
+});
+test('entrances settle into the pose; Premium is flagged per effect and per scene',()=>{
+  for(const id of ['reveal','rise']){const m=motionAt({motion:id},.7);close(m.scale,1);close(m.y,0);close(m.roll,0);close(m.turn,0);}
+  assert.equal(isPremiumEffect('orbit'),true);assert.equal(isPremiumEffect('spin'),false);
+  assert.equal(sceneUsesPremiumEffect({pageObjects:[{pose:{motion:'float'}},{pose:{motion:'bounce'}}]}),true);
+  assert.equal(sceneUsesPremiumEffect({motion:'push',pageObjects:[{pose:{motion:'pulse'}}]}),false);
 });
 test('poses move without mutating, and scenes report motion from any object',()=>{
   const pose={motion:'float',scale:80,roll:5,x:1,y:2,angle:'left'};
