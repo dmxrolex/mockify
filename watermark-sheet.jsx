@@ -71,7 +71,7 @@ export default function WatermarkSheet({mark,onChange,onDone,profile,ratio='squa
       </>}
       {tab==='position'&&<>
         <div className="mark-place-row">
-          <div className="mark-pad" role="radiogroup" aria-label={t('Placement')} data-tiled={mark.placement==='tiled'||undefined} style={{'--pad-ratio':{story:.5625,portrait:.8,wide:16/9}[ratio]??1}}>
+          <div className="mark-pad" role="radiogroup" aria-label={t('Placement')} data-tiled={mark.placement==='tiled'||undefined} style={{'--pad-ratio':{story:.5625,portrait:.8,wide:16/9,appstore:1320/2868}[ratio]??1}}>
             {['top-left','top-right','center','bottom-left','bottom-right'].map(key=><button key={key} type="button" className="mark-spot" data-spot={key} role="radio" aria-checked={mark.placement===key} aria-label={t(placeLabel[key])} onClick={()=>{hapticSelection();set({placement:key});}}><i/></button>)}
           </div>
           <div className="mark-place-options">

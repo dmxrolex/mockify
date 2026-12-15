@@ -18,6 +18,8 @@ function canEncodeWebP(){
 function makeArtboard(settings, scale) {
   const canvas = document.createElement('canvas');
   const [width, height] = ratios[settings.ratio];
+  // Store sizes must match exactly, so they are never scaled up.
+  if (settings.ratio === 'appstore') scale = 1;
   canvas.width = width * scale;
   canvas.height = height * scale;
   return { canvas, paint: createRenderer(canvas,{cacheScene:false}) };

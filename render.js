@@ -22,6 +22,8 @@ export const ratios = {
   portrait: [1080, 1350],
   story: [1080, 1920],
   wide: [1920, 1080],
+  // App Store 6.9-inch iPhone screenshot size, exported exactly (never doubled).
+  appstore: [1320, 2868],
 };
 
 export const devices = {

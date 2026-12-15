@@ -2,7 +2,7 @@ import {keptVideoSegments,playableVideoSeconds,sourceTimeForElapsed} from './vid
 import {timelineFor,timelineDuration} from './timeline-model.js';
 import {effectLength} from './motion-effects.js';
 import {lowPower} from './perf-mode.js';
-const dimensions={square:[1080,1080],story:[1080,1920],wide:[1920,1080],portrait:[1080,1350]};
+const dimensions={square:[1080,1080],story:[1080,1920],wide:[1920,1080],portrait:[1080,1350],appstore:[1320,2868]};
 export const videoPresets={standard:{shortEdge:720,videoBitsPerSecond:4_000_000},high:{shortEdge:1080,videoBitsPerSecond:8_000_000}};
 export const MAX_VIDEO_BYTES=48_000_000;
 // Effect videos from stills: 60 fps by default (slow phones start at 30). The choice is remembered.
