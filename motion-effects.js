@@ -89,3 +89,12 @@ export function movedPose(pose,progress,total){
   return {pose:{...pose,scale:(pose.scale??100)*m.scale,roll:(pose.roll??0)+m.roll,x:(pose.x??0)+m.x,y:(pose.y??0)+m.y},turn:m.turn};
 }
 export const turnedDirection=(angle,turn)=>Math.max(-1,Math.min(1,({front:0,left:-1,right:1}[angle]??0)+turn));
+
+// Magic: one tap picks a fitting effect for every page, varied page to page so a set of
+// screenshots plays like a promo. Phones get turning, camera-like moves; flat images get softer
+// ones. Premium effects are used only for Premium accounts.
+const magicSets={phone:{premium:['orbit','hover','reveal','float','drift'],free:['float','sway','push','spin']},flat:{premium:['rise','float','pulse','hover','push'],free:['float','pulse','push','zoomout']}};
+export function magicEffect(pose,pageIndex,premium=false){
+  const set=magicSets[pose?.device==='flat'?'flat':'phone'][premium?'premium':'free'];
+  return set[((pageIndex%set.length)+set.length)%set.length];
+}

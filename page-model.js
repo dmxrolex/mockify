@@ -400,3 +400,13 @@ export function restoreObjectCutout(project,id){
     return {...object,itemId:cutoutOf,aspect:source.width/source.height,pose:{...pose,imageEdges:7}};
   })}));
 }
+
+// Set the effect on every page's photos and phones (stickers and shapes keep theirs).
+// `choose(pose,pageIndex)` returns the patch for one object, or null to leave it.
+export function applyEffectToPages(project,choose){
+  if(!project?.pages)return project;
+  return {...project,pages:project.pages.map((page,pageIndex)=>({...page,objects:page.objects.map(object=>{
+    if(object.pose?.assetKind)return object;
+    const patch=choose(object.pose,pageIndex);return patch?{...object,pose:{...object.pose,...patch}}:object;
+  })}))};
+}

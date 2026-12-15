@@ -66,6 +66,9 @@ const icons = {
   video: <><rect x="3" y="5" width="12" height="14" rx="3"/><path d="m15 10 6-4v12l-6-4"/></>,
   quality: <><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9v6m4-6v6m-4-3h4m4-3v6h2a3 3 0 0 0 0-6Z"/></>,
   drafts: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>,
+  cutout: <><path d="M9 20c-2.5 0-4-1.6-4-3.6 0-1.6 1-2.6 2.2-3.2C6.5 12.3 6 11.2 6 10a6 6 0 0 1 12 0c0 1.2-.5 2.3-1.2 3.2 1.2.6 2.2 1.6 2.2 3.2 0 2-1.5 3.6-4 3.6Z" strokeDasharray="2.2 2.2"/><circle cx="12" cy="9.5" r="2.5"/></>,
+  effects: <><rect x="8" y="5" width="8" height="14" rx="2" transform="rotate(-12 12 12)"/><path d="M19.5 8.5a8.5 8.5 0 0 1 0 7M4.5 15.5a8.5 8.5 0 0 1 0-7"/></>,
+  looks: <><path d="m12 3 2.3 4.7 5.2.8-3.8 3.6.9 5.1L12 14.8l-4.6 2.4.9-5.1-3.8-3.6 5.2-.8Z"/><path d="M5 21h14"/></>,
 };
 
 export function PlanIcon({ name }) {

@@ -3,6 +3,9 @@ import PremiumEmblem from './premium-emblem.jsx';
 import { subscriptionOffers, subscriptionInfo, subscriptionDate, monthUnit } from './subscription-model.js';
 import { PurchasePage, PurchaseOptions, PlanIcon } from './purchase-ui.jsx';
 import { exportCreditCost, FREE_DRAFT_LIMIT } from './credit-model.js';
+import { motionEffects } from './motion-effects.js';
+import { lookLimit } from './templates.js';
+import { CUTOUT_DAILY_LIMIT } from './cutout-limits.js';
 import { t } from './i18n.js';
 import './subscription-page.css';
 
@@ -14,7 +17,11 @@ const compare=[
   ['video','Video export',()=>number(exportCreditCost('video'),1)+' ★'],
   ['quality','High quality',()=>'+'+number(exportCreditCost('photo','high')-exportCreditCost('photo'),1)+' ★'],
   ['drafts','Saved drafts',()=>String(FREE_DRAFT_LIMIT)],
+  ['effects','Motion effects',()=>number(freeEffects),()=>number(motionEffects.length-1)],
+  ['looks','Saved looks',()=>number(lookLimit(false)),()=>number(lookLimit(true))],
+  ['cutout','Remove background',()=>'—',()=>t('{count} a day').replace('{count}',number(CUTOUT_DAILY_LIMIT))],
 ];
+const freeEffects=motionEffects.filter(effect=>effect.id!=='still'&&!effect.premium).length;
 const billing=[
   ['once','One-time payment','Paid with Telegram Stars'],
   ['renew','No auto-renewal','Nothing is charged later'],
@@ -73,10 +80,10 @@ export default function SubscriptionPage({ subscription,payment,onSelection,disc
       <h2 id="premium-compare" className="account-section-label">{t('Free vs Premium')}</h2>
       <div className="premium-compare" role="table" aria-labelledby="premium-compare">
         <div className="premium-compare-head" role="row"><span role="columnheader"/><span role="columnheader">{t('Free')}</span><span role="columnheader" className="is-premium">{t('Premium')}</span></div>
-        {compare.map(([icon,label,free])=><div key={icon} className="premium-compare-row" role="row">
+        {compare.map(([icon,label,free,plus])=><div key={icon} className="premium-compare-row" role="row">
           <span role="rowheader"><PlanIcon name={icon}/>{t(label)}</span>
           <span role="cell" className="premium-free">{free()}</span>
-          <span role="cell" className="premium-plus">{icon==='quality'?<svg viewBox="0 0 24 24" aria-label={t('Included')}><path d="m5 12 5 5 9-10"/></svg>:<b aria-label={t('Unlimited')}>∞</b>}</span>
+          <span role="cell" className="premium-plus">{plus?<b className="premium-plus-value">{plus()}</b>:icon==='quality'?<svg viewBox="0 0 24 24" aria-label={t('Included')}><path d="m5 12 5 5 9-10"/></svg>:<b aria-label={t('Unlimited')}>∞</b>}</span>
         </div>)}
       </div>
     </section>

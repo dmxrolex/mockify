@@ -31,3 +31,14 @@ test('poses move without mutating, and scenes report motion from any object',()=
   assert.equal(sceneHasMotion({pageObjects:[{pose:{}},{pose:{motion:'spin'}}]}),true);
   assert.equal(sceneHasMotion({pageObjects:[{pose:{motion:'still'}}]}),false);
 });
+test('Magic varies effects by page, uses Premium only for Premium, and skips stickers',async()=>{
+  const {magicEffect,isPremiumEffect}=await import('../motion-effects.js');
+  const {applyEffectToPages}=await import('../page-model.js');
+  const free=[0,1,2,3,4,5].map(i=>magicEffect({device:'iphone'},i,false));
+  assert.ok(free.every(id=>!isPremiumEffect(id)));assert.notEqual(free[0],free[1]);
+  assert.ok([0,1,2,3,4].some(i=>isPremiumEffect(magicEffect({device:'flat'},i,true))));
+  const project={pages:[{objects:[{id:'a',pose:{device:'iphone'}},{id:'s',pose:{assetKind:'sticker',motion:'spin'}}],settings:{}},{objects:[{id:'b',pose:{device:'flat'}}],settings:{}}]};
+  const next=applyEffectToPages(project,()=>({motion:'float',motionSeconds:6}));
+  assert.equal(next.pages[0].objects[0].pose.motion,'float');assert.equal(next.pages[1].objects[0].pose.motionSeconds,6);
+  assert.equal(next.pages[0].objects[1].pose.motion,'spin');assert.equal(project.pages[0].objects[0].pose.motion,undefined);
+});

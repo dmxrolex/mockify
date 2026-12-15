@@ -88,7 +88,7 @@ const effectMarks={
   bounce:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M5 20.5h14" opacity=".55"/><path d="M3.5 17c1-3 2.5-3 3.5 0M17 17c1-3 2.5-3 3.5 0" opacity=".55"/></>,
 };
 const PremiumStar=()=><span className="effect-premium" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/></svg></span>;
-export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4,premium=false,onPremium}){
+export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4,premium=false,onPremium,pages=1,onMagic,onApplyAll}){
   const current=effectOf(settings),locked=!premium&&isPremiumEffect(current),seconds=effectSeconds(settings)||Math.max(MIN_EFFECT_SECONDS,Math.min(MAX_EFFECT_SECONDS,Math.round(defaultSeconds)));
   return <fieldset className="effect-options" disabled={disabled}><legend className="visually-hidden">{t('Effects')}</legend>
     <div className="effect-row" role="radiogroup" aria-label={t('Effects')}>
@@ -98,6 +98,11 @@ export function EffectsControls({settings,update,disabled=false,video=false,defa
         <span className="effect-label">{t(label)}</span>
       </button>)}
     </div>
+    {/* Automation: Magic picks an effect for every page; the other copies this one everywhere. */}
+    {(onMagic||(onApplyAll&&pages>1))&&<div className="effect-actions">
+      {onMagic&&<button type="button" onClick={()=>{hapticSelection();onMagic(effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 11-11M13 4l.7 1.8L15.5 6.5l-1.8.7L13 9l-.7-1.8-1.8-.7 1.8-.7ZM19 10l.5 1.2 1.2.5-1.2.5L19 13.4l-.5-1.2-1.2-.5 1.2-.5ZM7.5 3.5l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4Z"/></svg>{t(pages>1?'Magic for all pages':'Magic')}</button>}
+      {onApplyAll&&pages>1&&<button type="button" disabled={!hasMotion(settings)} onClick={()=>{hapticSelection();onApplyAll(current,effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2.5"/><path d="M5 7v11a3 3 0 0 0 3 3h8"/></svg>{t('Use on all pages')}</button>}
+    </div>}
     {locked&&<p className="effect-premium-note"><span>{t('Premium effect · free to try')}</span>{onPremium&&<button type="button" onClick={onPremium}>{t('Get Premium')}</button>}</p>}
     {hasMotion(settings)&&<label className="tune-slider effect-length" style={{'--from':'0%','--to':((seconds-MIN_EFFECT_SECONDS)/(MAX_EFFECT_SECONDS-MIN_EFFECT_SECONDS)*100)+'%','--tint':'#0a84ff'}}>
       <span className="tune-slider-label">{t(video?'Repeats every':'Length')}<output>{seconds} {t('s')}</output></span>
