@@ -10,6 +10,7 @@ export async function offlineVideo(settings,sources,photo,quality,signal,report)
   const timeline=timelineFor(settings,sources);
   if(timeline)return offlineTimelineVideo({...settings,timeline},sources,photo,quality,signal,report);
   const primary=recordingInScene(settings,sources),plan=videoPlan(primary.settings,primary.source,quality);
+  settings={...settings,renderSeconds:plan.seconds};
   if(!await canEncodeVideo('avc',{width:plan.width,height:plan.height}))return null;
   const inputs=[],states=[];let output,paint,videoSource,audioSource;
   let disposed=false;
@@ -119,6 +120,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
   if(!primary)return null;
   const plan=videoPlan(settings,primary.source,quality,sources);
   if(!(plan.seconds>0))throw new Error('Add a clip before exporting.');
+  settings={...settings,renderSeconds:plan.seconds};
   if(!await canEncodeVideo('avc',{width:plan.width,height:plan.height}))return null;
   const schedule=timelineMediaSchedule(settings,sources),inputs=[],states=[];
   let output,paint,videoSource,audioSource,canvas,disposed=false;
@@ -248,6 +250,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
 // exported MP4 matches the editor preview exactly and loops seamlessly.
 export async function effectVideo(settings,sources,photo,quality,signal,report){
   const plan=effectPlan(settings,quality);
+  settings={...settings,renderSeconds:plan.seconds};
   if(!await canEncodeVideo('avc',{width:plan.width,height:plan.height}))return null;
   let output,paint,videoSource;
   const abort=()=>{if(output&&output.state!=='finalized')void output.cancel().catch(()=>{});};

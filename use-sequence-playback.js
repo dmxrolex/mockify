@@ -72,7 +72,7 @@ export function useSequencePlayback(settings,sources){
   useEffect(()=>{
     if(!playing)return;clock.current={time:state.current.current,at:performance.now()};let frame,lastUi=0;
     function tick(now){
-      const s=state.current,time=clock.current.time+(now-clock.current.at)/1000;
+      const s=state.current;let time=clock.current.time+(now-clock.current.at)/1000;
       if(!s.playing)return;
       if(time>=s.duration){state.current.playing=false;setCurrent(Math.max(0,s.duration-1e-5));setPlaying(false);return;}
       const active=evaluateTimeline(s.settings,s.sources,time).entries.filter(e=>e.source.kind==='video');
@@ -83,6 +83,13 @@ export function useSequencePlayback(settings,sources){
       }
       // The video itself plays at full rate; the editor UI (playhead, overlays) re-renders at
       // most 30 times a second, which halves the work on 60/120 Hz phones without visible steps.
+      // Follow the recording's own clock: when a video stalls or decodes late, effects wait for it
+      // instead of drifting ahead and snapping back with a seek.
+      const lead=active.find(e=>e.volume>0)??active[0],element=lead&&runtime.current.get(lead.id)?.element;
+      if(element&&!element.paused&&!element.seeking&&!pending.current.has(element)){
+        const drift=element.currentTime-lead.sourceTime;
+        if(Math.abs(drift)<.5){const fixed=time+(Math.abs(drift)>.05?drift:drift*.25);clock.current={time:fixed,at:now};time=Math.max(s.current,fixed);}
+      }
       sync(time,true);state.current.current=time;if(now-lastUi>=32){lastUi=now;setCurrent(time);}frame=requestAnimationFrame(tick);
     }
     frame=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(frame);clock.current=null;for(const value of runtime.current.values())value.element.pause();};
@@ -100,13 +107,22 @@ export function useSequencePlayback(settings,sources){
     if(current>=duration-.02){state.current.current=0;setCurrent(0);}
     state.current.playing=true;setPlaying(true);
   }
-  const evaluated=timeline?evaluateTimeline(settings,sources,current):null;
-  const resolvedSources=[...media];
-  const resolvedSettings=evaluated?{...evaluated.settings,pageObjects:evaluated.settings.pageObjects.map(object=>{
-    const entry=evaluated.entries.find(e=>e.objectId===object.id),value=runtime.current.get(entry?.id);
-    if(!value)return object;
-    const index=resolvedSources.length;resolvedSources.push(value);return {...object,index};
-  })}:settings;
+  function resolveAt(s,time){
+    const evaluated=s.timeline?evaluateTimeline(s.settings,s.sources,time):null;
+    const resolvedSources=[...(Array.isArray(s.sources)?s.sources:[s.sources])];
+    const resolvedSettings=evaluated?{...evaluated.settings,pageObjects:evaluated.settings.pageObjects.map(object=>{
+      const entry=evaluated.entries.find(e=>e.objectId===object.id),value=runtime.current.get(entry?.id);
+      if(!value)return object;
+      const index=resolvedSources.length;resolvedSources.push(value);return {...object,index};
+    })}:s.settings;
+    return {evaluated,settings:resolvedSettings,sources:resolvedSources};
+  }
+  const {evaluated,settings:resolvedSettings,sources:resolvedSources}=resolveAt(state.current,current);
   const ready=!evaluated||evaluated.entries.filter(e=>e.source.kind==='video').every(e=>runtime.current.has(e.id));
-  return {timeline,duration,current,playing,seek,toggle,retry,ready,error:error.current,settings:resolvedSettings,sources:resolvedSources};
+  // The canvas reads this every display frame while playing, so playback paints without
+  // re-rendering the editor and effects stay locked to the recording.
+  const live=useRef(null);
+  live.current=()=>{const s=state.current;if(!s.playing||!s.duration)return null;const time=s.current,frame=resolveAt(s,time);return {settings:frame.settings,sources:frame.sources,progress:time/s.duration};};
+  const [liveFrame]=useState(()=>()=>live.current?.());
+  return {timeline,duration,current,playing,seek,toggle,retry,ready,error:error.current,settings:resolvedSettings,sources:resolvedSources,liveFrame};
 }

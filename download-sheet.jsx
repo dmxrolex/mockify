@@ -1,10 +1,10 @@
 import {videoPlan,effectPlan,recordingInScene,MAX_VIDEO_BYTES} from './video-plan.js';
 import {sceneHasMotion} from './motion-effects.js';
-import {watchExportLifecycle} from './export-lifecycle.js';
+import {watchExportLifecycle,keepScreenOn} from './export-lifecycle.js';
 import {exportPageIndices} from './page-model.js';
 import {sceneFor} from './project.js';
 import { t } from './i18n.js';
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { prepareImage, ensureBotAccess, deliverToBot, saveBrowserFile } from './download-client.js';
 import { switchPanel } from './ui-motion.js';
 import './download-sheet.css';
@@ -32,6 +32,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
   const included=premiumActive(account),remaining=prepared.current?.quality===quality?prepared.current.confirmed:0;
   const go=next=>switchPanel(body.current,()=>setPhase(next));
   useLayoutEffect(()=>{dialog.current.showModal();return()=>{task.current?.abort();for(const url of urls.current)setTimeout(()=>URL.revokeObjectURL(url),30000);};},[]);
+  useEffect(()=>phase==='working'?keepScreenOn():undefined,[phase]);
   useLayoutEffect(()=>watchExportLifecycle(telegram,()=>{if(!task.current)return;closing.current=true;task.current.abort();prepared.current=null;onAbandon();}),[telegram]);
   async function close(value='') {
     if(closing.current)return;closing.current=true;task.current?.abort();const element=dialog.current;
@@ -80,7 +81,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
         </div>
         {!included&&onPremium&&<button type="button" className="download-premium" onClick={onPremium}>{t('Unlimited exports with Premium')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>}
       </>}
-      {phase==='working'&&<div className="download-working"><div className="download-progress-label"><span>{t("Downloading…")}</span><output aria-live="polite">{progress}%</output></div><progress max="100" value={progress} aria-label={t("Download progress")}/></div>}
+      {phase==='working'&&<div className="download-working"><div className="download-progress-label"><span>{t("Downloading…")}</span><output aria-live="polite">{progress}%</output></div><progress max="100" value={progress} aria-label={t("Download progress")}/><p className="download-keepopen" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>{t('Keep this page open until it finishes')}</p></div>}
       {phase==='done'&&<><div className="download-complete" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><h3>{t("Done")}</h3></div>
         {telegram&&<p className="download-sent">{t(totalPages>1?'Your files are in the bot chat':'Sent to your bot chat')}</p>}
         <button type="button" className="download-primary" onClick={()=>close('home')}>{t("Back to home")}</button><button type="button" className="download-home" onClick={()=>close('edit')}>{t("Keep editing")}</button></>}

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { hapticSelection } from './haptics.js';
 import { backdrops, zoomLevel } from './render.js';
 import { imageColors } from './image-colors.js';
-import { motionEffects, effectOf } from './motion-effects.js';
+import { motionEffects, effectOf, effectSeconds, hasMotion, MIN_EFFECT_SECONDS, MAX_EFFECT_SECONDS } from './motion-effects.js';
 
 function Glyph({name}) {
   const shapes={
@@ -78,8 +78,8 @@ const effectMarks={
   sway:<><path className="effect-phone" d="M9 6.5 15 5v14l-6-1.5Z"/><path d="M5 9.5c-1.4 1.6-1.4 3.4 0 5M19 9.5c1.4 1.6 1.4 3.4 0 5"/><path d="m3.6 13.2 1.4 1.3 1.3-1.4M20.4 10.8 19 9.5l-1.3 1.4" opacity=".6"/></>,
   push:<><rect className="effect-phone" x="9.5" y="7.5" width="5" height="9" rx="1.5"/><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3"/></>,
 };
-export function EffectsControls({settings,update,disabled=false,video=false}){
-  const current=effectOf(settings);
+export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4}){
+  const current=effectOf(settings),seconds=effectSeconds(settings)||Math.max(MIN_EFFECT_SECONDS,Math.min(MAX_EFFECT_SECONDS,Math.round(defaultSeconds)));
   return <fieldset className="effect-options" disabled={disabled}><legend className="visually-hidden">{t('Effects')}</legend>
     <div className="effect-row" role="radiogroup" aria-label={t('Effects')}>
       {motionEffects.map(({id,label})=><button key={id} type="button" role="radio" aria-checked={current===id} className={'effect-choice effect-'+id} onClick={()=>{if(current===id)return;hapticSelection();update({motion:id});}}>
@@ -87,6 +87,10 @@ export function EffectsControls({settings,update,disabled=false,video=false}){
         <span className="effect-label">{t(label)}</span>
       </button>)}
     </div>
+    {hasMotion(settings)&&<label className="tune-slider effect-length" style={{'--from':'0%','--to':((seconds-MIN_EFFECT_SECONDS)/(MAX_EFFECT_SECONDS-MIN_EFFECT_SECONDS)*100)+'%','--tint':'#0a84ff'}}>
+      <span className="tune-slider-label">{t(video?'Repeats every':'Length')}<output>{seconds} {t('s')}</output></span>
+      <input type="range" min={MIN_EFFECT_SECONDS} max={MAX_EFFECT_SECONDS} step="1" value={seconds} aria-label={t(video?'Effect repeats every':'Effect length')} aria-valuetext={seconds+' '+t('seconds')} onChange={event=>update({motionSeconds:event.target.valueAsNumber})}/>
+    </label>}
   </fieldset>;
 }
 

@@ -83,3 +83,4 @@
 .tune-heading > .tune-round:first-child svg { inline-size:22px; block-size:22px; stroke-width:2.3; }
 .tune-heading > .tune-round:first-child:active { scale:.86; opacity:.6; }
 .tune-heading > .tune-round:first-child:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
+.effect-length { margin-block-end:calc(10px + var(--safe-bottom,0px)); }
