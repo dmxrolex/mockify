@@ -225,3 +225,12 @@
 .effect-window button:not(:disabled):active { scale:.95; }
 .effect-window button:disabled { opacity:.4; }
 .effect-window button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+
+/* Phone panel: 3D angle presets reuse the effect strip; one fixed-height hint line; light segment.
+   Six presets fit a 375px panel without scrolling, so the row centres when there is room. */
+.angle-options { display:grid; gap:6px; margin-block-start:10px; }
+.angle-row { justify-content:center; }
+.angle-hint { block-size:18px; margin:0; overflow:hidden; color:#8e8e93; font:500 12.5px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:center; white-space:nowrap; text-overflow:ellipsis; }
+.angle-light { inline-size:min(100%,320px); justify-self:center; }
+.angle-light[aria-disabled=true] { opacity:.4; }
+.angle-light button:disabled { color:#aeaeb2; }

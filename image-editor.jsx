@@ -2,6 +2,7 @@ import SelectionToolbar,{SelectionIcon} from './selection-toolbar.jsx';
 import {captureCanvasGesture,releaseCanvasGesture} from './canvas-gesture.js';
 import { t } from './i18n.js';
 import { finishes } from './render.js';
+import { anglePresets, poseAngle, presetFor } from './motion-effects.js';
 import { hapticSelection } from './haptics.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
@@ -20,7 +21,7 @@ function Icon({name}) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]}/></svg>;
 }
 
-export default function ImageHandles({settings:scene,media,update:save,onSelect,onEdges,id='device',objectId=id,geometryFor=imageGeometry,onDuplicate,onRemove,onSelectFrame,frameSelected=false,onFill,onDragOver,onDrop,background=false,hideOutline=false,onMore=[]}) {
+export default function ImageHandles({settings:scene,media,update:save,onSelect,onEdges,id='device',objectId=id,geometryFor=imageGeometry,onDuplicate,onRemove,onSelectFrame,frameSelected=false,onFill,onDragOver,onDrop,background=false,hideOutline=false,onMore=[],orbit=false}) {
   const settings=imageSettings(scene,id),sceneRef=useRef(scene);sceneRef.current=scene;
   function update(changes){const {selectedLayerId,...pose}=changes;save({...patchImage(sceneRef.current,id,pose),...('selectedLayerId' in changes?{selectedLayerId}:{})});}
   const root=useRef(null),latest=useRef(settings);latest.current=settings;
@@ -51,7 +52,27 @@ export default function ImageHandles({settings:scene,media,update:save,onSelect,
     const end=e=>{if(e.pointerId!==pointerId)return;window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);};
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
   }
+  // Turn mode (Phone panel open): one finger turns the phone in 3D, snapping to the angle presets;
+  // a second finger hands back to the normal pinch.
+  function beginOrbit(event){
+    if(!captureCanvasGesture(root.current,event,{move:orbitMove,end:orbitEnd}))return;
+    event.stopPropagation();setDragging(true);update({selectedLayerId:id});
+    const rect=root.current.getBoundingClientRect(),{yaw,pitch}=poseAngle(latest.current);
+    gesture.current={type:'orbit',pointer:event.pointerId,start:{x:event.clientX,y:event.clientY},yaw,pitch,rect,snapped:presetFor(latest.current)};
+  }
+  function orbitMove(event){
+    const g=gesture.current;if(g?.type!=='orbit'||event.pointerId!==g.pointer)return;event.stopPropagation();
+    // A drag across the canvas turns the phone about 240°; up and down leans it back or forward.
+    let yaw=g.yaw+(event.clientX-g.start.x)/g.rect.width*240,pitch=Math.max(-60,Math.min(75,g.pitch-(event.clientY-g.start.y)/g.rect.height*140));
+    const near=anglePresets.find(preset=>Math.abs((((preset.yaw-yaw)%360)+540)%360-180)<4&&Math.abs(preset.pitch-pitch)<4);
+    if(near){yaw=yaw+((((near.yaw-yaw)%360)+540)%360-180);pitch=near.pitch;}
+    if((near?.id??null)!==g.snapped){g.snapped=near?.id??null;if(near)hapticSelection();}
+    pending.current={yaw:Math.round(yaw*10)/10,pitch:Math.round(pitch*10)/10};if(!frame.current)frame.current=requestAnimationFrame(flush);
+  }
+  function orbitEnd(event){const g=gesture.current;if(g?.type!=='orbit'||event.pointerId!==g.pointer)return;flush();gesture.current=null;setDragging(false);setAnnouncement(t('Phone turned'));}
   function begin(event,type,edge){
+    if(orbit&&type==='drag'&&!edge&&!pointers.current.size&&event.button===0&&!settings.imagePattern){beginOrbit(event);return;}
+    if(gesture.current?.type==='orbit')return;
     if(pointers.current.size&&(edge||gesture.current?.edge))return;
     if(event.button!==0)return;event.stopPropagation();if(settings.locked||settings.imagePattern){save({selectedLayerId:id});onSelect();if(settings.locked&&!settings.imagePattern&&settings.device&&settings.device!=='flat')colourSwipe(event);return;}if(!captureCanvasGesture(root.current,event,{move,end}))return;moved.current=false;setDragging(true);
     alignment.start();pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});update({selectedLayerId:id});
@@ -100,7 +121,7 @@ export default function ImageHandles({settings:scene,media,update:save,onSelect,
     else update({x:settings.x+(event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0)/bounds.width*100,y:settings.y+(event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0)/bounds.height*100});
     setAnnouncement('Image adjusted');
   }
-  const events=(type,edge)=>({onPointerDown:event=>begin(event,type,edge),onPointerMove:move,onPointerUp:end,onPointerCancel:end,onLostPointerCapture:event=>{if(pointers.current.has(event.pointerId))end(event);},onKeyDown:event=>keyboard(event,type,edge)});
+  const events=(type,edge)=>({onPointerDown:event=>begin(event,type,edge),onPointerMove:event=>gesture.current?.type==='orbit'?orbitMove(event):move(event),onPointerUp:event=>gesture.current?.type==='orbit'?orbitEnd(event):end(event),onPointerCancel:event=>gesture.current?.type==='orbit'?orbitEnd(event):end(event),onLostPointerCapture:event=>{if(gesture.current?.type==='orbit')orbitEnd(event);else if(pointers.current.has(event.pointerId))end(event);},onKeyDown:event=>keyboard(event,type,edge)});
   const extentY=(Math.abs(Math.sin(box.angle))*box.width+Math.abs(Math.cos(box.angle))*box.height)/2;
   const visible=imageIntersectsCanvas(box,bounds.width,bounds.height);
   const cropAvailable=!settings.imagePattern&&!background&&settings.device==='flat'&&!settings.assetKind&&

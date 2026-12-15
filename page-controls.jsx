@@ -75,7 +75,7 @@ const adjustIcons={
 };
 // Shadow, after Keynote (drop/contact/curved), Canva (glow, page lift) and Photoroom (separate
 // softness and intensity, direction by dragging on a preview): pick a look, then move the light.
-const shadowLooks=[['none','None'],['soft','Soft'],['hard','Hard'],['lift','Floating'],['contact','Contact'],['curved','Curved'],['long','Long'],['glow','Glow']];
+const shadowLooks=[['none','None'],['soft','Soft'],['hard','Hard'],['lift','Floating'],['contact','Contact'],['curved','Curved'],['long','Long'],['glow','Glow'],['reflection','Reflection']];
 const shadowColours=['#000000','#2a1d45','#0b2a5c','#0a84ff','#af52de','#ff2d55','#ff9500','#30d158','#ffffff'];
 export const shadowDefaults=settings=>({...(settings?.device==='flat'?{shadow:38,shadowAngle:0}:{shadow:55,shadowAngle:45}),shadowStyle:'soft',shadowSoftness:undefined,shadowDistance:undefined,shadowColor:undefined});
 const reduceMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -85,6 +85,8 @@ function miniShadow(look,width,height){
   const rgba=(k)=>{const n=parseInt(look.color.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${(alpha*k).toFixed(2)})`;};
   const blur=k=>(unit*k).toFixed(1)+'px';
   if(look.style==='none')return {card:{}};
+  // Reflection: a fading mirror of the card on the floor just below it.
+  if(look.style==='reflection')return {card:{},extras:[{className:'shade-reflect',style:{width,height:height*.55,left:'50%',top:`calc(50% + ${(height/2+1+height*.55/2+look.distance/100*height*.04).toFixed(1)}px)`,opacity:(.25+look.strength/100*.45).toFixed(2)}}]};
   if(look.style==='glow')return {card:{boxShadow:`0 0 ${blur(.04+look.softness/100*.3)} ${blur(.03)} ${rgba(1)}`}};
   if(look.style==='long'){const reach=unit*(.15+look.distance/100*.7);return {card:{boxShadow:Array.from({length:12},(_,i)=>{const d=reach*(i+1)/12;return `${(x*d).toFixed(1)}px ${(y*d).toFixed(1)}px ${(look.softness/100*3).toFixed(1)}px ${rgba(.5*(1-i/13))}`;}).join(',')}};}
   // Ground shapes are exaggerated a little so they read at thumbnail size.
@@ -105,7 +107,7 @@ function LightStage({look,disabled,onChange}){
   useEffect(()=>{const node=ref.current;if(!node)return;const observer=new ResizeObserver(()=>setSize({width:node.clientWidth||220,height:node.clientHeight||150}));observer.observe(node);return ()=>observer.disconnect();},[]);
   const rx=Math.max(40,size.width/2-20),ry=Math.max(30,size.height/2-20),inner=.42,light=(look.angle+90)*Math.PI/180-Math.PI;
   const reach=inner+(1-inner)*look.distance/100,sun={x:Math.cos(light)*rx*reach,y:Math.sin(light)*ry*reach};
-  const directional=!disabled&&look.style!=='glow';
+  const directional=!disabled&&look.style!=='glow'&&look.style!=='reflection';
   function place(event){
     const r=ref.current.getBoundingClientRect(),dx=(event.clientX-r.left-r.width/2)/rx,dy=(event.clientY-r.top-r.height/2)/ry;
     let distance=Math.round(Math.max(0,Math.min(1,(Math.hypot(dx,dy)-inner)/(1-inner)))*100),angle=Math.round((Math.atan2(dy,dx)*180/Math.PI+90+360)%360);

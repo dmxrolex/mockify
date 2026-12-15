@@ -72,3 +72,24 @@ test('3D effects start and end upright, and screen points round-trip through the
   // Upright, the front plane maps 1:1 onto the view (so 2D and 3D frames line up).
   const c=projectArtPoint(0,0,0,0);assert.ok(Math.abs(c.x-(1566/2-675))<1&&Math.abs(c.y-(3008/2-1380))<1);
 });
+test('still 3D angles: presets, premium limits and effects turning from the base angle',async()=>{
+  const {anglePresets,isPremiumAngle,presetFor,sceneUsesPremiumAngle,sceneUsesDepthEffect}=await import('../motion-effects.js');
+  for(const preset of anglePresets){
+    const pose={device:'iphone',yaw:preset.yaw,pitch:preset.pitch};
+    assert.equal(presetFor(pose),preset.id);
+    assert.equal(isPremiumAngle(pose),!!preset.premium,preset.id);
+  }
+  assert.equal(isPremiumAngle({device:'flat',yaw:90}),false);
+  assert.equal(sceneUsesDepthEffect({device:'iphone'}),false);
+  assert.equal(sceneUsesDepthEffect({device:'iphone',pageObjects:[{pose:{device:'iphone',yaw:28}}]}),true);
+  assert.equal(sceneUsesPremiumAngle({device:'iphone',pageObjects:[{pose:{device:'iphone',yaw:-62}}]}),true);
+  const still=movedPose({device:'iphone',yaw:28,pitch:-8},.5,4);
+  assert.equal(still.yaw,28);assert.equal(still.pitch,-8);
+  const flat=movedPose({device:'flat',yaw:28},.5,4);assert.equal(flat.yaw,0);
+});
+test('projected bounds grow when the phone turns',async()=>{
+  const {projectedBounds}=await import('../phone-depth.js');
+  const front=projectedBounds(0,0),side=projectedBounds(-62,4);
+  assert.ok(front.width>0&&front.height>0);
+  assert.ok(side.width<front.width*1.2&&side.height>=front.height*.9);
+});

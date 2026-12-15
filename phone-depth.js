@@ -44,3 +44,16 @@ export function unprojectViewPoint(vx,vy,yaw,pitch){
   const t=(FRONT_Z-o.z)/r.z;
   return {x:o.x+r.x*t+ART_WIDTH/2,y:ART_HEIGHT/2-(o.y+r.y*t)};
 }
+
+// The turned phone's outline in view pixels, from the corners of its body (camera bump included),
+// so selection handles and reflections hug what is actually drawn.
+export function projectedBounds(yaw,pitch){
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  const hw=(ART_WIDTH-BODY.inset*2)/2,hh=(ART_HEIGHT-BODY.inset*2)/2,front=FRONT_Z,back=-BODY.depth/2-74;
+  for(const x of [-hw,hw])for(const y of [-hh,hh])for(const z of [front,back]){
+    // Round corners sit inside the box: pull the corner in along both edges by the curve's 45° inset.
+    const p=rotatePoint(x*.985,y*.993,z,yaw,pitch),s=perspective(p.z),vx=VIEW_WIDTH/2+p.x*s,vy=VIEW_HEIGHT/2-p.y*s;
+    left=Math.min(left,vx);right=Math.max(right,vx);top=Math.min(top,vy);bottom=Math.max(bottom,vy);
+  }
+  return {left,top,right,bottom,width:right-left,height:bottom-top};
+}

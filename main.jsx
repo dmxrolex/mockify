@@ -57,7 +57,7 @@ import { sceneHasMotion, sceneUsesDepthEffect, EFFECT_SECONDS, effectLength, mag
 import { setLanguage, t } from './i18n.js';
 import { setHapticsEnabled } from './haptics.js';
 import { changeScene, itemId, loadProject, newProject, ownedMedia, saveProject, sceneFor } from './project.js';
-import { Picker, EffectsControls, EdgesControls, ImageControls, PreviewZoom, SizeControls, BackgroundControls, ShadowControls, StatusControls, TimeControls } from './editor-controls.jsx';
+import { Picker, AngleControls, EffectsControls, EdgesControls, ImageControls, PreviewZoom, SizeControls, BackgroundControls, ShadowControls, StatusControls, TimeControls } from './editor-controls.jsx';
 import HomeScreen from './home.jsx';
 import DraftGrid from './draft-tiles.jsx';
 import ToolScroller from './tool-scroller.jsx';
@@ -350,6 +350,7 @@ function EditorControls({ videoTime=0, videoLength=0, premium=false, onPremium, 
           <RoundChoice label={t("Frameless")} selected={settings.device==='flat'} onClick={()=>removeFrame?removeFrame():change('device')('flat')}><span className="none-symbol"/></RoundChoice>
           {Object.entries(finishes).map(([key,finish])=><RoundChoice key={key} label={finish.name} selected={settings.device!=='flat'&&settings.finish===key} onClick={()=>update({device:settings.device==='flat'?'iphone18':settings.device,finish:key})}><i className="color-disc" style={{background:finish.swatch}}/></RoundChoice>)}
         </div>
+        {settings.device!=='flat'&&source?.kind!=='video'&&<AngleControls settings={settings} update={update} premium={premium}/>}
       </>;
     case 'shadow': return <ShadowControls settings={settings} update={update} wheel={shadowWheel} onWheelChange={onShadowWheel}/>;
     case 'screen': return <StatusControls settings={settings} update={update} openTime={openTime}/>;
@@ -731,6 +732,8 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const phoneChips=[{key:framed?'device':'image',label:framed?'Phone':source?.kind==='video'?'Video':'Image'},{key:'screen',label:'Status bar',disabled:!framed}];
   const canvasChips=[{key:'background',label:'Background'}];
   const firstPhoneTool=phoneChips[0].key,phoneTool=phoneChips.find(chip=>chip.key===groupTool.phone&&!chip.disabled)?.key??(groupTool.phone==='device'||groupTool.phone==='image'?firstPhoneTool:firstPhoneTool),canvasTool=canvasChips.some(chip=>chip.key===groupTool.canvas)?groupTool.canvas:'background';
+  // While the Phone panel is open, dragging the selected phone turns it in 3D instead of moving it.
+  objectActions.orbit=activePanel==='phone'&&phoneTool==='device'&&!video;
   // Status bar controls: glide the preview in on the top of the phone so time and battery
   // changes are visible, then glide back to the user's own zoom when the controls close.
   const statusPeek=!video&&activePanel==='phone'&&phoneTool==='screen'&&!!settings.pageObjects?.some(item=>item.id===settings.selectedLayerId);

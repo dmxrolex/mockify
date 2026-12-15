@@ -9,6 +9,8 @@ export const shadowPresets={
   curved:{softness:40,distance:40},
   long:{softness:50,distance:42},
   glow:{softness:55,distance:0},
+  // A mirror image on a glossy floor, fading out; distance is the gap below the object.
+  reflection:{softness:35,distance:6},
 };
 export const shadowStyles=['none',...Object.keys(shadowPresets)];
 const clamp=(value,fallback)=>Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback;
@@ -25,7 +27,7 @@ export function shadowRgba(hex,alpha){
 // paints the separate ground shapes (contact, curved). Local units: the object is w×h centred
 // on the current origin. Canvas shadows ignore the transform, so sizes are converted to pixels.
 export function applyShadow(ctx,params,{width,height}){
-  const {style,strength,angle,softness,distance,color}=params;if(!strength||style==='none'||style==='long')return;
+  const {style,strength,angle,softness,distance,color}=params;if(!strength||style==='none'||style==='long'||style==='reflection')return;
   const m=ctx.getTransform(),scale=Math.hypot(m.a,m.b)||1,unit=Math.sqrt(width*height),alpha=Math.min(1,strength/100*(style==='contact'||style==='curved'?1.5:1));
   const direction=(angle+90)*Math.PI/180;
   if(style==='glow'){ctx.shadowColor=shadowRgba(color,alpha);ctx.shadowBlur=unit*scale*(.03+softness/100*.22);ctx.shadowOffsetX=ctx.shadowOffsetY=0;return;}
@@ -50,3 +52,26 @@ export function applyShadow(ctx,params,{width,height}){
 export const contactDepth=(width,height,distance)=>Math.max(height*.035,width*.045)*(.6+distance/100*1.6);
 // The long cast shadow's reach and edge, from the same distance and softness controls.
 export const longShadowReach=(params,canvasUnit)=>canvasUnit*(.06+params.distance/100*.6);
+
+// Floor reflection: the object's own image mirrored below its lowest point, fading out with
+// distance. Local units like applyShadow; `bottom` is the object's lowest y in the image.
+let reflectionCanvas;
+export function drawReflection(ctx,image,params,{x,y,width,height,bottom=y+height}){
+  const {strength,softness,distance}=params;if(!strength||!image?.width)return;
+  const scale=Math.hypot(ctx.getTransform().a,ctx.getTransform().b)||1;
+  // Work at roughly on-screen size: a reflection is soft, so this stays cheap on every frame.
+  const w=Math.max(1,Math.min(1600,Math.round(width*scale))),reach=height*(.18+(100-softness)/100*.3),h=Math.max(1,Math.round(reach*scale));
+  reflectionCanvas??=document.createElement('canvas');
+  if(reflectionCanvas.width!==w||reflectionCanvas.height!==h){reflectionCanvas.width=w;reflectionCanvas.height=h;}
+  const g=reflectionCanvas.getContext('2d');g.clearRect(0,0,w,h);g.save();
+  // Mirror the strip just above `bottom` into the reflection canvas.
+  const sourceTop=(bottom-y)/height*image.height,sourceReach=reach/height*image.height;
+  g.translate(0,h);g.scale(1,-1);
+  const strip=Math.min(sourceReach,sourceTop),drawn=h*strip/sourceReach;
+  if(strip>0)g.drawImage(image,0,sourceTop-strip,image.width,strip,0,h-drawn,w,drawn);
+  g.restore();
+  g.globalCompositeOperation='destination-in';
+  const fade=g.createLinearGradient(0,0,0,h);fade.addColorStop(0,`rgba(0,0,0,${(.55*strength/100).toFixed(3)})`);fade.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=fade;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over';
+  ctx.drawImage(reflectionCanvas,x,bottom+height*distance/100*.04,width,reach);
+}
