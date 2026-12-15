@@ -151,3 +151,8 @@
 .look-spot-add:focus-visible { outline:2px solid #fff; outline-offset:4px; }
 @media(prefers-reduced-motion:no-preference) { .look-spot-add { animation:look-spot-pulse 2.4s ease-in-out 2; } @keyframes look-spot-pulse { 50% { box-shadow:0 8px 24px #0006,0 0 0 12px #ffffff22; } } }
 
+/* Play effect: the pressed state turns the pill blue so it reads as "playing". */
+.editor-context-row .effect-play-action[aria-pressed="true"] { color:#fff; }
+.effect-play-action[aria-pressed="true"]::before { background:#0a84ff; border-color:transparent; }
+.editor-context-row .effect-play-action { flex-basis:44px; inline-size:44px; }
+.effect-play-action svg { fill:currentColor; }
