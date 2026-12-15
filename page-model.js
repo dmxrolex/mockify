@@ -1,6 +1,6 @@
 import {assetFor,isAssetFrame,frameAspectFor} from './asset-library.js';
 // Pages contain references to uploaded media; transforms never copy image data.
-export const objectKeys = ['locked','autoLayout','imageCrop','imageCropBasis','imagePattern','assetKind','assetEmpty','brightness','contrast','saturation','warmth','device','finish','angle','scale','x','y','roll','zoom','cleanup','top','bottom','fit','shadow','shadowStyle','shadowAngle','shadowSoftness','shadowDistance','shadowColor','statusTone','statusStyle','statusTime','statusBattery','imageEdges','imageFlip','hideDevice','motion','trimStart','trimEnd','videoCuts','videoCutPoints','borderStyle','borderWidth','frameAspect'];
+export const objectKeys = ['locked','autoLayout','imageCrop','imageCropBasis','imagePattern','assetKind','assetEmpty','brightness','contrast','saturation','warmth','device','finish','angle','scale','x','y','roll','zoom','cleanup','top','bottom','fit','shadow','shadowStyle','shadowAngle','shadowSoftness','shadowDistance','shadowColor','statusTone','statusStyle','statusTime','statusBattery','imageEdges','imageFlip','hideDevice','motion','motionSeconds','trimStart','trimEnd','videoCuts','videoCutPoints','borderStyle','borderWidth','frameAspect'];
 const objectKeySet = new Set(objectKeys);
 
 export const defaultImagePattern={size:22,spacing:35,opacity:38,stagger:true,angle:0};
@@ -12,7 +12,7 @@ const PHONE_ASPECT = 1350/2760;
 const aspectOf = object => object.pose.device==='flat'?Math.max(.2,Math.min(5,Number(object.aspect)||1)):PHONE_ASPECT;
 const ratios = {square:1,story:9/16,wide:16/9,portrait:4/5};
 const uid = () => globalThis.crypto?.randomUUID?.() ?? 'object-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-const identityKeys=['assetKind','assetEmpty','frameAspect','borderStyle','borderWidth','lookSlot','imageCrop','imageCropBasis','locked','hideDevice','imageFlip','motion','imagePattern'];
+const identityKeys=['assetKind','assetEmpty','frameAspect','borderStyle','borderWidth','lookSlot','imageCrop','imageCropBasis','locked','hideDevice','imageFlip','motion','motionSeconds','imagePattern'];
 // One object's full settings: the scene settings, then that object's own pose, with identity keys
 // never borrowed from whichever object the scene settings currently mirror.
 export const objectSettings=(settings,pose)=>({...settings,...Object.fromEntries(identityKeys.map(key=>[key,pose[key]])),...pose,imagePattern:pose.imagePattern??null});

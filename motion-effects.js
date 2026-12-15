@@ -9,12 +9,27 @@ export const motionEffects=[
   {id:'sway',label:'Turn'},
   {id:'push',label:'Zoom in'},
 ];
-export const EFFECT_SECONDS=4;            // length of the video a still mockup exports as
+export const EFFECT_SECONDS=4;            // default length of the video a still mockup exports as
+export const MIN_EFFECT_SECONDS=2,MAX_EFFECT_SECONDS=20;
 const ids=new Set(motionEffects.map(effect=>effect.id));
 export const effectOf=pose=>ids.has(pose?.motion)?pose.motion:'still';
 export const hasMotion=pose=>effectOf(pose)!=='still';
 // Any object on the page (or the single scene) that moves.
 export const sceneHasMotion=settings=>hasMotion(settings)||!!settings?.pageObjects?.some(object=>hasMotion(object.pose));
+
+// `motionSeconds` is how long one run of the effect takes. Unset keeps the old behaviour: a still
+// exports EFFECT_SECONDS, and a recording plays the effect once across its whole length.
+export const effectSeconds=pose=>{const n=Number(pose?.motionSeconds);return Number.isFinite(n)&&n>=MIN_EFFECT_SECONDS&&n<=MAX_EFFECT_SECONDS?n:0;};
+// Length of the video a still mockup exports as: the longest effect on the page.
+export function effectLength(settings){
+  const poses=[settings,...(settings?.pageObjects??[]).map(object=>object.pose)].filter(hasMotion);
+  return poses.reduce((longest,pose)=>Math.max(longest,effectSeconds(pose)||EFFECT_SECONDS),0)||EFFECT_SECONDS;
+}
+// Progress inside one run of the effect, given progress through the whole video (`total` seconds).
+export function cycleProgress(pose,progress,total){
+  const cycle=effectSeconds(pose);if(!cycle||!(total>0))return progress;
+  const x=progress*total/cycle;return x-Math.floor(x+1e-9);
+}
 
 const wave=p=>Math.sin(p*Math.PI*2);
 const smooth=p=>p<.5?4*p*p*p:1-(-2*p+2)**3/2;
@@ -35,8 +50,8 @@ export function motionAt(pose,progress=0){
 }
 
 // The pose with its effect applied; perspective is clamped to what the device art supports.
-export function movedPose(pose,progress){
-  const m=motionAt(pose,progress);
+export function movedPose(pose,progress,total){
+  const m=motionAt(pose,cycleProgress(pose,progress,total));
   if(!hasMotion(pose))return {pose,turn:0};
   return {pose:{...pose,scale:(pose.scale??100)*m.scale,roll:(pose.roll??0)+m.roll,x:(pose.x??0)+m.x,y:(pose.y??0)+m.y},turn:m.turn};
 }

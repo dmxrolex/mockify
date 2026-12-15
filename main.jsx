@@ -53,7 +53,7 @@ import { subscriptionInfo } from './subscription-model.js';
 import { discountFor } from './promo-model.js';
 import { PanelHeader } from './tune-panel.jsx';
 import { HeaderCoin } from './coin-motion.jsx';
-import { sceneHasMotion, EFFECT_SECONDS } from './motion-effects.js';
+import { sceneHasMotion, EFFECT_SECONDS, effectLength } from './motion-effects.js';
 import { setLanguage, t } from './i18n.js';
 import { setHapticsEnabled } from './haptics.js';
 import { changeScene, itemId, loadProject, newProject, ownedMedia, saveProject, sceneFor } from './project.js';
@@ -311,7 +311,7 @@ function RoundChoice({label, selected, onClick, children, caption, className = '
   </button>;
 }
 
-function EditorControls({ fitObject, panel, settings, update, source, photo, pickPhoto, replaceSource, openTime, collage, shadowWheel, onShadowWheel, removeFrame }) {
+function EditorControls({ videoSeconds, fitObject, panel, settings, update, source, photo, pickPhoto, replaceSource, openTime, collage, shadowWheel, onShadowWheel, removeFrame }) {
   const change = key => value => update({ [key]: value });
   switch (panel) {
     case 'edges': return <EdgesControls settings={settings} update={update} source={source}/>;
@@ -328,7 +328,7 @@ function EditorControls({ fitObject, panel, settings, update, source, photo, pic
     case 'shadow': return <ShadowControls settings={settings} update={update} wheel={shadowWheel} onWheelChange={onShadowWheel}/>;
     case 'screen': return <StatusControls settings={settings} update={update} openTime={openTime}/>;
     case 'motion':
-      return <EffectsControls settings={settings} update={update} video={source?.kind==='video'}/>;
+      return <EffectsControls settings={settings} update={update} video={source?.kind==='video'} defaultSeconds={source?.kind==='video'&&videoSeconds?videoSeconds:EFFECT_SECONDS}/>;
     default:return null;
   }
 }
@@ -669,7 +669,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   });
   function togglePlayback(){sequence.toggle();}
   const visibleScene=timeline?{...scene,settings:{...sequence.settings,_timelineWaiting:!sequence.ready,_showcaseEditing:activePanel==='showcase'&&!playing},source:sequence.sources}:scene;
-  const effectLoop=!video&&activePanel==='motion'&&!reduceMotion&&sceneHasMotion(visibleScene.settings)?EFFECT_SECONDS:0;
+  const effectLoop=!video&&activePanel==='motion'&&!reduceMotion&&sceneHasMotion(visibleScene.settings)?effectLength(visibleScene.settings):0;
   const [groupTool,setGroupTool]=useState({phone:'device',canvas:'background'}),[addOpen,setAddOpen]=useState(false);
   // Animation panel open + video playing: tap, hold or slide on the screen where the finger went.
   // Touches are kept while the video plays and added together when it pauses or the panel closes.
@@ -706,7 +706,8 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     const step=now=>{start??=now;setPeek(prior=>{from??=prior;const t=Math.min(1,(now-start)/380),e=1-(1-t)**3;return from+(target-from)*e;});if(now-start<380)frame=requestAnimationFrame(step);};
     frame=requestAnimationFrame(step);return()=>cancelAnimationFrame(frame);
   },[statusPeek]);
-  const artboardScene=peek>.001&&visibleScene.settings.pageObjects?{...visibleScene,settings:{...visibleScene.settings,pageObjects:visibleScene.settings.pageObjects.map(item=>item.id===settings.selectedLayerId?{...item,pose:{...item.pose,zoom:zoomLevel(item.pose.zoom)+(80-zoomLevel(item.pose.zoom))*peek}}:item)}}:visibleScene;
+  const previewSeconds=video?duration:effectLoop||0,sceneWithSeconds=previewSeconds&&sceneHasMotion(visibleScene.settings)?{...visibleScene,settings:{...visibleScene.settings,renderSeconds:previewSeconds}}:visibleScene;
+  const artboardScene=peek>.001&&visibleScene.settings.pageObjects?{...sceneWithSeconds,settings:{...sceneWithSeconds.settings,pageObjects:visibleScene.settings.pageObjects.map(item=>item.id===settings.selectedLayerId?{...item,pose:{...item.pose,zoom:zoomLevel(item.pose.zoom)+(80-zoomLevel(item.pose.zoom))*peek}}:item)}}:sceneWithSeconds;
   const tabs=[{key:'phone',label:framed?'Phone':source?.kind==='video'?'Video':'Image',icon:<Icon name={framed?'device':source?.kind==='video'?'video':'image'}/>,disabled:!settings.pageObjects?.length},{key:'borders',label:'Borders',icon:<Icon name="borders"/>,disabled:!settings.pageObjects?.length},{key:'canvas',label:'Background',icon:<Icon name="background"/>},{key:'watermark',label:'Text',icon:<Icon name="text"/>},{key:'tools',label:'Assets',icon:<Icon name="tools"/>},{key:'shadow',label:'Shadow',icon:<Icon name="shadow"/>,disabled:!settings.pageObjects?.length},{key:'more',label:'More',icon:<Icon name="more"/>}];
   const moreItems=[
     ...(settings.pageObjects?[{key:'annotate',label:'Annotate',icon:<Icon name="annotate"/>,action:()=>switchControls(null,'callout')}]:[]),
@@ -740,7 +741,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   }
   function controlsFor(key){
     const flat=!settings.pageObjects&&settings.device==='flat'&&['edges','image','shadow'].includes(key),locked=!hasSelectedObject&&['motion','device','image','edges','shadow','screen'].includes(key);
-    return <fieldset className="control-fields" disabled={locked} {...(locked?{inert:''}:{})}><EditorControls fitObject={mode=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>fitObjectToCanvas(prior,id,mode));}} panel={key} settings={flat?imageSettings(settings):settings} update={patch=>update(flat&&imageLayers(settings).some(layer=>layer.id===settings.selectedLayerId)?patchImage(settings,settings.selectedLayerId,patch):patch)} source={source} photo={photo} pickPhoto={pickPhoto} replaceSource={source?.kind==='video'?replaceVideoSource:replaceSource}
+    return <fieldset className="control-fields" disabled={locked} {...(locked?{inert:''}:{})}><EditorControls videoSeconds={duration} fitObject={mode=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>fitObjectToCanvas(prior,id,mode));}} panel={key} settings={flat?imageSettings(settings):settings} update={patch=>update(flat&&imageLayers(settings).some(layer=>layer.id===settings.selectedLayerId)?patchImage(settings,settings.selectedLayerId,patch):patch)} source={source} photo={photo} pickPhoto={pickPhoto} replaceSource={source?.kind==='video'?replaceVideoSource:replaceSource}
       removeSource={removeSource} openTime={() => setSheet('time')} collage={collage} removeFrame={project.pages&&settings.device!=='flat'?()=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,pageFor(prior).selectedObjectId)):undefined} shadowWheel={shadowWheel} onShadowWheel={setShadowWheel}/></fieldset>;
   }
   return <div className="editor page" data-typing={typing?'true':undefined} data-video={video?'true':undefined} data-sheet={sheet ?? undefined} data-panel={activePanel ?? undefined} data-free={settings.device==='flat'?'true':undefined} data-shadow-wheel={activePanel==='shadow'&&shadowWheel?'true':undefined}>
