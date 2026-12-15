@@ -12,7 +12,7 @@ import TunePanel,{PanelHeader} from './tune-panel.jsx';
 import {hapticSelection,unlockClick,detentClick} from './haptics.js';
 
 export function PageIcon({name}){
-  const paths={merge:'M3 7h7v10H3ZM14 7h7v10h-7ZM10 12h4',pages:'M8 3h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 8v11a3 3 0 0 0 3 3h9',page:'M6 3h9l4 4v14H6Zm9 0v5h4',left:'m14 6-6 6 6 6',right:'m10 6 6 6-6 6',plus:'M12 5v14M5 12h14',check:'m5 12 4 4L19 6',trash:'M4 7h16M9 4h6M6 7l1 13h10l1-13M10 10v7m4-7v7',split:'M3 5h6v14H3ZM15 5h6v14h-6M12 3v3m0 3v3m0 3v3m0 3v1'};
+  const paths={merge:'M3 7h7v10H3ZM14 7h7v10h-7ZM10 12h4',pages:'M8 3h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 8v11a3 3 0 0 0 3 3h9',page:'M6 3h9l4 4v14H6Zm9 0v5h4',left:'m14 6-6 6 6 6',right:'m10 6 6 6-6 6',plus:'M12 5v14M5 12h14',check:'m5 12 4 4L19 6',trash:'M4 7h16M9 4h6M6 7l1 13h10l1-13M10 10v7m4-7v7',split:'M3 5h6v14H3ZM15 5h6v14h-6M12 3v3m0 3v3m0 3v3m0 3v1',play:'M8 5.5v13l10.5-6.5Z',stop:'M7 7h10v10H7Z'};
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
 }
 export function PageNavigation({index,count,onChange,onManage,disabled=false}){
@@ -21,12 +21,14 @@ export function PageNavigation({index,count,onChange,onManage,disabled=false}){
 }
 // Small pills under the canvas: page switcher and page manager, plus the canvas size menu.
 const formats=[['square','1:1',[6,6,12,12]],['portrait','4:5',[6.5,5,11,14]],['story','9:16',[8,3.5,8,17]],['wide','16:9',[3.5,8,17,8]]];
-export function EditorContextRow({index,count,onPage,onManage,disabled=false,ratio,onRatio}){
+export function EditorContextRow({index,count,onPage,onManage,disabled=false,ratio,onRatio,effectPlaying=false,onEffectPlay}){
   const sizeButton=useRef(null),[sizeOpen,setSizeOpen]=useState(false),current=formats.find(([key])=>key===ratio)??formats[0];
   return <div className="editor-context-row">
     {count>1&&<PageNavigation index={index} count={count} onChange={onPage} onManage={onManage} disabled={disabled}/>}
     <button className="merge-action" type="button" disabled={disabled} onPointerDown={jellyPress} onClick={onManage}><PageIcon name="pages"/>{t(count>1?'Pages':'Page')}</button>
     {onRatio&&<button ref={sizeButton} className="merge-action size-action" type="button" aria-haspopup="menu" aria-expanded={sizeOpen} aria-label={t('Canvas size')+', '+current[1]} onPointerDown={jellyPress} onClick={()=>setSizeOpen(!sizeOpen)}><FormatGlyph box={current[2]}/>{current[1]}</button>}
+    {/* Watch the page's effect without opening the Effects panel. */}
+    {onEffectPlay&&<button className="merge-action effect-play-action" type="button" aria-pressed={effectPlaying} aria-label={t(effectPlaying?'Stop effect preview':'Play effect')} title={t(effectPlaying?'Stop effect preview':'Play effect')} onPointerDown={jellyPress} onClick={onEffectPlay}><PageIcon name={effectPlaying?'stop':'play'}/></button>}
     {sizeOpen&&<Picker anchor={sizeButton} label={t('Canvas size')} className="size-picker" onClose={()=>setSizeOpen(false)}>
       <div className="size-picker-options" role="menu">{formats.map(([key,label,box])=><button key={key} type="button" role="menuitemradio" aria-checked={key===ratio} onClick={()=>{onRatio(key);setSizeOpen(false);}}><FormatGlyph box={box}/><span>{label}</span></button>)}</div>
     </Picker>}
