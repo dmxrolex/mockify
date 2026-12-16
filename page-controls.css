@@ -133,7 +133,7 @@
 .merge-page-card { position:relative; border-width:0; box-shadow:inset 0 0 0 1px #ffffff0d; transition:box-shadow .2s,scale .2s var(--spring); }
 .merge-page-card:active { scale:.96; }
 .merge-page-card[aria-pressed="true"] { box-shadow:inset 0 0 0 2px var(--select-ring),0 0 0 3px #ffffff24; }
-.merge-page-card:not(.merge-new-page) > span:last-child { position:absolute; inset:9px auto auto 9px; min-block-size:0; padding:3px 8px; border-radius:10px; background:#000000a8; color:#fff; font:650 11px/1 system-ui,sans-serif; -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+.merge-page-card:not(.merge-new-page) > span:last-child { position:absolute; inset:9px auto auto 9px; min-block-size:0; padding:3px 8px; border-radius:10px; background:#000000a8; color:#fff; font:650 11px/1 system-ui,sans-serif; }
 .merge-page-card[aria-pressed="true"]:not(.merge-new-page) > span:last-child { background:#fff; color:#000; }
 .merge-new-page { box-shadow:none; color:#fff; background:none; }
 .merge-new-page .merge-page-art { background:none; border:1.5px dashed #ffffff2e; border-radius:14px; }
