@@ -1,6 +1,6 @@
 import {videoPlan,effectPlan,recordingInScene,MAX_VIDEO_BYTES,motionFps,setMotionFps} from './video-plan.js';
 import {hapticSelection} from './haptics.js';
-import {sceneHasMotion,sceneUsesPremiumEffect,sceneUsesPremiumAngle} from './motion-effects.js';
+import {sceneHasMotion,sceneUsesPremiumAngle} from './motion-effects.js';
 import {watchExportLifecycle,keepScreenOn} from './export-lifecycle.js';
 import {exportPageIndices} from './page-model.js';
 import {sceneFor} from './project.js';
@@ -35,7 +35,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
   // App Store pages export at exactly 1320 × 2868, so there is one size to offer.
   const storeOnly=!moving&&pageIndices.every(index=>sceneFor(project,index).settings.ratio==='appstore');
   useLayoutEffect(()=>{if(storeOnly&&quality!=='standard')setQualityState('standard');},[storeOnly,quality]);
-  const included=premiumActive(account),effectLocked=!included&&pageIndices.some(index=>{const settings=sceneFor(project,index).settings;return sceneUsesPremiumEffect(settings)||sceneUsesPremiumAngle(settings);}),exportKey=quality+(animated?':'+fps:''),remaining=prepared.current?.quality===exportKey?prepared.current.confirmed:0;
+  const included=premiumActive(account),effectLocked=!included&&pageIndices.some(index=>{const settings=sceneFor(project,index).settings;return sceneUsesPremiumAngle(settings);}),exportKey=quality+(animated?':'+fps:''),remaining=prepared.current?.quality===exportKey?prepared.current.confirmed:0;
   const go=next=>switchPanel(body.current,()=>setPhase(next));
   useLayoutEffect(()=>{dialog.current.showModal();return()=>{task.current?.abort();for(const url of urls.current)setTimeout(()=>URL.revokeObjectURL(url),30000);};},[]);
   useEffect(()=>phase==='working'?keepScreenOn():undefined,[phase]);
@@ -82,7 +82,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
         {/* Effects on a still: 60 fps reads as smooth motion; 30 fps makes a smaller file. */}
         {animated&&<label className="download-smooth"><span><strong>{t('Smooth motion')}</strong><small>{t(fps===60?'60 fps · Best for effects':'30 fps · Smaller file')}</small></span>
           <input type="checkbox" role="switch" checked={fps===60} onChange={event=>{const next=event.target.checked?60:30;hapticSelection();setMotionFps(next);setFps(next);}}/></label>}
-        {effectLocked&&<p className="download-limit download-effect-lock">{t('This design uses a Premium effect or angle. Get Premium to export it, or pick a free one.')}</p>}
+        {effectLocked&&<p className="download-limit download-effect-lock">{t('This design uses a Premium 3D angle. Get Premium to export it, or pick a free angle.')}</p>}
         {nothingFits&&<p className="download-limit">{t('This video is too long to send. Trim it to under {time} in the editor, then export.').replace('{time}',maxClip('standard'))}</p>}
         {/* Balance rides on top of the Download button as a small gold tab. */}
         <div className="download-pay">

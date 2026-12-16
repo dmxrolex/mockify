@@ -3,7 +3,7 @@ import PremiumEmblem from './premium-emblem.jsx';
 import { subscriptionOffers, subscriptionInfo, subscriptionDate, monthUnit } from './subscription-model.js';
 import { PurchasePage, PurchaseOptions, PlanIcon } from './purchase-ui.jsx';
 import { exportCreditCost, FREE_DRAFT_LIMIT } from './credit-model.js';
-import { motionEffects } from './motion-effects.js';
+import { anglePresets } from './motion-effects.js';
 import { lookLimit } from './templates.js';
 import { CUTOUT_DAILY_LIMIT } from './cutout-limits.js';
 import { t } from './i18n.js';
@@ -17,11 +17,11 @@ const compare=[
   ['video','Video export',()=>number(exportCreditCost('video'),1)+' ★'],
   ['quality','High quality',()=>'+'+number(exportCreditCost('photo','high')-exportCreditCost('photo'),1)+' ★'],
   ['drafts','Saved drafts',()=>String(FREE_DRAFT_LIMIT)],
-  ['effects','Motion effects',()=>number(freeEffects),()=>number(motionEffects.length-1)],
+  ['effects','3D angles',()=>number(freeAngles),()=>number(anglePresets.length)],
   ['looks','Saved looks',()=>number(lookLimit(false)),()=>number(lookLimit(true))],
   ['cutout','Remove background',()=>'—',()=>t('{count} a day').replace('{count}',number(CUTOUT_DAILY_LIMIT))],
 ];
-const freeEffects=motionEffects.filter(effect=>effect.id!=='still'&&!effect.premium).length;
+const freeAngles=anglePresets.filter(angle=>!angle.premium).length;
 const billing=[
   ['once','One-time payment','Paid with Telegram Stars'],
   ['renew','No auto-renewal','Nothing is charged later'],
