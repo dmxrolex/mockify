@@ -1,6 +1,7 @@
 import {assetFor,isAssetFrame,frameAspectFor} from './asset-library.js';
+import {turnedSource} from './media-turn.js';
 // Pages contain references to uploaded media; transforms never copy image data.
-export const objectKeys = ['locked','autoLayout','imageCrop','imageCropBasis','photoCrop','imagePattern','assetKind','assetEmpty','brightness','contrast','saturation','warmth','device','finish','angle','yaw','pitch','light','scale','x','y','roll','zoom','cleanup','top','bottom','fit','shadow','shadowStyle','shadowAngle','shadowSoftness','shadowDistance','shadowColor','statusTone','statusStyle','statusTime','statusBattery','imageEdges','imageFlip','hideDevice','motion','motionSeconds','motionFrom','motionTo','trimStart','trimEnd','videoCuts','videoCutPoints','borderStyle','borderWidth','frameAspect'];
+export const objectKeys = ['locked','autoLayout','imageCrop','imageCropBasis','photoCrop','screenTurn','imagePattern','assetKind','assetEmpty','brightness','contrast','saturation','warmth','device','finish','angle','yaw','pitch','light','scale','x','y','roll','zoom','cleanup','top','bottom','fit','shadow','shadowStyle','shadowAngle','shadowSoftness','shadowDistance','shadowColor','statusTone','statusStyle','statusTime','statusBattery','imageEdges','imageFlip','hideDevice','motion','motionSeconds','motionFrom','motionTo','trimStart','trimEnd','videoCuts','videoCutPoints','borderStyle','borderWidth','frameAspect'];
 const objectKeySet = new Set(objectKeys);
 
 export const defaultImagePattern={size:22,spacing:35,opacity:38,stagger:true,angle:0};
@@ -9,10 +10,10 @@ const fullSlot = {x:0,y:0,width:1,height:1};
 // user moves, resizes or rotates them once (autoLayout:false). Then they are left alone for good.
 const autoPlaced = object => !object.pose.assetKind&&!object.pose.hideDevice&&object.pose.autoLayout!==false&&(object.pose.device==='flat'?object.pose.autoLayout===true:object.pose.locked===true);
 const PHONE_ASPECT = 1350/2760;
-const aspectOf = object => object.pose.device==='flat'?Math.max(.2,Math.min(5,Number(object.aspect)||1)):PHONE_ASPECT;
+const aspectOf = object => object.pose.device==='flat'?Math.max(.2,Math.min(5,Number(object.pose.screenTurn?1/object.aspect:object.aspect)||1)):object.pose.screenTurn?1/PHONE_ASPECT:PHONE_ASPECT;
 const ratios = {square:1,story:9/16,wide:16/9,portrait:4/5,appstore:1320/2868};
 const uid = () => globalThis.crypto?.randomUUID?.() ?? 'object-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-const identityKeys=['assetKind','assetEmpty','frameAspect','borderStyle','borderWidth','lookSlot','imageCrop','imageCropBasis','photoCrop','locked','hideDevice','imageFlip','motion','motionSeconds','motionFrom','motionTo','imagePattern'];
+const identityKeys=['assetKind','assetEmpty','frameAspect','borderStyle','borderWidth','lookSlot','imageCrop','imageCropBasis','photoCrop','screenTurn','locked','hideDevice','imageFlip','motion','motionSeconds','motionFrom','motionTo','imagePattern'];
 // One object's full settings: the scene settings, then that object's own pose, with identity keys
 // never borrowed from whichever object the scene settings currently mirror.
 export const objectSettings=(settings,pose)=>({...settings,...Object.fromEntries(identityKeys.map(key=>[key,pose[key]])),...pose,imagePattern:pose.imagePattern??null});
@@ -335,7 +336,7 @@ export function pageScene(project,index) {
   if(!page)return {settings:{...prior.settings,editorMode:'editor',pageObjects:[],layers:[]},source:[],photo:prior.photo,page:null};
   const items=new Map(prior.items.map(item=>[item.id,item])),byId=new Map(page.objects.map(object=>[object.id,object]));
   const layers=page.settings.layers??page.objects.map(layerFor),ordered=layers.filter(layer=>byId.has(layer.id)).map(layer=>byId.get(layer.id)).filter(object=>items.has(object.itemId));
-  const selected=selection(page),source=ordered.map(object=>items.get(object.itemId).source);
+  const selected=selection(page),source=ordered.map(object=>turnedSource(items.get(object.itemId).source,object.pose.screenTurn));
   const decorated=layers.map(layer=>byId.has(layer.id)?{...layer,...byId.get(layer.id).pose,...layerFor(byId.get(layer.id))}:layer);
   // Settings an object doesn't store itself come from the page, never from the selected object's
   // pose that the scene settings mirror below. Identity keys (frame kind, lock, crop...) never fill in.
@@ -356,14 +357,18 @@ export function setObjectBorder(project,id,choice,{width}={}){
       // A crop made before a border goes inside it: the photo stays cropped and the border takes the
       // cropped shape. Removing the border hands the crop back to the photo.
       const inner=object.pose.photoCrop??(object.pose.assetKind?null:object.pose.imageCrop)??null,cut=key=>Math.max(0,Math.min(.9,Number(inner?.[key])||0)),cropped={width:1-cut('left')-Math.min(.95-cut('left'),cut('right')),height:1-cut('top')-Math.min(.95-cut('top'),cut('bottom'))};
-      const source=prior.items.find(item=>item.id===object.itemId)?.source,aspect=source?.width&&source?.height?source.width*cropped.width/(source.height*cropped.height):1;
+      const source=prior.items.find(item=>item.id===object.itemId)?.source,turn=Boolean(object.pose.screenTurn),aspect=source?.width&&source?.height?(turn?source.height:source.width)*cropped.width/((turn?source.width:source.height)*cropped.height):1;
       let {framedPose,...base}=object,pose=Object.fromEntries(Object.entries(object.pose).filter(([key])=>(!borderKeys.includes(key)||(key==='assetKind'&&object.pose.assetKind==='phone'))&&(!inner||!['imageCrop','imageCropBasis','photoCrop'].includes(key))));
       if(pose.assetKind==='phone'){delete pose.assetKind;}
       const flat={...pose,device:'flat',cleanup:'off'};
       if(choice==='phone'){
         if(object.pose.device!=='flat')return object;
-        const crop=inner?{imageCrop:inner}:{};
-        return {...base,pose:framedPose?{...framedPose,...Object.fromEntries(['locked','x','y','roll','scale','imageFlip'].filter(key=>key in pose).map(key=>[key,pose[key]])),...crop}:{...pose,...crop,device:'iphone18',cleanup:'auto',fit:'cover'}};
+        // A landscape picture goes into the phone on its side rather than being cut to a tall screen;
+        // its crop turns with it (a quarter clockwise: the bottom edge becomes the left one).
+        const side=!framedPose&&!turn&&source?.kind==='image'&&source.width*cropped.width>source.height*cropped.height*1.15;
+        const sideways=side?{screenTurn:90,roll:(pose.roll??0)-90,cleanup:'off'}:{};
+        const crop=inner?{imageCrop:side?{left:inner.bottom??0,top:inner.left??0,right:inner.top??0,bottom:inner.right??0}:inner}:{};
+        return {...base,pose:framedPose?{...framedPose,...Object.fromEntries(['locked','x','y','roll','scale','imageFlip','screenTurn'].filter(key=>key in pose).map(key=>[key,pose[key]])),...crop}:{...pose,...crop,device:'iphone18',cleanup:turn?'off':'auto',fit:'cover',...sideways}};
       }
       const keep=object.pose.device!=='flat'?{framedPose:{...object.pose}}:framedPose?{framedPose}:{};
       if(choice==='none')return {...base,...keep,pose:inner?{...flat,imageCrop:inner}:flat};

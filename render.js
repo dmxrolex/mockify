@@ -183,7 +183,7 @@ export function mediaMapping(settings,media,width,height,index=0,count=1) {
   const direction=solid?0:turnedDirection(settings.angle,moved.turn);
   const strength=Math.abs(direction),fw=Math.round(tw*(1-strength*.105));
   const depth=strength?Math.max(1,Math.round(tw*strength*.046)):0,ph=solid?VIEW_HEIGHT:strength?Math.ceil(th*(1+strength*.066))+2:th,pw=solid?VIEW_WIDTH:strength?fw+depth:tw;
-  const level=count>1?0:zoomLevel(settings.zoom),base=Math.min(ch*.86/th,cw*.79/tw)*settings.scale/100,size=base*(1+Math.abs(level)*.0113);
+  const level=count>1?0:zoomLevel(settings.zoom),base=(settings.screenTurn?Math.min(cw*.86/th,ch*.79/tw):Math.min(ch*.86/th,cw*.79/tw))*settings.scale/100,size=base*(1+Math.abs(level)*.0113);
   const cx=ox+cw*(.5+settings.x/100),cy=oy+ch*(.5+settings.y/100)+Math.sign(level)*ph*(size-base)/2,angle=settings.roll*Math.PI/180;
   const fit=(settings.fit==='contain'?Math.min:Math.max)(sw/media.width,sh/media.height),mw=media.width*fit,mh=media.height*fit;
   const dx=sx+(sw-mw)/2,dy=sy+(settings.fit==='contain'?(sh-mh)/2:0);
@@ -206,7 +206,7 @@ export function pageObjectGeometry(settings,media,width,height,item){
   const art=deviceArt.iphone18,solid=hasDepth(moved.yaw,moved.pitch),direction=solid?0:turnedDirection(pose.angle,moved.turn);
   const strength=Math.abs(direction);
   const pw=Math.round(art.width*(1-strength*.105))+(strength?Math.max(1,Math.round(art.width*strength*.046)):0),ph=strength?Math.ceil(art.height*(1+strength*.066))+2:art.height;
-  const level=zoomLevel(pose.zoom),base=Math.min(b.height*.86/art.height,b.width*.79/art.width)*(pose.scale??89)/100,size=base*(1+Math.abs(level)*.0113);
+  const level=zoomLevel(pose.zoom),base=(pose.screenTurn?Math.min(b.width*.86/art.height,b.height*.79/art.width):Math.min(b.height*.86/art.height,b.width*.79/art.width))*(pose.scale??89)/100,size=base*(1+Math.abs(level)*.0113);
   const angle=(pose.roll??0)*Math.PI/180,cx=b.x+b.width*(.5+pose.x/100),cy=b.y+b.height*(.5+pose.y/100)+Math.sign(level)*ph*(size-base)/2;
   if(solid){
     // Handles hug the turned body: its projected box, offset from the view's centre and rolled.
@@ -679,7 +679,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     const textureScale=cacheScene?Math.min(1,previewHeight/shape.height):1;
     const textureHeight=Math.round(shape.height*textureScale);
     const motionProgress=effectProgress(settings,progress,settings.renderSeconds),motion=motionProgress===null?motionAt({},0):motionAt(settings,motionProgress);
-    let size = Math.min(height * .86 / shape.height, width * .79 / shape.width) * settings.scale / 100 * motion.scale;
+    let size = (!flat&&settings.screenTurn?Math.min(width * .86 / shape.height, height * .79 / shape.width):Math.min(height * .86 / shape.height, width * .79 / shape.width)) * settings.scale / 100 * motion.scale;
     const still=flat?{yaw:0,pitch:0}:poseAngle(settings),yaw=still.yaw+(motion.yaw??0),pitch=still.pitch+(motion.pitch??0),solid=!flat&&art&&hasDepth(yaw,pitch);
     if(solid&&!phone3d)loadPhone3d().catch(()=>{});
     const direction = flat ? 0 : solid ? (phone3d ? 0 : Math.max(-1,Math.min(1,Math.sin(yaw*Math.PI/180)))) : turnedDirection(settings.angle, motion.turn);
