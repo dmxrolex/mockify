@@ -35,7 +35,7 @@ export function EffectLength({settings,update,video=false,defaultSeconds=4,class
   const values=[...new Set([...lengths,seconds])].sort((a,b)=>a-b),label=t(video?'Repeats every':'Length');
   return <div className={'effect-lengths '+className} role="radiogroup" aria-label={label} aria-disabled={!on||undefined}>
     <span className="effect-lengths-caption" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><span>{label}</span></span>
-    {values.map(value=><button key={value} type="button" role="radio" aria-checked={on&&value===seconds} aria-label={value+' '+t('seconds')} disabled={!on} onClick={()=>{if(value===seconds&&effectSeconds(settings))return;hapticSelection();update({motionSeconds:value});}}>{value}<small>{t('s')}</small></button>)}
+    <span className="effect-lengths-track">{values.map(value=><button key={value} type="button" role="radio" aria-checked={on&&value===seconds} aria-label={value+' '+t('seconds')} disabled={!on} onClick={()=>{if(value===seconds&&effectSeconds(settings))return;hapticSelection();update({motionSeconds:value});}}>{value}<small>{t('s')}</small></button>)}</span>
   </div>;
 }
 
@@ -63,9 +63,10 @@ export default function MagicTray({open,onOpen,onClose,settings,update,video=fal
           <span>{t('Magic')}</span>
         </button>
         <div className="magic-head-actions" inert={open?undefined:''}>
-          {onMagic&&<button type="button" className="magic-text-button" onClick={()=>{hapticSelection();onMagic(effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>{t(pages>1?'Shuffle pages':'Surprise me')}</button>}
-          {onApplyAll&&pages>1&&<button type="button" className="magic-text-button" disabled={!on} onClick={()=>{hapticSelection();onApplyAll(current,effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2.5"/><path d="M5 7v11a3 3 0 0 0 3 3h8"/></svg>{t('All pages')}</button>}
-          <button type="button" className="magic-close" aria-label={t('Close effects')} onClick={()=>{hapticSelection();pill.current?.focus({preventScroll:true});onClose();}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+          <EffectLength className="magic-lengths" settings={settings} update={update} video={video} defaultSeconds={defaultSeconds}/>
+          {onMagic&&<button type="button" className="magic-icon-button" aria-label={t(pages>1?'Shuffle pages':'Surprise me')} title={t(pages>1?'Shuffle pages':'Surprise me')} onClick={()=>{hapticSelection();onMagic(effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>}
+          {onApplyAll&&pages>1&&<button type="button" className="magic-icon-button" aria-label={t('Use on all pages')} title={t('Use on all pages')} disabled={!on} onClick={()=>{hapticSelection();onApplyAll(current,effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2.5"/><path d="M5 7v11a3 3 0 0 0 3 3h8"/></svg></button>}
+          <button type="button" className="magic-icon-button magic-close" aria-label={t('Close effects')} onClick={()=>{hapticSelection();pill.current?.focus({preventScroll:true});onClose();}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
         </div>
       </div>
       <div className="magic-body" inert={open?undefined:''}>
@@ -74,7 +75,6 @@ export default function MagicTray({open,onOpen,onClose,settings,update,video=fal
             <svg viewBox="0 0 24 24" aria-hidden="true">{effectMarks[id]}</svg><span>{t(label)}</span>
           </button>)}
         </div>
-        <EffectLength className="magic-lengths" settings={settings} update={update} video={video} defaultSeconds={defaultSeconds}/>
       </div>
     </div>
   </>;
