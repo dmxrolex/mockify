@@ -234,3 +234,21 @@
 .angle-light { inline-size:min(100%,320px); justify-self:center; }
 .angle-light[aria-disabled=true] { opacity:.4; }
 .angle-light button:disabled { color:#aeaeb2; }
+/* Mockup effect lane: one bar for the selected object's effect. Drag the middle to move it,
+   the ends to change when it starts and stops; tap to open its settings. */
+.sequence-timeline[data-fx] .sequence-track-window { block-size:170px; }
+.sequence-timeline[data-fx][data-layers] .sequence-track-window { block-size:202px; }
+.sequence-fx-row { block-size:38px; }
+.sequence-fx { position:absolute; inset-block:4px; }
+.sequence-fx-body { position:absolute; inset:0; display:flex; align-items:center; gap:6px; min-inline-size:2px; padding:0 12px; overflow:hidden; border:0; border-radius:9px; background:linear-gradient(90deg,#5e5ce6,#8e5cf0); box-shadow:inset 0 0 0 1px #ffffff2e; color:#fff; font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; white-space:nowrap; touch-action:none; cursor:grab; -webkit-tap-highlight-color:transparent; transition:box-shadow .18s,scale .22s var(--spring); }
+.sequence-fx-body:active { cursor:grabbing; }
+.sequence-fx-body:focus-visible,.sequence-fx-add:focus-visible { outline:2px solid var(--accent,#0a84ff); outline-offset:2px; }
+.sequence-fx.is-moving .sequence-fx-body { scale:1 1.08; box-shadow:inset 0 0 0 1.5px #fff,0 8px 20px #000c; }
+.sequence-fx-name { overflow:hidden; text-overflow:ellipsis; }
+.sequence-fx-time { margin-inline-start:auto; font-variant-numeric:tabular-nums; }
+.sequence-fx .sequence-trim { color:#fff; }
+.sequence-fx .sequence-trim span { block-size:20px; }
+.sequence-fx-add { position:absolute; inset-block:4px; display:flex; align-items:center; gap:6px; padding:0 12px; border:1px dashed #ffffff40; border-radius:9px; background:transparent; color:var(--muted); font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; -webkit-tap-highlight-color:transparent; }
+.sequence-fx-add:active { background:#ffffff14; }
+.sequence-fx-add i { font-style:normal; font-size:15px; }
+@media (prefers-reduced-motion:reduce) { .sequence-fx-body { transition:none; } .sequence-fx.is-moving .sequence-fx-body { scale:none; } }

@@ -29,7 +29,7 @@ function ThumbStrip({source,inPoint=0,outPoint=1,pixels=100}){
 const minimum=.1;
 const kindTitle={clip:'Clip',overlay:'Overlay',tap:'Tap',hold:'Hold',swipe:'Swipe',camera:'Zoom'};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder}){
+export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder}){
   const fitted=useRef(false),root=useRef(null),scroll=useRef(null),gesture=useRef(null),points=useRef(new Map()),hold=useRef(null),lastSeek=useRef(0),currentRef=useRef(current),ignoreScroll=useRef(null),dragMoved=useRef(false);
   currentRef.current=current;
   const [scale,setScale]=useState(36),[viewport,setViewport]=useState(300),[menu,setMenu]=useState(null),[draft,setDraft]=useState(null),[cluster,setCluster]=useState(null),[announcement,setAnnouncement]=useState('');
@@ -68,6 +68,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   // While dragging, the canvas shows the exact frame at the edge being edited.
   function previewFrame(g,patch){
     const item={...g.item,...patch};
+    if(g.type==='motion')return g.action==='out'?item.motionTo-.001:item.motionFrom;
     if(g.type==='clip')return g.action==='out'?item.start+item.out-item.in-.001:item.start;
     if(g.type==='overlay')return g.action==='out'?item.start+item.out-item.in-.001:item.start;
     const owner=g.owner,start=owner.start+item.time-owner.in;
@@ -91,7 +92,13 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
       g.target=target<0?main.length-1:target;
       setDraft({id:item.id,patch:{},translate:dx});return;
     }
-    if(g.type==='clip'){
+    if(g.type==='motion'){
+      // The mockup effect's window: either edge stretches it, the middle slides it.
+      const length=item.to-item.from;
+      if(g.action==='in')patch={motionFrom:clamp(snapTime(item.from+delta,event),0,item.to-.2),motionTo:item.to};
+      else if(g.action==='out')patch={motionFrom:item.from,motionTo:clamp(snapTime(item.to+delta,event),item.from+.2,full)};
+      else{const from=clamp(snapTime(item.from+delta,event),0,Math.max(0,full-length));patch={motionFrom:from,motionTo:from+length};}
+    }else if(g.type==='clip'){
       if(g.action==='in')patch.in=clamp(item.in+delta,0,item.out-minimum);
       if(g.action==='out')patch.out=clamp(item.out+delta,item.in+minimum,sourceDuration(item));
     }else if(g.type==='overlay'){
@@ -113,7 +120,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     if(!cancel&&g.moved&&g.action!=='scrub'){
       if(g.action==='reorder'){if(g.target!==undefined)onReorder?.(g.item.id,g.target);}
       else if(g.patch){
-        onPatch?.(g.type,g.item.id,g.patch);
+        if(g.type==='motion')onEffect?.(g.patch);else onPatch?.(g.type,g.item.id,g.patch);
         // Keep the edited edge under the playhead so canvas and ruler agree.
         if(g.preview!==undefined)settle(g.preview);
       }
@@ -208,10 +215,29 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     }
     return groups.map(group=>group.items.length===1?effectBlock(group.items[0],type):<button type="button" key={group.items[0].item.id} className="sequence-cluster" style={{left:pad+group.from*scale}} aria-label={group.items.length+' '+t(type==='camera'?'Camera animations':'Gestures')} onClick={()=>setCluster({type,items:group.items})}><span>{group.items.length}</span></button>);
   }
+  function effectLane(){
+    const moving=draft?.id==='motion',fx=effect&&(moving?{...effect,from:draft.patch.motionFrom,to:draft.patch.motionTo}:effect);
+    const nudge=(event,action)=>{
+      const amount=event.shiftKey?.5:.1,delta=event.key==='ArrowLeft'?-amount:event.key==='ArrowRight'?amount:0;if(!delta)return;event.preventDefault();
+      const length=fx.to-fx.from;
+      onEffect?.(action==='in'?{motionFrom:clamp(fx.from+delta,0,fx.to-.2),motionTo:fx.to}:action==='out'?{motionFrom:fx.from,motionTo:clamp(fx.to+delta,fx.from+.2,full)}:(()=>{const from=clamp(fx.from+delta,0,Math.max(0,full-length));return {motionFrom:from,motionTo:from+length};})());
+    };
+    const handle=edge=><button key={edge} type="button" className={'sequence-trim '+edge} aria-label={t(edge==='in'?'Effect start':'Effect end')+' · '+videoTime(edge==='in'?fx.from:fx.to)} title={t(edge==='in'?'Effect start':'Effect end')} {...events('motion',fx,edge)} onKeyDown={event=>nudge(event,edge)}><span/></button>;
+    return <div className="sequence-row sequence-fx-row" role="group" aria-label={t('Effect')}>
+      <span className="sequence-lane-track" style={{width:duration*scale}}/>
+      {fx?<div className={'sequence-fx'+(moving?' is-moving':'')} style={{left:pad+fx.from*scale,width:Math.max(2,(fx.to-fx.from)*scale)}}>
+        <button type="button" className="sequence-fx-body" aria-label={fx.label+' · '+videoTime(fx.from)+' – '+videoTime(fx.to)} title={t('Drag to move, drag the ends to resize')} {...events('motion',fx,'move')} onKeyDown={event=>nudge(event,'move')} onClick={event=>{if(event.detail===0||!dragMoved.current)onOpenEffect();}}>
+          <span className="sequence-fx-name">{fx.label}</span>{moving&&<span className="sequence-fx-time">{(fx.to-fx.from).toFixed(1)}s</span>}
+        </button>
+        {handle('in')}{handle('out')}
+      </div>
+      :<button type="button" className="sequence-fx-add" style={{left:pad}} onClick={()=>{setMenu(null);onOpenEffect();}}><i aria-hidden="true">+</i>{t('Effect')}</button>}
+    </div>;
+  }
   const visibleWidth=duration*scale+viewport+44;
   const bounds=root.current?.getBoundingClientRect(),above=bounds?.top??0,below=typeof window==='undefined'?0:window.innerHeight-(bounds?.top??0)-48;
   const floatAbove=above>below,menuStyle={top:floatAbove?'auto':52,bottom:floatAbove?'calc(100% - 48px)':'auto',maxHeight:Math.max(88,Math.min(380,(floatAbove?above:below)-12))};
-  return <section ref={root} className="video-timeline sequence-timeline" data-effects={editingEffects} data-layers={overlays.length?'true':undefined} data-playing={playing} aria-label={t('Video timeline')} onKeyDown={event=>{if(event.key==='Escape'){setMenu(null);setCluster(null);}}}>
+  return <section ref={root} className="video-timeline sequence-timeline" data-effects={editingEffects} data-layers={overlays.length?'true':undefined} data-fx={onOpenEffect?'true':undefined} data-playing={playing} aria-label={t('Video timeline')} onKeyDown={event=>{if(event.key==='Escape'){setMenu(null);setCluster(null);}}}>
     <div className="video-timeline-heading">
       <TimelineAction className="sequence-play" icon={playing?'pause':'play'} label={playing?'Pause video':'Play video'} onClick={onPlay}/>
       <output>{videoTime(value)}<span> / {shortTime(duration)}</span></output>
@@ -239,6 +265,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
             {placements.map((item,index)=>clipBlock(item,index))}
           </div>
           <div className="sequence-secondary">
+            {onOpenEffect&&effectLane()}
             <div className="sequence-row sequence-gesture-row" role="group" aria-label={t('Gestures')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="gestures"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{effects(gestures,'gesture')}</div>
             <div className="sequence-row sequence-camera-row" role="group" aria-label={t('Camera animations')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="zoom"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{effects(cameras,'camera')}</div>
             {overlays.map((item,index)=><div key={item.id} className="sequence-row sequence-overlay-row" role="group" aria-label={t('Overlay')+' '+(index+1)}>{clipBlock(preview(item),index,'overlay')}</div>)}

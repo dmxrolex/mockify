@@ -53,7 +53,7 @@ import { subscriptionInfo } from './subscription-model.js';
 import { discountFor } from './promo-model.js';
 import { PanelHeader } from './tune-panel.jsx';
 import { HeaderCoin } from './coin-motion.jsx';
-import { sceneHasMotion, sceneUsesDepthEffect, EFFECT_SECONDS, effectLength, magicEffect } from './motion-effects.js';
+import { sceneHasMotion, sceneUsesDepthEffect, EFFECT_SECONDS, effectLength, magicEffect, hasMotion, motionEffects } from './motion-effects.js';
 import { setLanguage, t } from './i18n.js';
 import { setHapticsEnabled } from './haptics.js';
 import { changeScene, itemId, loadProject, newProject, ownedMedia, saveProject, sceneFor } from './project.js';
@@ -790,6 +790,8 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       {video&&count>1&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')}/>}
       <React.Suspense fallback={null}>
       {timeline&&<VideoTimeline timeline={timeline} objects={baseSettings.pageObjects} sources={scene.source} current={current} duration={duration} playing={playing} selection={timelineTarget} editingEffects={activePanel==='showcase'}
+        effect={hasSelectedObject&&hasMotion(settings)?{id:'motion',label:t(motionEffects.find(item=>item.id===settings.motion)?.label??'Effect'),from:Number.isFinite(settings.motionFrom)?settings.motionFrom:0,to:Number.isFinite(settings.motionTo)?Math.min(duration,settings.motionTo):duration}:null}
+        onEffect={patch=>update(patch)} onOpenEffect={hasSelectedObject?()=>{if(activePanel!=='motion')openGroup('motion');}:undefined}
         onPlay={togglePlayback} onSeek={sequence.seek} onSelect={selectTimeline} onPatch={patchSequence} onSplit={splitVideo} onDelete={deleteTimeline} onAdd={addTimeline}
         onReorder={(id,index)=>{const main=[...timeline.main],from=main.findIndex(c=>c.id===id);if(from<0)return;const [clip]=main.splice(from,1);main.splice(index,0,clip);commitTimeline({...timeline,main});}}/>}
       </React.Suspense>
