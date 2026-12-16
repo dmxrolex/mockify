@@ -36,7 +36,7 @@
 /* The rest of the editor softens behind the open tray; the canvas stays sharp to show the effect. */
 .editor :is(.control-sheet,.video-timeline,.editor-context-row) { transition:filter .3s,opacity .3s; }
 .editor[data-magic=true] :is(.control-sheet,.video-timeline,.editor-context-row) { filter:blur(6px); opacity:.45; pointer-events:none; }
-.editor[data-magic=true] .add-media { visibility:hidden; }
+.editor[data-magic=true] .add-dial { visibility:hidden; }
 /* Length: one slim iOS segmented control. */
 .effect-lengths { display:flex; align-items:center; gap:8px; min-inline-size:0; }
 .effect-lengths-caption { flex:none; display:inline-flex; align-items:center; gap:5px; color:#aeaeb2; font:500 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; white-space:nowrap; }

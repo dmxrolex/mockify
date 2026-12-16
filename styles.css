@@ -404,7 +404,7 @@ body { padding:0; background:#000000; }
 .artboard .artboard-frame canvas,.artboard:not(.wide) .artboard-frame canvas {
  display:block; inline-size:100%; block-size:100%; max-inline-size:100%; max-block-size:100%;
 }
-.add-media { position:absolute; inset:10px 10px auto auto; inline-size:36px; block-size:36px; z-index:4000; }
+.add-media { inline-size:36px; block-size:36px; }
 .add-media svg { inline-size:21px; block-size:21px; }
 .control-sheet { padding-block-start:18px; }
 .control-stage { inline-size:100%; min-inline-size:0; transform-origin:50% 38px; }
