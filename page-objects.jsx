@@ -9,7 +9,7 @@ export function toggleFrameAtCurrentSize(project,id){
   const before=pageScene(project),object=before.settings.pageObjects.find(item=>item.id===id);if(!object)return project;
   const media=before.source[object.index],[width,height]=ratios[before.settings.ratio],old=pageObjectGeometry(before.settings,media,width,height,object);
   let next=toggleObjectFrame(project,id),after=pageScene(next),target=after.settings.pageObjects.find(item=>item.id===id),box=pageObjectGeometry(after.settings,media,width,height,target);
-  next=changePage(selectObject(next,id),{scale:Math.max(10,Math.min(300,target.pose.scale*old.height/Math.max(1,box.height)))});
+  next=changePage(selectObject(next,id),{scale:Math.max(10,Math.min(1000,target.pose.scale*old.height/Math.max(1,box.height)))});
   after=pageScene(next);target=after.settings.pageObjects.find(item=>item.id===id);box=pageObjectGeometry(after.settings,media,width,height,target);
   return changePage(next,{x:target.pose.x+(old.cx-box.cx)/width*100,y:target.pose.y+(old.cy-box.cy)/height*100});
 }
@@ -20,7 +20,7 @@ export function applyBorderAtCurrentSize(project,id,choice,width){
   const before=pageScene(project),object=before.settings.pageObjects.find(item=>item.id===id);if(!object)return project;
   const media=before.source[object.index],[w,h]=ratios[before.settings.ratio],old=pageObjectGeometry(before.settings,media,w,h,object),oldPhoto=old.height*photoShare(object.pose);
   let next=selectObject(setObjectBorder(project,id,choice,{width}),id),after=pageScene(next),target=after.settings.pageObjects.find(item=>item.id===id),box=pageObjectGeometry(after.settings,media,w,h,target);
-  next=changePage(next,{scale:Math.max(10,Math.min(300,target.pose.scale*oldPhoto/Math.max(1,box.height*photoShare(target.pose))))});
+  next=changePage(next,{scale:Math.max(10,Math.min(1000,target.pose.scale*oldPhoto/Math.max(1,box.height*photoShare(target.pose))))});
   after=pageScene(next);target=after.settings.pageObjects.find(item=>item.id===id);box=pageObjectGeometry(after.settings,media,w,h,target);
   return changePage(next,{x:target.pose.x+(old.cx-box.cx)/w*100,y:target.pose.y+(old.cy-box.cy)/h*100});
 }
