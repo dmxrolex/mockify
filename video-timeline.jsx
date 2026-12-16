@@ -268,8 +268,8 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
           </div>
           <div className="sequence-secondary">
             {onOpenEffect&&effectLane()}
-            <div className="sequence-row sequence-gesture-row" role="group" aria-label={t('Gestures')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="gestures"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{effects(gestures,'gesture')}</div>
-            <div className="sequence-row sequence-camera-row" role="group" aria-label={t('Camera animations')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="zoom"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{effects(cameras,'camera')}</div>
+            <div className="sequence-row sequence-gesture-row" role="group" aria-label={t('Gestures')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="gestures"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{!gestures.length&&<span className="sequence-lane-hint" aria-hidden="true">{t('Touches')}</span>}{effects(gestures,'gesture')}</div>
+            <div className="sequence-row sequence-camera-row" role="group" aria-label={t('Camera animations')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="zoom"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{!cameras.length&&<span className="sequence-lane-hint" aria-hidden="true">{t('Zooms')}</span>}{effects(cameras,'camera')}</div>
             {overlays.map((item,index)=><div key={item.id} className="sequence-row sequence-overlay-row" role="group" aria-label={t('Overlay')+' '+(index+1)}>{clipBlock(preview(item),index,'overlay')}</div>)}
           </div>
         </div>
@@ -289,8 +289,8 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
         <button type="button" className="destructive" disabled={selection.type==='clip'&&main.length<2} onClick={()=>{setMenu(null);onDelete?.(selection.type,selection.id);}}><VideoIcon name="trash"/><span>{t('Delete')}</span></button>
         <button type="button" className="sequence-clip-done" aria-label={t('Deselect clip')} title={t('Deselect clip')} onClick={()=>onSelect?.(null)}><VideoIcon name="check"/></button>
       </div>)
-    :<div className="sequence-add-row" role="group" aria-label={t('Add animation')}>
-      {[['tap','Tap'],['hold','Hold'],['swipe','Swipe'],['zoom','Zoom']].map(([kind,label])=><button key={kind} type="button" data-kind={kind} disabled={!underPlayhead} onClick={()=>{setMenu(null);onAdd?.(kind);}}><VideoIcon name={kind}/><span>{t(label)}</span><i aria-hidden="true">+</i></button>)}
+    :<div className="sequence-add-row sequence-add-touch" role="group" aria-label={t('Add at playhead')}>
+      {[['tap','Tap'],['hold','Hold'],['swipe','Swipe'],['zoom','Zoom']].map(([kind,label])=><button key={kind} type="button" data-kind={kind} disabled={!underPlayhead} onClick={()=>{setMenu(null);onAdd?.(kind);}}><VideoIcon name={kind}/><span>{t(label)}</span></button>)}
     </div>}
     <input className="sequence-seek" type="range" aria-label={t('Video position')} aria-valuetext={videoTime(value)} min={0} max={full} step="any" value={value} onChange={event=>onSeek?.(event.target.valueAsNumber)}/>
     {typeof menu==='object'&&menu&&<div className="sequence-menu sequence-clip-menu" style={{left:menu.x,top:menu.y}} role="group" aria-label={t('Clip actions')}>

@@ -34,10 +34,15 @@ const GAP=20,BAR=46,EDGE=6;
 export function placeToolbar({host,top,bottom,cx},width,{avoid=[]}={}){
   const stage=host.closest('.artboard')??host.parentElement,stageRect=stage.getBoundingClientRect(),hostRect=host.getBoundingClientRect();
   const dy=hostRect.top-stageRect.top,dx=hostRect.left-stageRect.left,half=width/2;
-  const x=Math.max(EDGE+half,Math.min(stageRect.width-EDGE-half,cx+dx));
-  const fits=y=>y>=EDGE&&y+BAR<=stageRect.height-EDGE&&!avoid.some(r=>x+half>r.left-stageRect.left&&x-half<r.right-stageRect.left&&y+BAR>r.top-stageRect.top&&y<r.bottom-stageRect.top);
+  // The canvas's own buttons (+ and Magic) are never covered.
+  const blocks=[...avoid,...[...stage.querySelectorAll('.add-dial,.magic-pill')].map(node=>node.getBoundingClientRect())].map(r=>({left:r.left-stageRect.left,right:r.right-stageRect.left,top:r.top-stageRect.top,bottom:r.bottom-stageRect.top}));
+  let x=Math.max(EDGE+half,Math.min(stageRect.width-EDGE-half,cx+dx));
+  const hits=(x,y)=>blocks.filter(r=>x+half>r.left&&x-half<r.right&&y+BAR>r.top&&y<r.bottom);
+  const fits=y=>y>=EDGE&&y+BAR<=stageRect.height-EDGE&&!hits(x,y).length;
   const above=top+dy-GAP-BAR,below=bottom+dy+GAP,lower=bottom+dy+GAP+40;
   const y=[above,below,lower].find(fits)??Math.max(EDGE,Math.min(above,stageRect.height-EDGE-BAR));
+  // No free row: slide sideways off whatever it would cover, when there is room.
+  for(const r of hits(x,y)){const left=r.left-EDGE-half,right=r.right+EDGE+half;if(left>=EDGE+half)x=Math.min(x,left);else if(right<=stageRect.width-EDGE-half)x=Math.max(x,right);}
   return {stage,left:x,top:y};
 }
 export default function SelectionToolbar({children,style,label,items=[],locked=false,onLock,target}){

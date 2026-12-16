@@ -102,10 +102,17 @@
 .sequence-add-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding-block:6px 2px; }
 .sequence-add-row button { position:relative; display:flex; align-items:center; justify-content:center; gap:6px; min-block-size:38px; padding:0 6px; border:0; border-radius:19px; background:var(--glass-fill),#1c1c1f; box-shadow:var(--glass-edge); color:#f5f5f7; font:600 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; transition:scale .22s var(--spring),background-color .15s; touch-action:manipulation; }
 .sequence-add-row button svg { inline-size:17px; block-size:17px; flex:none; }
-.sequence-add-row button i { position:absolute; inset:-3px -2px auto auto; display:grid; place-items:center; inline-size:15px; block-size:15px; border-radius:50%; background:#fff; color:#000; font:800 11px/1 -apple-system,system-ui,sans-serif; font-style:normal; box-shadow:0 0 0 2px #000; }
 .sequence-add-row button:not(:disabled):active { scale:.93; background:var(--select); }
 .sequence-add-row button:disabled { opacity:.35; }
 .sequence-add-row button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+/* Touches and zooms: one grouped iOS control, segments split by hairlines, added at the playhead. */
+.sequence-add-touch { gap:0; padding:3px; margin-block-start:6px; border-radius:22px; background:#1c1c1e; box-shadow:var(--glass-edge); }
+.sequence-add-touch button { min-block-size:38px; border-radius:19px; background:transparent; box-shadow:none; }
+.sequence-add-touch button + button::before { content:''; position:absolute; inset-block:10px; inset-inline-start:0; inline-size:1px; background:#ffffff1f; }
+.sequence-add-touch button:not(:disabled):active { background:#3a3a3c; }
+.sequence-add-touch button:not(:disabled):active::before,.sequence-add-touch button:not(:disabled):active + button::before { opacity:0; }
+/* An empty lane says what goes in it, just after the playhead start. */
+.sequence-lane-hint { position:absolute; inset-inline-start:calc(var(--timeline-pad) + 8px); inset-block:0; display:flex; align-items:center; color:#ffffff47; font:500 11px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; letter-spacing:.02em; pointer-events:none; }
 .sequence-seek { position:absolute; z-index:10; inset:auto 12px 4px; inline-size:calc(100% - 24px); opacity:0; pointer-events:none; }
 .sequence-seek:focus-visible { opacity:1; pointer-events:auto; accent-color:#fff; }
 
