@@ -8,23 +8,25 @@ import { switchPanel } from './ui-motion.js';
 import { ColorPicker, QuickColours } from './editor-controls.jsx';
 import { fontFor, loadTextFont, textFonts } from './text-fonts.js';
 import { addText, deleteText, patchText, sceneLayers, clamp, textAnchors, textGeometry, textModel } from './text-model.js';
+import {glyph} from './icons.js';
+import * as Lucide from 'lucide';
 
 function Glyph({name}) {
   const paths={
-    plus:<path d="M12 5v14M5 12h14"/>,
+    plus:glyph(Lucide.Plus),
     badge:<><circle cx="9" cy="8" r="2.5"/><path d="M5 16c0-4 8-4 8 0m3-5h4m-4 4h4"/></>,
-    back:<path d="M19 12H5m6-6-6 6 6 6"/>,check:<path d="m5 12 4 4L19 6"/>,
-    next:<path d="m9 5 7 7-7 7"/>,edit:<><path d="m5 15 10-10 4 4L9 19l-5 1Z"/><path d="m13 7 4 4"/></>,
-    trash:<><path d="M4 7h16M9 4h6M6 7l1 13h10l1-13M10 10v7m4-7v7"/></>,
-    rotate:<><path d="M5 8a8 8 0 1 1-1 8M5 3v5h5"/></>,
-    opacity:<><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor"/></>,
-    position:<>{[6,12,18].flatMap(x=>[6,12,18].map(y=><circle key={x+':'+y} cx={x} cy={y} r="1" fill="currentColor"/>))}</>,
-    search:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,
-    font:<path d="M4 19 10 5h2l6 14M6 14h10M19 10v9m-2-5h4"/>,
-    colour:<><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16Z"/></>,
-    size:<><path d="M5 7h14M12 7v13M4 4v6m16-6v6"/></>,
-    effects:<><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></>,
-    duplicate:<><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V4H4v11h4"/></>,
+    back:glyph(Lucide.ChevronLeft),
+    next:glyph(Lucide.ChevronRight),
+    trash:glyph(Lucide.Trash2),
+    rotate:glyph(Lucide.RotateCw),
+    opacity:glyph(Lucide.Blend),
+    position:glyph(Lucide.Move),
+    search:glyph(Lucide.Search),
+    font:glyph(Lucide.Type),
+    colour:glyph(Lucide.Palette),
+    size:glyph(Lucide.ALargeSmall),
+    effects:glyph(Lucide.Sparkles),
+    duplicate:glyph(Lucide.Copy),
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }

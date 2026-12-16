@@ -6,12 +6,14 @@ import { hapticSelection, hapticImpact } from './haptics.js';
 import { dismissBackdrop } from './dialog-dismiss.js';
 import { PanelHeader } from './tune-panel.jsx';
 import './editor-tabs.css';
+import {glyph as lucideGlyph} from './icons.js';
+import * as Lucide from 'lucide';
 
 const glyph={
-  plus:<path d="M12 5v14M5 12h14"/>,
-  check:<path d="m5 12 5 5 9-10"/>,
-  close:<path d="M7 7l10 10M17 7 7 17"/>,
-  back:<path d="m15 5-7 7 7 7"/>,
+  plus:lucideGlyph(Lucide.Plus),
+  check:lucideGlyph(Lucide.Check),
+  close:lucideGlyph(Lucide.X),
+  back:lucideGlyph(Lucide.ChevronLeft),
 };
 const Glyph=({name})=><svg viewBox="0 0 24 24" aria-hidden="true">{glyph[name]}</svg>;
 
