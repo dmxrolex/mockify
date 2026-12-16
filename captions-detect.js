@@ -22,7 +22,9 @@ export async function detectChatCaptions(clips,{duration,signal,report=()=>{},la
   report(0,'loading');
   const {createWorker,PSM}=await import('tesseract.js');check();
   const languages=language==='ru'?['eng','rus']:['eng'];
-  const worker=await createWorker(languages,1,{logger:message=>{if(message.status==='recognizing text')return;if(Number.isFinite(message.progress))report(Math.min(.15,message.progress*.15),'loading');}});
+  // Everything comes from our own origin (see vite.config.js): no CDN, and it fits the app's CSP.
+  const base=new URL(import.meta.env.BASE_URL+'ocr/',location.href).href;
+  const worker=await createWorker(languages,1,{workerPath:base+'worker.min.js',corePath:base,langPath:base+'lang',workerBlobURL:false,logger:message=>{if(message.status==='recognizing text')return;if(Number.isFinite(message.progress))report(Math.min(.15,message.progress*.15),'loading');}});
   const stop=()=>{void worker.terminate();};
   signal?.addEventListener('abort',stop,{once:true});
   try{

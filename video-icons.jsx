@@ -8,6 +8,8 @@ const disc=(cx=12,cy=12,r=3.2)=><circle cx={cx} cy={cy} r={r} fill="currentColor
 export function VideoIcon({name}){
   const paths={
     play:glyph(Lucide.Play),
+    close:glyph(Lucide.X),
+    instant:glyph(Lucide.Zap),
     pause:glyph(Lucide.Pause),
     split:glyph(Lucide.Scissors),
     keyframe:glyph(Lucide.Diamond),
