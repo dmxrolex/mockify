@@ -53,10 +53,12 @@ export function useSequencePlayback(settings,sources){
       const target=Math.max(0,Math.min(Math.max(0,video.duration-.001),entry.sourceTime));
       value.scrubTarget=target;
       const volume=Math.max(0,Math.min(1,Number(entry.volume)||0));video.volume=volume;video.muted=volume<=0;
+      // Sped-up clips play faster; pitch follows the speed, exactly as the export resamples it.
+      const rate=entry.speed||1;if(video.playbackRate!==rate){video.playbackRate=rate;video.preservesPitch=rate===1;}
       if(video.seeking)pending.current.set(video,target);
       else{
         pending.current.delete(video);
-        if(Math.abs(video.currentTime-target)>(play?.12:.002))video.currentTime=target;
+        if(Math.abs(video.currentTime-target)>(play?.12*(entry.speed||1):.002))video.currentTime=target;
       }
       if(play&&video.paused&&!playRequests.current.has(video)){
         const request=video.play();
@@ -90,7 +92,7 @@ export function useSequencePlayback(settings,sources){
       // instead of drifting ahead and snapping back with a seek.
       const lead=active.find(e=>e.volume>0)??active[0],element=lead&&runtime.current.get(lead.id)?.element;
       if(element&&!element.paused&&!element.seeking&&!pending.current.has(element)){
-        const drift=element.currentTime-lead.sourceTime;
+        const drift=(element.currentTime-lead.sourceTime)/(lead.speed||1);
         if(Math.abs(drift)<.5){const fixed=time+(Math.abs(drift)>.05?drift:drift*.25);clock.current={time:fixed,at:now};time=Math.max(s.current,fixed);}
       }
       sync(time,true);state.current.current=time;if(now-lastUi>=32){lastUi=now;setCurrent(time);}frame=requestAnimationFrame(tick);

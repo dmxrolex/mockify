@@ -33,6 +33,11 @@ export function VideoIcon({name}){
     gestures:glyph(Lucide.Hand),
     music:glyph(Lucide.Music),
     copy:glyph(Lucide.Copy),
+    captions:glyph(Lucide.Captions),
+    edit:glyph(Lucide.Pencil),
+    swap:glyph(Lucide.ArrowLeftRight),
+    sparkles:glyph(Lucide.Sparkles),
+    'caption-add':glyph(Lucide.MessageSquareText),
   };
   if(name==='previous')name='left';if(name==='next')name='right';
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]??paths.keyframe}</svg>;
