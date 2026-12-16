@@ -6,8 +6,14 @@ export function isMedia(file) {
   return /^(image|video)\//.test(file.type) || /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif|mp4|m4v|mov|webm|ogv)$/i.test(file.name);
 }
 
+export function isAudio(file) {
+  if (!file) return false;
+  return /^audio\//.test(file.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(file.name);
+}
+
 export function fromFile(file) {
   if (file.size > MAX_IMPORT_BYTES) throw new Error('Each file must be 100 MB or smaller.');
+  if (isAudio(file) && !/^video\//.test(file.type)) return { kind: 'audio', blob: file, name: file.name };
   const kind = file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|ogv)$/i.test(file.name) ? 'video' : 'image';
   return { kind, blob: file, name: file.name };
 }
@@ -27,6 +33,7 @@ export async function loadMedia(info) {
   try { blob = await ownBlob(blob); }
   catch { throw new Error('This file could not be read. Please choose it again.'); }
   const url = blob ? URL.createObjectURL(blob) : new URL('./assets/alpine.webp', import.meta.url).href;
+  if (kind === 'audio') return loadAudio({ name, blob, url });
   const element = kind === 'video' ? document.createElement('video') : new Image();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(fail, 20000);
@@ -72,8 +79,31 @@ export async function loadMedia(info) {
   });
 }
 
+// Music: only its length is needed up front; playback and export read the file itself.
+function loadAudio({ name, blob, url }) {
+  const element = new Audio();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(fail, 20000);
+    function done() {
+      clearTimeout(timer);
+      if (!Number.isFinite(element.duration) || element.duration <= 0) { fail(); return; }
+      resolve({ kind: 'audio', name, blob, element, url, duration: element.duration, width: 0, height: 0 });
+    }
+    function fail() {
+      clearTimeout(timer);
+      if (blob) URL.revokeObjectURL(url);
+      reject(new Error('This browser could not open the audio. Try an MP3, M4A or WAV file.'));
+    }
+    element.preload = 'metadata';
+    element.addEventListener('loadedmetadata', done, { once: true });
+    element.addEventListener('error', fail, { once: true });
+    element.src = url;
+  });
+}
+
 export function releaseMedia(media) {
   if (!media) return;
+  if (media.kind === 'audio') media.element.pause();
   if (media.kind === 'video') {
     media.element.pause();
     media.element.removeAttribute('src');

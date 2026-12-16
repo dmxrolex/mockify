@@ -11,6 +11,8 @@ import { LookSaveSheet, LookManageSheet } from './looks-ui.jsx';
 import './showcase.css';
 import './timeline-inspector.css';
 import {useSequencePlayback} from './use-sequence-playback.js';
+import {useMusicPlayback} from './use-music-playback.js';
+import {addMusicClip,duplicateMusic,removeMusic,splitMusic,updateMusic} from './music-model.js';
 import {timelineFor,timelineDuration,placedClips,timelineOwner,effectTime,cameraValue,cameraFrames,timelineId,updateTimeline,removeTimelineItem,splitTimelineClip} from './timeline-model.js';
 import {recordingInScene} from './video-plan.js';
 import {assetLibrary,assetFor,loadAsset} from './asset-library.js';
@@ -18,7 +20,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useId, useRef, useState
 import { createRoot } from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import { backdrops, createRenderer, defaults, detectPhone, finishes, loadDeviceArt, loadPhone3d, loadWatermarkBadge, ratios, suggestDevice, templates, zoomLevel } from './render.js';
-import { drafts, fromFile, isMedia, loadMedia, releaseMedia, setDraftOwner } from './media.js';
+import { drafts, fromFile, isAudio, isMedia, loadMedia, releaseMedia, setDraftOwner } from './media.js';
 import {useDrafts} from './use-drafts.js';
 import { authenticateTelegram, connectTelegram } from './telegram.js';
 import {dismissBackdrop} from './dialog-dismiss.js';
@@ -427,7 +429,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   project=ensurePages(project);
   const [panel, setPanel] = useState(null);
   const [timelineSelection,setTimelineSelection]=useState(null),[keyframeId,setKeyframeId]=useState(null);
-  const sequenceInput=useRef(null),sequenceImport=useRef(null);
+  const sequenceInput=useRef(null),sequenceImport=useRef(null),musicInput=useRef(null);
   const [fillTarget,setFillTarget]=useState(null),[assetBusy,setAssetBusy]=useState(false);
   const fillInput=useRef(null),fillRequest=useRef(null),assetAlive=useRef(true);
   useEffect(()=>()=>{assetAlive.current=false;},[]);
@@ -459,10 +461,12 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const baseSettings=scene.settings,photo=scene.photo;
   const sequence=useSequencePlayback(baseSettings,scene.source);
   const {timeline,current,playing}=sequence;
+  const musicClips=timeline?baseSettings._music??[]:[];
+  useMusicPlayback(musicClips,current,playing,sequence.duration);
   useEffect(()=>{if(exporting)sequence.seek(current);},[exporting]);
   useEffect(()=>{setTimelineSelection(null);sequence.seek(0);},[project.pages?.[project.pageIndex??0]?.id]);
   const activeMain=placedClips(timeline).find(c=>current>=c.start&&current<c.end)??placedClips(timeline).at(-1);
-  const selectedTimelineItem=timelineSelection&&({clip:timeline?.main,overlay:timeline?.overlays,gesture:timeline?.gestures,camera:timeline?.cameras}[timelineSelection.type]??[]).find(c=>c.id===timelineSelection.id);
+  const selectedTimelineItem=timelineSelection&&(timelineSelection.type==='music'?musicClips:{clip:timeline?.main,overlay:timeline?.overlays,gesture:timeline?.gestures,camera:timeline?.cameras}[timelineSelection.type]??[]).find(c=>c.id===timelineSelection.id);
   const timelineTarget=selectedTimelineItem&&timelineSelection.type!=='clip'?timelineSelection:activeMain?{type:'clip',id:activeMain.id}:null;
   const selectedEntry=timelineTarget&&({clip:timeline?.main,overlay:timeline?.overlays,gesture:timeline?.gestures,camera:timeline?.cameras}[timelineTarget.type]??[]).find(c=>c.id===timelineTarget.id);
   const owner=selectedEntry?timelineOwner(timeline,selectedEntry.clipId??selectedEntry.id):null;
@@ -511,6 +515,32 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const activePanel=panel;
   // While Effects is open on a still mockup, the canvas plays the effect as it will export.
   const [reduceMotion]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Music lives beside the timeline in page settings; the file itself is stored once per draft.
+  function changeMusic(action,id,value){
+    const list=pageFor(project)?.settings.music??[];
+    const next=action==='patch'?updateMusic(list,id,value):action==='speed'?updateMusic(list,id,{speed:value}):action==='split'?splitMusic(list,id,value):action==='duplicate'?duplicateMusic(list,id):action==='delete'?removeMusic(list,id):list;
+    if(next===list)return;
+    mutateProject(prior=>{const used=new Set([...(prior.pages??[]).filter(page=>page.id!==pageFor(prior).id).flatMap(page=>page.settings.music??[]),...next].map(clip=>clip.audioId));return {...changePage(ensurePages(prior),{music:next}),audio:(prior.audio??[]).filter(track=>used.has(track.id))};});
+    if(action==='delete')setTimelineSelection(null);
+    if(action==='duplicate'){const index=list.findIndex(clip=>clip.id===id);if(next[index+1])setTimelineSelection({type:'music',id:next[index+1].id});}
+    if(action==='split'){const index=list.findIndex(clip=>clip.id===id);if(next[index+1])setTimelineSelection({type:'music',id:next[index+1].id});}
+  }
+  async function importMusic(file){
+    if(!file)return;
+    setAssetBusy(true);
+    try{
+      if(!isAudio(file)&&!/^video\//.test(file.type))throw Error('Choose an audio file');
+      const source=await loadMedia({kind:'audio',blob:file,name:file.name});
+      const pageId=pageFor(project)?.id,start=current>=duration-.3?0:current,track={id:itemId(),source},clipId=itemId();
+      mutateProject(prior=>{
+        const prepared=ensurePages(prior),page=pageFor(prepared);if(page?.id!==pageId)return prior;
+        const music=addMusicClip(page.settings.music,{id:track.id,duration:source.duration},{start,videoDuration:duration,clipId});
+        return {...changePage(prepared,{music}),audio:[...(prior.audio??[]),track]};
+      });
+      setTimelineSelection({type:'music',id:clipId});
+    }catch(error){notify(error.message||'Could not open audio');}
+    finally{if(assetAlive.current)setAssetBusy(false);}
+  }
   function commitTimeline(next){mutateProject(prior=>changePage(ensurePages(prior),{timeline:next,showcase:null}));}
   function patchSequence(type,id,patch){commitTimeline(updateTimeline(timeline,type,id,patch));}
   function selectTimeline(type,id,{settings=false}={}){
@@ -798,6 +828,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
         effect={hasSelectedObject&&hasMotion(settings)?{id:'motion',label:t(motionEffects.find(item=>item.id===settings.motion)?.label??'Effect'),from:Number.isFinite(settings.motionFrom)?settings.motionFrom:0,to:Number.isFinite(settings.motionTo)?Math.min(duration,settings.motionTo):duration}:null}
         onEffect={patch=>update(patch)} onOpenEffect={settings.pageObjects?.length?openMagic:undefined}
         onPlay={togglePlayback} onSeek={sequence.seek} onSelect={selectTimeline} onPatch={patchSequence} onSplit={splitVideo} onDelete={deleteTimeline} onAdd={addTimeline}
+        music={musicClips} onAddMusic={()=>musicInput.current?.click()} onMusic={changeMusic}
         onReorder={(id,index)=>{const main=[...timeline.main],from=main.findIndex(c=>c.id===id);if(from<0)return;const [clip]=main.splice(from,1);main.splice(index,0,clip);commitTimeline({...timeline,main});}}/>}
       </React.Suspense>
     </div>
@@ -823,6 +854,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       </div>
     </div>
     {sheet==='tools'&&<ToolsSheet onClose={closeTools} onInsert={insertAsset} getCanvasRect={()=>controlStage.current?.closest('.editor')?.querySelector('.artboard-frame')?.getBoundingClientRect()}/>}
+    <input ref={musicInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,video/mp4" hidden onChange={event=>{const file=event.target.files[0];event.target.value='';importMusic(file);}}/>
     <input ref={sequenceInput} type="file" accept="video/*" multiple hidden onChange={event=>{const files=[...event.target.files];event.target.value='';importSequence(files);}}/>
     <input ref={fillInput} type="file" accept="image/*" hidden onChange={event=>{const file=event.target.files[0];event.target.value='';fillUpload(file);}}/>
     {fillTarget&&<Picker anchor={fillTarget.anchor} label={t('Fill image')} className="asset-fill-picker" onClose={()=>setFillTarget(null)}><div className="asset-fill-grid">{project.items.filter(item=>!item.settings?.assetKind&&item.source.kind==='image'&&fillMediaIds.has(item.id)).map((item,index)=><button type="button" key={item.id} aria-label={t('Image')+' '+(index+1)} onClick={()=>{mutateProject(prior=>fillAssetFrame(prior,fillTarget.id,item.id));setFillTarget(null);}}><img src={item.source.url} alt="" draggable={false}/></button>)}</div><button type="button" className="asset-fill-upload" onClick={()=>{fillRequest.current=fillTarget.id;setFillTarget(null);fillInput.current.click();}}>{t('Upload image')}</button></Picker>}
