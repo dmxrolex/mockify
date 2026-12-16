@@ -4,8 +4,7 @@ import { createPortal } from 'react-dom';
 import { hapticSelection } from './haptics.js';
 import { backdrops, zoomLevel } from './render.js';
 import { imageColors } from './image-colors.js';
-import { EffectLength, effectMarks } from './magic-tray.jsx';
-import { motionEffects, effectOf, effectSeconds, hasMotion, isDepthEffect, anglePresets, presetFor, hasAngle, isPremiumAngle, MIN_EFFECT_SECONDS, MAX_EFFECT_SECONDS } from './motion-effects.js';
+import { effectOf, isDepthEffect, anglePresets, presetFor, hasAngle, isPremiumAngle } from './motion-effects.js';
 
 function Glyph({name}) {
   const shapes={
@@ -102,19 +101,6 @@ export function AngleControls({settings,update,premium=false}){
   </div>;
 }
 const clock=seconds=>{const s=Math.max(0,seconds);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
-export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4}){
-  const current=effectOf(settings);
-  return <fieldset className="effect-options" disabled={disabled}><legend className="visually-hidden">{t('Effects')}</legend>
-    <div className="effect-row" role="radiogroup" aria-label={t('Effects')}>
-      {motionEffects.map(({id,label})=><button key={id} type="button" role="radio" aria-checked={current===id} className={'effect-choice effect-'+id} onClick={event=>{if(current===id)return;hapticSelection();event.currentTarget.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});update({motion:id==='still'?undefined:id});}}>
-        <span className="effect-symbol"><svg viewBox="0 0 24 24" aria-hidden="true">{effectMarks[id]}</svg></span>
-        <span className="effect-label">{t(label)}</span>
-      </button>)}
-    </div>
-    <EffectLength settings={settings} update={update} video={video} defaultSeconds={defaultSeconds}/>
-  </fieldset>;
-}
-
 export function SizeControls({settings,update}) {
   return <div className="choice-row polished-size">{Object.entries({square:'1:1',story:'9:16',wide:'16:9'}).map(([key,label])=><button type="button" key={key} className="polished-option" aria-label={label} aria-pressed={settings.ratio===key} onClick={()=>update({ratio:key})}><span className="option-face"><Glyph name={key}/></span><small>{t(label)}</small></button>)}</div>;
 }

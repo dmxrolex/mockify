@@ -114,6 +114,13 @@ export function useSequencePlayback(settings,sources){
     if(current>=duration-.02){state.current.current=0;setCurrent(0);}
     state.current.playing=true;setPlaying(true);
   }
+  // Start playing from a given time, e.g. to preview an effect the moment it is picked.
+  function play(time){
+    const next=Math.max(0,Math.min(Math.max(0,duration-.02),Number(time)||0));
+    if(failures.current.size)retry();
+    state.current.current=next;setCurrent(next);sync(next,false);
+    state.current.playing=true;setPlaying(true);
+  }
   function resolveAt(s,time){
     const evaluated=s.timeline?evaluateTimeline(s.settings,s.sources,time):null;
     const resolvedSources=[...(Array.isArray(s.sources)?s.sources:[s.sources])];
@@ -131,5 +138,5 @@ export function useSequencePlayback(settings,sources){
   const live=useRef(null);
   live.current=()=>{const s=state.current;if(!s.playing||!s.duration)return null;const time=s.current,frame=resolveAt(s,time);return {settings:frame.settings,sources:frame.sources,progress:time/s.duration};};
   const [liveFrame]=useState(()=>()=>live.current?.());
-  return {timeline,duration,current,playing,seek,toggle,retry,ready,error:error.current,settings:resolvedSettings,sources:resolvedSources,liveFrame};
+  return {timeline,duration,current,playing,seek,toggle,play,retry,ready,error:error.current,settings:resolvedSettings,sources:resolvedSources,liveFrame};
 }

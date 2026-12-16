@@ -37,7 +37,7 @@
 .editor :is(.control-sheet,.video-timeline,.editor-context-row) { transition:filter .3s,opacity .3s; }
 .editor[data-magic=true] :is(.control-sheet,.video-timeline,.editor-context-row) { filter:blur(6px); opacity:.45; pointer-events:none; }
 .editor[data-magic=true] .add-media { visibility:hidden; }
-/* Length: one slim iOS segmented control, shared with the Effects panel. */
+/* Length: one slim iOS segmented control. */
 .effect-lengths { display:flex; align-items:center; gap:8px; min-inline-size:0; }
 .effect-lengths-caption { flex:none; display:inline-flex; align-items:center; gap:5px; color:#aeaeb2; font:500 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; white-space:nowrap; }
 .effect-lengths-caption svg { inline-size:15px; block-size:15px; fill:none; stroke:#0a84ff; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
@@ -52,7 +52,6 @@
 .magic-lengths .effect-lengths-track { flex:1 1 0; }
 .magic-lengths button { flex:0 0 auto; }
 .magic-lengths .effect-lengths-caption { display:none; }
-.effect-options .effect-lengths { margin-block:8px calc(10px + var(--safe-bottom,0px)); }
 @media (prefers-reduced-motion:reduce) {
   .magic-tray,.magic-tray[data-open] .magic-chip,.magic-chip,.magic-head-actions,.effect-lengths button,.editor :is(.control-sheet,.video-timeline,.editor-context-row) { transition:none; }
   .magic-scrim { animation:none; }

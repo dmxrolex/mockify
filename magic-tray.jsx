@@ -4,7 +4,7 @@ import {hapticSelection} from './haptics.js';
 import {motionEffects,effectOf,effectSeconds,hasMotion,MIN_EFFECT_SECONDS,MAX_EFFECT_SECONDS} from './motion-effects.js';
 import './magic-tray.css';
 
-// Outlined marks for each effect, shared by the Magic tray and the Effects panel.
+// Outlined marks for each effect.
 export const effectMarks={
   still:<><circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/></>,
   spin:<><rect className="effect-phone" x="9" y="6" width="6" height="12" rx="1.8" transform="rotate(-18 12 12)"/><path d="M20.2 9.5A8.8 8.8 0 0 0 5.6 6"/><path d="m20.6 5.6-.3 4-3.9-.6"/><path d="M3.8 14.5A8.8 8.8 0 0 0 18.4 18" opacity=".45"/></>,
@@ -30,19 +30,19 @@ const lengths=[2,3,4,6,8,12,20];
 const reduced=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Length as an iOS segmented row: one tap per value, disabled (but kept in place) for None.
-export function EffectLength({settings,update,video=false,defaultSeconds=4,className=''}){
+export function EffectLength({settings,update,video=false,defaultSeconds=4,className='',onPick}){
   const on=hasMotion(settings),fallback=Math.max(MIN_EFFECT_SECONDS,Math.min(MAX_EFFECT_SECONDS,Math.round(defaultSeconds))),seconds=effectSeconds(settings)||fallback;
   const values=[...new Set([...lengths,seconds])].sort((a,b)=>a-b),label=t(video?'Repeats every':'Length');
   return <div className={'effect-lengths '+className} role="radiogroup" aria-label={label} aria-disabled={!on||undefined}>
     <span className="effect-lengths-caption" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><span>{label}</span></span>
-    <span className="effect-lengths-track">{values.map(value=><button key={value} type="button" role="radio" aria-checked={on&&value===seconds} aria-label={value+' '+t('seconds')} disabled={!on} onClick={()=>{if(value===seconds&&effectSeconds(settings))return;hapticSelection();update({motionSeconds:value});}}>{value}<small>{t('s')}</small></button>)}</span>
+    <span className="effect-lengths-track">{values.map(value=><button key={value} type="button" role="radio" aria-checked={on&&value===seconds} aria-label={value+' '+t('seconds')} disabled={!on} onClick={()=>{if(value===seconds&&effectSeconds(settings))return;hapticSelection();update({motionSeconds:value});onPick?.();}}>{value}<small>{t('s')}</small></button>)}</span>
   </div>;
 }
 
 // The Magic button in the canvas's bottom-left corner. Tapping it grows the pill up and right into a
 // frosted tray with every effect (None first) and the length; the canvas keeps playing the chosen
 // effect underneath while the rest of the editor softens. Close with ×, Escape or a tap outside.
-export default function MagicTray({open,onOpen,onClose,settings,update,video=false,pages=1,onMagic,onApplyAll,defaultSeconds=4,disabled=false}){
+export default function MagicTray({open,onOpen,onClose,settings,update,video=false,pages=1,onMagic,onApplyAll,onPreview,defaultSeconds=4,disabled=false}){
   const root=useRef(null),pill=useRef(null),row=useRef(null),current=effectOf(settings),on=hasMotion(settings);
   useLayoutEffect(()=>{const node=pill.current,tray=root.current;if(!node||!tray)return;const size=()=>tray.style.setProperty('--pill',node.offsetWidth+'px');size();const observer=new ResizeObserver(size);observer.observe(node);return()=>observer.disconnect();},[]);
   useEffect(()=>{
@@ -53,7 +53,7 @@ export default function MagicTray({open,onOpen,onClose,settings,update,video=fal
     const frame=requestAnimationFrame(()=>{const chosen=row.current?.querySelector('[aria-checked=true]');chosen?.scrollIntoView({inline:'center',block:'nearest',behavior:'auto'});chosen?.focus({preventScroll:true});});
     return()=>{cancelAnimationFrame(frame);document.removeEventListener('keydown',key,true);document.removeEventListener('pointerdown',outside,true);};
   },[open]);
-  const choose=(id,target)=>{if(current===id)return;hapticSelection();target.scrollIntoView({inline:'nearest',block:'nearest',behavior:reduced()?'auto':'smooth'});update({motion:id==='still'?undefined:id});};
+  const choose=(id,target)=>{if(current===id)return;hapticSelection();target.scrollIntoView({inline:'nearest',block:'nearest',behavior:reduced()?'auto':'smooth'});update({motion:id==='still'?undefined:id});if(id!=='still')onPreview?.();};
   return <>
     {open&&<div className="magic-scrim" aria-hidden="true" onPointerDown={event=>{event.preventDefault();event.stopPropagation();onClose();}}/>}
     <div ref={root} className="magic-tray" data-open={open||undefined} role={open?'dialog':undefined} aria-label={open?t('Effects'):undefined}>
@@ -63,7 +63,7 @@ export default function MagicTray({open,onOpen,onClose,settings,update,video=fal
           <span>{t('Magic')}</span>
         </button>
         <div className="magic-head-actions" inert={open?undefined:''}>
-          <EffectLength className="magic-lengths" settings={settings} update={update} video={video} defaultSeconds={defaultSeconds}/>
+          <EffectLength className="magic-lengths" settings={settings} update={update} video={video} defaultSeconds={defaultSeconds} onPick={onPreview}/>
           {onMagic&&<button type="button" className="magic-icon-button" aria-label={t(pages>1?'Shuffle pages':'Surprise me')} title={t(pages>1?'Shuffle pages':'Surprise me')} onClick={()=>{hapticSelection();onMagic(effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>}
           {onApplyAll&&pages>1&&<button type="button" className="magic-icon-button" aria-label={t('Use on all pages')} title={t('Use on all pages')} disabled={!on} onClick={()=>{hapticSelection();onApplyAll(current,effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2.5"/><path d="M5 7v11a3 3 0 0 0 3 3h8"/></svg></button>}
           <button type="button" className="magic-icon-button magic-close" aria-label={t('Close effects')} onClick={()=>{hapticSelection();pill.current?.focus({preventScroll:true});onClose();}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
