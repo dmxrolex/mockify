@@ -1,10 +1,10 @@
 /* Magic: a slim pill in the canvas's bottom-left corner that grows up and to the right into a
-   frosted tray: one row of effects above, and Magic · length · shortcuts · close below. The tray
+   grey tray; the effects then pop up out of the bottom edge one after another: one row of effects above, and Magic · length · shortcuts · close below. The tray
    is always laid out at full size and clipped to the pill while closed, so opening is a single
    clip-path transition and nothing around it moves. */
 .magic-tray { container-type:inline-size; position:absolute; inset:auto 8px 8px 8px; z-index:4002; display:grid; grid-template-columns:minmax(0,1fr); gap:2px; padding:6px 0 0; border-radius:20px; background:var(--glass-fill),var(--glass-base); box-shadow:var(--glass-edge),0 8px 24px #0006; -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur); color:#fff;
-  clip-path:inset(calc(100% - 36px) calc(100% - var(--pill,88px)) 0 0 round 18px); transition:clip-path .4s cubic-bezier(.2,.9,.25,1); }
-.magic-tray[data-open] { clip-path:inset(0 0 0 0 round 20px); }
+  clip-path:inset(calc(100% - 36px) calc(100% - var(--pill,88px)) 0 0 round 18px); transition:clip-path .34s cubic-bezier(.32,.72,0,1) .06s; }
+.magic-tray[data-open] { clip-path:inset(0 0 0 0 round 20px); transition:clip-path .42s cubic-bezier(.32,.72,0,1); }
 .magic-head { order:2; min-inline-size:0; display:flex; align-items:center; gap:2px; min-block-size:36px; }
 .magic-pill { position:relative; flex:none; display:inline-flex; align-items:center; gap:5px; block-size:36px; padding:0 13px 0 10px; border:0; border-radius:18px; background:transparent; color:#fff; font:600 14px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; letter-spacing:-.01em; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:scale .22s var(--spring); }
 .magic-pill::before { content:''; position:absolute; inset:-4px; }
@@ -22,13 +22,13 @@
 .magic-effects { display:flex; gap:2px; overflow-x:auto; padding:0 6px; scroll-padding-inline:6px; scrollbar-width:none; overscroll-behavior-x:contain; }
 .magic-effects::-webkit-scrollbar { display:none; }
 .magic-chip { flex:none; display:grid; justify-items:center; align-content:center; gap:3px; inline-size:50px; min-block-size:48px; padding:4px 1px; border:0; border-radius:12px; background:transparent; color:#aeaeb2; font:500 10px/1.1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; -webkit-tap-highlight-color:transparent;
-  opacity:0; translate:-8px 6px; transition:opacity .16s,translate .16s,background-color .18s,color .18s,scale .2s var(--spring); }
-.magic-chip svg { inline-size:20px; block-size:20px; overflow:visible; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  opacity:0; translate:0 12px; scale:.55; transform-origin:50% 100%; transition:opacity .12s,translate .14s,scale .14s,background-color .18s,color .18s; }
+.magic-chip svg { inline-size:23px; block-size:23px; overflow:visible; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .magic-chip span { max-inline-size:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .magic-chip[aria-checked=true] { background:#ffffff1f; color:#fff; }
-.magic-chip:active { scale:.92; }
 .magic-tray[data-open] .magic-head-actions { opacity:1; transition-delay:.1s; }
-.magic-tray[data-open] .magic-chip { opacity:1; translate:0 0; transition:opacity .28s calc(60ms + var(--i) * 18ms),translate .4s cubic-bezier(.2,.9,.25,1.15) calc(60ms + var(--i) * 18ms),background-color .18s,color .18s,scale .2s var(--spring); }
+.magic-tray[data-open] .magic-chip { opacity:1; translate:0 0; scale:1; transition:opacity .22s calc(50ms + var(--i) * 22ms),translate .5s cubic-bezier(.34,1.45,.5,1) calc(50ms + var(--i) * 22ms),scale .5s cubic-bezier(.34,1.45,.5,1) calc(50ms + var(--i) * 22ms),background-color .18s,color .18s; }
+.magic-tray[data-open] .magic-chip:active { scale:.92; transition:scale .12s,background-color .18s,color .18s; }
 .magic-tray :focus-visible { outline:2px solid #fff; outline-offset:-2px; }
 /* Taps on the canvas while the tray is open just close it, so nothing is selected or moved. */
 .magic-scrim { position:absolute; inset:0; z-index:4001; background:#00000024; animation:magic-fade .3s both; }

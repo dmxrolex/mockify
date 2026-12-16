@@ -4,26 +4,25 @@ import {hapticSelection} from './haptics.js';
 import {motionEffects,effectOf,effectSeconds,hasMotion,MIN_EFFECT_SECONDS,MAX_EFFECT_SECONDS} from './motion-effects.js';
 import './magic-tray.css';
 
-// Outlined marks for each effect.
+// One outlined family: the same phone in every mark, plus a single stroke that shows the motion.
 export const effectMarks={
   still:<><circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/></>,
-  spin:<><rect className="effect-phone" x="9" y="6" width="6" height="12" rx="1.8" transform="rotate(-18 12 12)"/><path d="M20.2 9.5A8.8 8.8 0 0 0 5.6 6"/><path d="m20.6 5.6-.3 4-3.9-.6"/><path d="M3.8 14.5A8.8 8.8 0 0 0 18.4 18" opacity=".45"/></>,
-  float:<><rect className="effect-phone" x="9" y="3" width="6" height="12" rx="1.8"/><ellipse cx="12" cy="20" rx="4.5" ry="1.2" opacity=".5"/><path d="M5 8v4m14-6v4" opacity=".45"/></>,
-  sway:<><path className="effect-phone" d="M9 6.5 15 5v14l-6-1.5Z"/><path d="M5 9.5c-1.4 1.6-1.4 3.4 0 5M19 9.5c1.4 1.6 1.4 3.4 0 5"/><path d="m3.6 13.2 1.4 1.3 1.3-1.4M20.4 10.8 19 9.5l-1.3 1.4" opacity=".6"/></>,
-  push:<><rect className="effect-phone" x="9.5" y="7.5" width="5" height="9" rx="1.5"/><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3"/></>,
-  zoomout:<><rect className="effect-phone" x="9.5" y="7.5" width="5" height="9" rx="1.5"/><path d="M3.5 7.5h4v-4M20.5 7.5h-4v-4M3.5 16.5h4v4M20.5 16.5h-4v4"/></>,
-  pulse:<><rect className="effect-phone" x="9.5" y="7" width="5" height="10" rx="1.5"/><rect x="6.5" y="4" width="11" height="16" rx="3" opacity=".55"/><rect x="3.5" y="1.5" width="17" height="21" rx="4.5" opacity=".25"/></>,
-  orbit:<><path className="effect-phone" d="M10 7 14.5 6v12l-4.5-1Z"/><ellipse cx="12" cy="12" rx="9.5" ry="3.6" opacity=".55"/><path d="m19.6 9.2 1.9 2.3-2.8.8"/></>,
-  hover:<><path className="effect-phone" d="M9.5 4.5 15 3.5v11l-5.5-1Z"/><ellipse cx="12" cy="20" rx="4.5" ry="1.2" opacity=".5"/><path d="M5.5 9.5c-.9 1-.9 2.2 0 3.2M18.5 7.5c.9 1 .9 2.2 0 3.2" opacity=".55"/></>,
-  reveal:<><path className="effect-phone" d="M10.5 6.5 15.5 5v14l-5-1.5Z"/><path d="M5.5 9H2.5M6 13H3M5.5 17H2.5" opacity=".55"/><path d="m19.5 3.5.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z"/></>,
-  rise:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M12 21.5v-4.5m-2.5 2 2.5-2.5 2.5 2.5" opacity=".7"/></>,
-  swing:<><rect className="effect-phone" x="9" y="7" width="6" height="12" rx="1.8" transform="rotate(12 12 7)"/><path d="M12 2.5V7M5 8.5a8 8 0 0 0 14 0" opacity=".55"/></>,
-  drift:<><rect className="effect-phone" x="9" y="6" width="6" height="12" rx="1.8"/><path d="M2.5 12h3.5m-1.6-1.8L2.5 12l1.9 1.8M21.5 12H18m1.6-1.8 1.9 1.8-1.9 1.8" opacity=".7"/></>,
-  // 3D: the phone turns on its own axis (360°), turns round to its back (Flip), or tilts in depth.
-  turn360:<><rect className="effect-phone" x="9" y="5" width="6" height="14" rx="1.8"/><path d="M17.5 9.4c2.5.6 4 1.6 4 2.6 0 1.9-4.3 3.5-9.5 3.5S2.5 13.9 2.5 12c0-1 1.5-2 4-2.6"/><path d="m10.4 13.6 1.6 1.9-1.8 1.6"/></>,
-  flip:<><rect className="effect-phone" x="9" y="5" width="6" height="14" rx="1.8"/><circle className="effect-phone" cx="11.3" cy="7.6" r=".9"/><path d="M4.5 9a7.5 7.5 0 0 1 3-3.4M19.5 15a7.5 7.5 0 0 1-3 3.4"/><path d="m3.6 6.2.9 2.8 2.8-.7M20.4 17.8l-.9-2.8-2.8.7"/></>,
-  tilt:<><path className="effect-phone" d="m8 6.5 7-2.5 1 13-7 2.5Z"/><path d="M12 2v2M12.5 20v2M3 12h2.5m13 0H21" opacity=".55"/></>,
-  bounce:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M5 20.5h14" opacity=".55"/><path d="M3.5 17c1-3 2.5-3 3.5 0M17 17c1-3 2.5-3 3.5 0" opacity=".55"/></>,
+  spin:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M3.8 7.2a9.5 9.5 0 0 1 16.4 0"/><path d="m20.6 3.9-.4 3.3-3.3-.5"/></>,
+  float:<><rect className="effect-phone" x="8.5" y="3.5" width="7" height="13" rx="2"/><path d="M9.5 20h5"/></>,
+  sway:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M5 9a5 5 0 0 0 0 6M19 9a5 5 0 0 1 0 6"/></>,
+  push:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M3.5 7.5v-4h4M16.5 3.5h4v4M20.5 16.5v4h-4M7.5 20.5h-4v-4"/></>,
+  zoomout:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M7.5 3.5v4h-4M16.5 3.5v4h4M16.5 20.5v-4h4M7.5 20.5v-4h-4"/></>,
+  pulse:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M3 12h2M19 12h2M4.6 6.6l1.6 1M17.8 16.4l1.6 1M19.4 6.6l-1.6 1M6.2 16.4l-1.6 1"/></>,
+  orbit:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M8.5 9.6C5 10.1 2.5 11 2.5 12c0 1.7 4.3 3 9.5 3s9.5-1.3 9.5-3c0-1-2.5-1.9-6-2.4"/><circle cx="19.2" cy="14.2" r="1.1" fill="currentColor" stroke="none"/></>,
+  hover:<><rect className="effect-phone" x="8.5" y="3.5" width="7" height="13" rx="2"/><path d="M9.5 20.5h5M19.5 7.5v6m-1.5-4.5 1.5-1.5 1.5 1.5m-3 3 1.5 1.5 1.5-1.5"/></>,
+  reveal:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M19.5 2.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/></>,
+  rise:<><rect className="effect-phone" x="8.5" y="2.5" width="7" height="13" rx="2"/><path d="M12 22v-3.5m-2 2 2-2 2 2"/></>,
+  swing:<><path d="M12 2.5v3"/><rect className="effect-phone" x="8.5" y="5.5" width="7" height="12" rx="2" transform="rotate(12 12 5.5)"/><path d="M6.5 19.5a7 7 0 0 0 11 0"/></>,
+  drift:<><rect className="effect-phone" x="8.5" y="3.5" width="7" height="13" rx="2"/><path d="M6 20h12m-10-2-2 2 2 2m8-4 2 2-2 2"/></>,
+  bounce:<><rect className="effect-phone" x="8.5" y="2.5" width="7" height="13" rx="2"/><path d="M4.5 21h15M7 18.5l-1.2-1M17 18.5l1.2-1"/></>,
+  turn360:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M8.5 9.6C5 10.1 2.5 11 2.5 12c0 1.7 4.3 3 9.5 3s9.5-1.3 9.5-3c0-1-2.5-1.9-6-2.4"/><path d="m10.3 13.3 1.8 1.7-1.8 1.7"/></>,
+  flip:<><rect className="effect-phone" x="8.5" y="5.5" width="7" height="13" rx="2"/><path d="M4.5 9a7.5 7.5 0 0 1 3-3.4M19.5 15a7.5 7.5 0 0 1-3 3.4"/><path d="m3.6 6.2.9 2.8 2.8-.7M20.4 17.8l-.9-2.8-2.8.7"/></>,
+  tilt:<><path className="effect-phone" d="M8 6 16 3.5v17L8 18Z"/><path d="M5 21a9 2.5 0 0 0 14 0"/></>,
 };
 
 const lengths=[2,3,4,6,8,12,20];
