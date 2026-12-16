@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 import { hapticSelection } from './haptics.js';
 import { backdrops, zoomLevel } from './render.js';
 import { imageColors } from './image-colors.js';
-import { motionEffects, effectOf, effectSeconds, hasMotion, isPremiumEffect, isDepthEffect, anglePresets, presetFor, hasAngle, isPremiumAngle, MIN_EFFECT_SECONDS, MAX_EFFECT_SECONDS } from './motion-effects.js';
+import { EffectLength, effectMarks } from './magic-tray.jsx';
+import { motionEffects, effectOf, effectSeconds, hasMotion, isDepthEffect, anglePresets, presetFor, hasAngle, isPremiumAngle, MIN_EFFECT_SECONDS, MAX_EFFECT_SECONDS } from './motion-effects.js';
 
 function Glyph({name}) {
   const shapes={
@@ -71,26 +72,6 @@ export function Picker({anchor,label,onClose,className='',children,placement='ab
 
 // Automatic motion for the selected phone or image. The chosen effect's preview phone moves,
 // so each choice shows what it does without extra text.
-const effectMarks={
-  still:<><circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/></>,
-  spin:<><rect className="effect-phone" x="9" y="6" width="6" height="12" rx="1.8" transform="rotate(-18 12 12)"/><path d="M20.2 9.5A8.8 8.8 0 0 0 5.6 6"/><path d="m20.6 5.6-.3 4-3.9-.6"/><path d="M3.8 14.5A8.8 8.8 0 0 0 18.4 18" opacity=".45"/></>,
-  float:<><rect className="effect-phone" x="9" y="3" width="6" height="12" rx="1.8"/><ellipse cx="12" cy="20" rx="4.5" ry="1.2" opacity=".5"/><path d="M5 8v4m14-6v4" opacity=".45"/></>,
-  sway:<><path className="effect-phone" d="M9 6.5 15 5v14l-6-1.5Z"/><path d="M5 9.5c-1.4 1.6-1.4 3.4 0 5M19 9.5c1.4 1.6 1.4 3.4 0 5"/><path d="m3.6 13.2 1.4 1.3 1.3-1.4M20.4 10.8 19 9.5l-1.3 1.4" opacity=".6"/></>,
-  push:<><rect className="effect-phone" x="9.5" y="7.5" width="5" height="9" rx="1.5"/><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3"/></>,
-  zoomout:<><rect className="effect-phone" x="9.5" y="7.5" width="5" height="9" rx="1.5"/><path d="M3.5 7.5h4v-4M20.5 7.5h-4v-4M3.5 16.5h4v4M20.5 16.5h-4v4"/></>,
-  pulse:<><rect className="effect-phone" x="9.5" y="7" width="5" height="10" rx="1.5"/><rect x="6.5" y="4" width="11" height="16" rx="3" opacity=".55"/><rect x="3.5" y="1.5" width="17" height="21" rx="4.5" opacity=".25"/></>,
-  orbit:<><path className="effect-phone" d="M10 7 14.5 6v12l-4.5-1Z"/><ellipse cx="12" cy="12" rx="9.5" ry="3.6" opacity=".55"/><path d="m19.6 9.2 1.9 2.3-2.8.8"/></>,
-  hover:<><path className="effect-phone" d="M9.5 4.5 15 3.5v11l-5.5-1Z"/><ellipse cx="12" cy="20" rx="4.5" ry="1.2" opacity=".5"/><path d="M5.5 9.5c-.9 1-.9 2.2 0 3.2M18.5 7.5c.9 1 .9 2.2 0 3.2" opacity=".55"/></>,
-  reveal:<><path className="effect-phone" d="M10.5 6.5 15.5 5v14l-5-1.5Z"/><path d="M5.5 9H2.5M6 13H3M5.5 17H2.5" opacity=".55"/><path d="m19.5 3.5.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z"/></>,
-  rise:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M12 21.5v-4.5m-2.5 2 2.5-2.5 2.5 2.5" opacity=".7"/></>,
-  swing:<><rect className="effect-phone" x="9" y="7" width="6" height="12" rx="1.8" transform="rotate(12 12 7)"/><path d="M12 2.5V7M5 8.5a8 8 0 0 0 14 0" opacity=".55"/></>,
-  drift:<><rect className="effect-phone" x="9" y="6" width="6" height="12" rx="1.8"/><path d="M2.5 12h3.5m-1.6-1.8L2.5 12l1.9 1.8M21.5 12H18m1.6-1.8 1.9 1.8-1.9 1.8" opacity=".7"/></>,
-  // 3D: the phone turns on its own axis (360°), turns round to its back (Flip), or tilts in depth.
-  turn360:<><rect className="effect-phone" x="9" y="5" width="6" height="14" rx="1.8"/><path d="M17.5 9.4c2.5.6 4 1.6 4 2.6 0 1.9-4.3 3.5-9.5 3.5S2.5 13.9 2.5 12c0-1 1.5-2 4-2.6"/><path d="m10.4 13.6 1.6 1.9-1.8 1.6"/></>,
-  flip:<><rect className="effect-phone" x="9" y="5" width="6" height="14" rx="1.8"/><circle className="effect-phone" cx="11.3" cy="7.6" r=".9"/><path d="M4.5 9a7.5 7.5 0 0 1 3-3.4M19.5 15a7.5 7.5 0 0 1-3 3.4"/><path d="m3.6 6.2.9 2.8 2.8-.7M20.4 17.8l-.9-2.8-2.8.7"/></>,
-  tilt:<><path className="effect-phone" d="m8 6.5 7-2.5 1 13-7 2.5Z"/><path d="M12 2v2M12.5 20v2M3 12h2.5m13 0H21" opacity=".55"/></>,
-  bounce:<><rect className="effect-phone" x="9" y="3" width="6" height="11" rx="1.8"/><path d="M5 20.5h14" opacity=".55"/><path d="M3.5 17c1-3 2.5-3 3.5 0M17 17c1-3 2.5-3 3.5 0" opacity=".55"/></>,
-};
 const PremiumStar=()=><span className="effect-premium" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/></svg></span>;
 
 // Still 3D angles for the phone: one tap presets, plus dragging the phone on the canvas while this
@@ -121,37 +102,16 @@ export function AngleControls({settings,update,premium=false}){
   </div>;
 }
 const clock=seconds=>{const s=Math.max(0,seconds);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
-export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4,premium=false,onPremium,pages=1,onMagic,onApplyAll,videoTime=0,videoLength=0}){
-  const current=effectOf(settings),locked=!premium&&isPremiumEffect(current),seconds=effectSeconds(settings)||Math.max(MIN_EFFECT_SECONDS,Math.min(MAX_EFFECT_SECONDS,Math.round(defaultSeconds)));
+export function EffectsControls({settings,update,disabled=false,video=false,defaultSeconds=4}){
+  const current=effectOf(settings);
   return <fieldset className="effect-options" disabled={disabled}><legend className="visually-hidden">{t('Effects')}</legend>
     <div className="effect-row" role="radiogroup" aria-label={t('Effects')}>
-      {/* Premium effects can be tried on the canvas by anyone; exporting them needs Premium. */}
-      {motionEffects.map(({id,label,premium:paid})=><button key={id} type="button" role="radio" aria-checked={current===id} aria-label={paid&&!premium?t(label)+', '+t('Premium'):undefined} className={'effect-choice effect-'+id} onClick={event=>{if(current===id)return;hapticSelection();event.currentTarget.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});update({motion:id});}}>
-        <span className="effect-symbol"><svg viewBox="0 0 24 24" aria-hidden="true">{effectMarks[id]}</svg>{paid&&!premium&&<PremiumStar/>}</span>
+      {motionEffects.map(({id,label})=><button key={id} type="button" role="radio" aria-checked={current===id} className={'effect-choice effect-'+id} onClick={event=>{if(current===id)return;hapticSelection();event.currentTarget.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});update({motion:id==='still'?undefined:id});}}>
+        <span className="effect-symbol"><svg viewBox="0 0 24 24" aria-hidden="true">{effectMarks[id]}</svg></span>
         <span className="effect-label">{t(label)}</span>
       </button>)}
     </div>
-    {/* Length stays in place (disabled) for None, so the panel keeps its height. */}
-    {<label className="tune-slider effect-length" data-disabled={!hasMotion(settings)||undefined} style={{'--from':'0%','--to':((seconds-MIN_EFFECT_SECONDS)/(MAX_EFFECT_SECONDS-MIN_EFFECT_SECONDS)*100)+'%','--tint':'#0a84ff'}}>
-      <span className="tune-slider-label">{t(video?'Repeats every':'Length')}<output>{seconds} {t('s')}</output></span>
-      <input type="range" min={MIN_EFFECT_SECONDS} max={MAX_EFFECT_SECONDS} step="1" value={seconds} aria-label={t(video?'Effect repeats every':'Effect length')} aria-valuetext={seconds+' '+t('seconds')} disabled={!hasMotion(settings)} onChange={event=>update({motionSeconds:event.target.valueAsNumber})}/>
-    </label>}
-    {/* On a recording: where the effect plays. Set from the playhead, so scrubbing picks the frame. */}
-    {video&&videoLength>0&&(()=>{const from=Number.isFinite(settings.motionFrom)?settings.motionFrom:0,to=Number.isFinite(settings.motionTo)?settings.motionTo:videoLength,whole=!Number.isFinite(settings.motionFrom)&&!Number.isFinite(settings.motionTo),off=!hasMotion(settings);
-      const set=patch=>{hapticSelection();const next={motionFrom:from,motionTo:to,...patch};if(next.motionTo-next.motionFrom<.2)return;update(next);};
-      return <div className="effect-window" role="group" aria-label={t('Effect plays')}>
-        <button type="button" disabled={off} aria-label={t('Start effect at playhead')+', '+clock(from)} onClick={()=>set({motionFrom:Math.min(videoTime,to-.2)})}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M9 12h10m-4-4 4 4-4 4"/></svg><span><small>{t('Starts')}</small>{clock(from)}</span></button>
-        <button type="button" disabled={off} aria-label={t('End effect at playhead')+', '+clock(to)} onClick={()=>set({motionTo:Math.max(videoTime,from+.2)})}><span><small>{t('Ends')}</small>{clock(to)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 12h10m-4-4 4 4-4 4"/></svg></button>
-        <button type="button" className="effect-window-reset" disabled={off||whole} aria-label={t('Play effect through the whole video')} title={t('Whole video')} onClick={()=>{hapticSelection();update({motionFrom:undefined,motionTo:undefined});}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg></button>
-      </div>;})()}
-    {/* One fixed-height row: the automation buttons, or the Premium note while a Premium effect is
-        being tried. Swapping its contents never moves the panel or the canvas. */}
-    {(locked||onMagic||(onApplyAll&&pages>1))&&<div className="effect-actions" data-premium={locked||undefined}>
-      {locked?<p className="effect-premium-note" role="status"><span>{t('Premium effect · free to try')}</span>{onPremium&&<button type="button" onClick={onPremium}>{t('Get Premium')}</button>}</p>:<>
-      {onMagic&&<button type="button" onClick={()=>{hapticSelection();onMagic(effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 11-11M13 4l.7 1.8L15.5 6.5l-1.8.7L13 9l-.7-1.8-1.8-.7 1.8-.7ZM19 10l.5 1.2 1.2.5-1.2.5L19 13.4l-.5-1.2-1.2-.5 1.2-.5ZM7.5 3.5l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4Z"/></svg>{t(pages>1?'Magic for all pages':'Magic')}</button>}
-      {onApplyAll&&pages>1&&<button type="button" disabled={!hasMotion(settings)} onClick={()=>{hapticSelection();onApplyAll(current,effectSeconds(settings));}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2.5"/><path d="M5 7v11a3 3 0 0 0 3 3h8"/></svg>{t('Use on all pages')}</button>}
-      </>}
-    </div>}
+    <EffectLength settings={settings} update={update} video={video} defaultSeconds={defaultSeconds}/>
   </fieldset>;
 }
 

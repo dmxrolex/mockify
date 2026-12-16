@@ -12,16 +12,16 @@ export const motionEffects=[
   {id:'pulse',label:'Pulse'},
   // Real 3D: the phone model turns in space and shows its sides and back.
   {id:'turn360',label:'360°',depth:true},
-  // Premium: richer camera-style moves, the kind promo videos and keynotes use.
-  {id:'orbit',label:'Orbit',premium:true},
-  {id:'hover',label:'Hover',premium:true},
-  {id:'reveal',label:'Reveal',premium:true},
-  {id:'rise',label:'Rise',premium:true},
-  {id:'swing',label:'Swing',premium:true},
-  {id:'drift',label:'Drift',premium:true},
-  {id:'bounce',label:'Bounce',premium:true},
-  {id:'flip',label:'Flip',premium:true,depth:true},
-  {id:'tilt',label:'Tilt 3D',premium:true,depth:true},
+  // Richer camera-style moves, the kind promo videos and keynotes use.
+  {id:'orbit',label:'Orbit'},
+  {id:'hover',label:'Hover'},
+  {id:'reveal',label:'Reveal'},
+  {id:'rise',label:'Rise'},
+  {id:'swing',label:'Swing'},
+  {id:'drift',label:'Drift'},
+  {id:'bounce',label:'Bounce'},
+  {id:'flip',label:'Flip',depth:true},
+  {id:'tilt',label:'Tilt 3D',depth:true},
 ];
 const depthIds=new Set(motionEffects.filter(effect=>effect.depth).map(effect=>effect.id));
 export const isDepthEffect=id=>depthIds.has(id);
@@ -46,7 +46,7 @@ export const sceneUsesPremiumAngle=settings=>[settings,...(settings?.pageObjects
 export const presetFor=pose=>{const {yaw,pitch}=poseAngle(pose);return anglePresets.find(preset=>Math.abs(signed(preset.yaw-yaw))<.5&&Math.abs(preset.pitch-pitch)<.5)?.id??null;};
 const premiumIds=new Set(motionEffects.filter(effect=>effect.premium).map(effect=>effect.id));
 export const isPremiumEffect=id=>premiumIds.has(id);
-// Any page object (or the single scene) using a Premium effect.
+// Effects are free for everyone; kept so older callers still work.
 export const sceneUsesPremiumEffect=settings=>[settings,...(settings?.pageObjects??[]).map(object=>object.pose)].some(pose=>isPremiumEffect(effectOf(pose)));
 export const EFFECT_SECONDS=4;            // default length of the video a still mockup exports as
 export const MIN_EFFECT_SECONDS=2,MAX_EFFECT_SECONDS=20;
@@ -145,9 +145,9 @@ export const turnedDirection=(angle,turn)=>Math.max(-1,Math.min(1,({front:0,left
 
 // Magic: one tap picks a fitting effect for every page, varied page to page so a set of
 // screenshots plays like a promo. Phones get turning, camera-like moves; flat images get softer
-// ones. Premium effects are used only for Premium accounts.
-const magicSets={phone:{premium:['orbit','tilt','reveal','turn360','hover','flip'],free:['float','sway','turn360','push']},flat:{premium:['rise','float','pulse','hover','push'],free:['float','pulse','push','zoomout']}};
+// ones. Every effect is free; `premium` is kept for older callers.
+const magicSets={phone:['orbit','tilt','reveal','turn360','hover','flip'],flat:['rise','float','pulse','hover','push']};
 export function magicEffect(pose,pageIndex,premium=false){
-  const set=magicSets[pose?.device==='flat'?'flat':'phone'][premium?'premium':'free'];
+  const set=magicSets[pose?.device==='flat'?'flat':'phone'];
   return set[((pageIndex%set.length)+set.length)%set.length];
 }

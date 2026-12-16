@@ -19,8 +19,9 @@ test('spin makes one full turn; zoom grows 16%; none changes nothing',()=>{
 });
 test('entrances settle into the pose; Premium is flagged per effect and per scene',()=>{
   for(const id of ['reveal','rise']){const m=motionAt({motion:id},.7);close(m.scale,1);close(m.y,0);close(m.roll,0);close(m.turn,0);}
-  assert.equal(isPremiumEffect('orbit'),true);assert.equal(isPremiumEffect('spin'),false);
-  assert.equal(sceneUsesPremiumEffect({pageObjects:[{pose:{motion:'float'}},{pose:{motion:'bounce'}}]}),true);
+  // Every effect is free for everyone.
+  assert.equal(isPremiumEffect('orbit'),false);assert.equal(isPremiumEffect('spin'),false);
+  assert.equal(sceneUsesPremiumEffect({pageObjects:[{pose:{motion:'float'}},{pose:{motion:'bounce'}}]}),false);
   assert.equal(sceneUsesPremiumEffect({motion:'push',pageObjects:[{pose:{motion:'pulse'}}]}),false);
 });
 test('poses move without mutating, and scenes report motion from any object',()=>{
@@ -31,12 +32,12 @@ test('poses move without mutating, and scenes report motion from any object',()=
   assert.equal(sceneHasMotion({pageObjects:[{pose:{}},{pose:{motion:'spin'}}]}),true);
   assert.equal(sceneHasMotion({pageObjects:[{pose:{motion:'still'}}]}),false);
 });
-test('Magic varies effects by page, uses Premium only for Premium, and skips stickers',async()=>{
+test('Magic varies effects by page, gives everyone the same set, and skips stickers',async()=>{
   const {magicEffect,isPremiumEffect}=await import('../motion-effects.js');
   const {applyEffectToPages}=await import('../page-model.js');
   const free=[0,1,2,3,4,5].map(i=>magicEffect({device:'iphone'},i,false));
   assert.ok(free.every(id=>!isPremiumEffect(id)));assert.notEqual(free[0],free[1]);
-  assert.ok([0,1,2,3,4].some(i=>isPremiumEffect(magicEffect({device:'flat'},i,true))));
+  assert.deepEqual([0,1,2].map(i=>magicEffect({device:'flat'},i,false)),[0,1,2].map(i=>magicEffect({device:'flat'},i,true)));
   const project={pages:[{objects:[{id:'a',pose:{device:'iphone'}},{id:'s',pose:{assetKind:'sticker',motion:'spin'}}],settings:{}},{objects:[{id:'b',pose:{device:'flat'}}],settings:{}}]};
   const next=applyEffectToPages(project,()=>({motion:'float',motionSeconds:6}));
   assert.equal(next.pages[0].objects[0].pose.motion,'float');assert.equal(next.pages[1].objects[0].pose.motionSeconds,6);

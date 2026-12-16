@@ -309,6 +309,17 @@ function drawable(media) {
   return media?.element && (media.kind !== 'video' || media.element.readyState >= 2);
 }
 
+// Some phone recorders change resolution mid-recording, so a frame can be smaller or larger than
+// the size read at load. Crops are kept in load-time pixels and scaled to the frame being drawn.
+function frameScale(media) {
+  const element = media.element, width = element?.videoWidth || element?.naturalWidth || element?.width, height = element?.videoHeight || element?.naturalHeight || element?.height;
+  return width > 0 && height > 0 && media.width > 0 && media.height > 0 ? [width / media.width, height / media.height] : [1, 1];
+}
+function drawCrop(ctx, media, crop, x, y, width, height) {
+  const [sx, sy] = frameScale(media);
+  ctx.drawImage(media.element, crop.x * sx, crop.y * sy, crop.width * sx, crop.height * sy, x, y, width, height);
+}
+
 function drawMedia(ctx, media, x, y, width, height, fit, [top, bottom] = [0, 0], alignTop = false) {
   if (!drawable(media)) return;
   const sourceY = media.height * top / 100;
@@ -316,7 +327,7 @@ function drawMedia(ctx, media, x, y, width, height, fit, [top, bottom] = [0, 0],
   const scale = (fit === 'contain' ? Math.min : Math.max)(width / media.width, height / sourceHeight);
   const dx = (width - media.width * scale) / 2;
   const dy = alignTop && fit !== 'contain' ? 0 : (height - sourceHeight * scale) / 2;
-  ctx.drawImage(media.element, 0, sourceY, media.width, sourceHeight, x + dx, y + dy, media.width * scale, sourceHeight * scale);
+  drawCrop(ctx, media, { x: 0, y: sourceY, width: media.width, height: sourceHeight }, x + dx, y + dy, media.width * scale, sourceHeight * scale);
 }
 
 function paintBackdrop(ctx, width, height, settings, media, photo, blur) {
@@ -344,7 +355,7 @@ function paintBackdrop(ctx, width, height, settings, media, photo, blur) {
       const pose=settings.backgroundPose??{},box=backgroundGeometry(pose,source,width,height),crop=cropRect(source,pose.imageCrop);
       ctx.save();ctx.translate(box.cx,box.cy);ctx.rotate(box.angle);if(pose.imageFlip)ctx.scale(-1,1);
       rounded(ctx,-box.width/2,-box.height/2,box.width,box.height,Math.min(box.width,box.height)*(pose.imageEdges??0)/100);ctx.clip();
-      ctx.drawImage(source.element,crop.x,crop.y,crop.width,crop.height,-box.width/2,-box.height/2,box.width,box.height);ctx.restore();
+      drawCrop(ctx,source,crop,-box.width/2,-box.height/2,box.width,box.height);ctx.restore();
     }
     return;
   }
@@ -620,7 +631,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
       if(flatMedia!==original||flatKey!==key){
         resize(texture,tw,th);textureContext.clearRect(0,0,tw,th);textureContext.save();
         rounded(textureContext,0,0,tw,th,settings.assetKind==='tablet'||settings.assetKind==='laptop'?0:Math.min(tw,th)*Math.max(0,Math.min(50,settings.imageEdges??4))/100);textureContext.clip();
-        if(isAssetFrame(settings)&&settings.assetKind!=='phone')drawAssetFrame(textureContext,settings,media,tw,th);else if(drawable(media))textureContext.drawImage(media.element,crop.x,crop.y,crop.width,crop.height,0,0,tw,th);textureContext.restore();flatMedia=original;flatKey=key;
+        if(isAssetFrame(settings)&&settings.assetKind!=='phone')drawAssetFrame(textureContext,settings,media,tw,th);else if(drawable(media))drawCrop(textureContext,media,crop,0,0,tw,th);textureContext.restore();flatMedia=original;flatKey=key;
       }
       if(settings.imagePattern){
         const pattern=settings.imagePattern;
