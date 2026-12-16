@@ -1,4 +1,5 @@
 import {keptVideoSegments} from './video-edits.js';
+import {musicEnd,musicGain,musicSpeed} from './music-model.js';
 import {Input,ALL_FORMATS,BlobSource,Output,Mp4OutputFormat,BufferTarget,CanvasSource,VideoSampleSink,AudioBufferSink,AudioBufferSource,Quality,canEncodeVideo,canEncodeAudio} from 'mediabunny';
 import {createRenderer,loadWatermarkBadge} from './render.js';
 import {loadTextFonts} from './text-fonts.js';
@@ -155,7 +156,15 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
     }
     fps=Number.isFinite(fps)&&fps>0?fps:30;
     const audioStates=states.filter(state=>state.audio);
-    if(audioStates.length&&!await canEncodeAudio('aac',{sampleRate:48000,numberOfChannels:2}))return null;
+    // Music: each file is decoded once at the output rate; split clips share the decoded copy.
+    const decoded=new Map(),music=[];
+    for(const clip of settings._music??[]){
+      if(!(clip.start<plan.seconds)||!clip.source?.blob)continue;
+      if(!decoded.has(clip.source.blob))decoded.set(clip.source.blob,clip.source.blob.arrayBuffer().then(data=>new OfflineAudioContext(2,1,48000).decodeAudioData(data)));
+      try{music.push({clip,buffer:await decoded.get(clip.source.blob)});}catch{throw new Error('A music file could not be decoded. Try an MP3, M4A or WAV file.');}
+      check();
+    }
+    if((audioStates.length||music.length)&&!await canEncodeAudio('aac',{sampleRate:48000,numberOfChannels:2}))return null;
     const count=Math.ceil(plan.seconds*fps-1e-7);
     canvas=document.createElement('canvas');canvas.width=plan.width;canvas.height=plan.height;
     paint=createRenderer(canvas,{cacheScene:false});
@@ -164,7 +173,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
     output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target});
     videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});
     output.addVideoTrack(videoSource,{frameRate:fps});
-    if(audioStates.length){audioSource=new AudioBufferSource({codec:'aac',quality:new Quality({bitrate:plan.audioBitsPerSecond})});output.addAudioTrack(audioSource);}
+    if(audioStates.length||music.length){audioSource=new AudioBufferSource({codec:'aac',quality:new Quality({bitrate:plan.audioBitsPerSecond||128000})});output.addAudioTrack(audioSource);}
     for(const state of states){
       function* times(){
         const first=Math.max(0,Math.ceil(state.start*fps-1e-7)),last=Math.min(count,Math.ceil(state.end*fps-1e-7));
@@ -209,6 +218,17 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
             }
             if(stop>to+.000001)break;
             state.nextAudio=await state.buffers.next();
+          }
+        }
+        for(const {clip,buffer} of music){
+          const speed=musicSpeed(clip),first=Math.max(0,Math.ceil((clip.start-from)*sampleRate)),last=Math.min(length,Math.ceil((Math.min(musicEnd(clip),plan.seconds)-from)*sampleRate));
+          for(let channel=0;channel<2&&first<last;channel++){
+            const data=buffer.getChannelData(Math.min(channel,buffer.numberOfChannels-1)),dest=mixed.getChannelData(channel);
+            for(let i=first;i<last;i++){
+              const time=from+i/sampleRate,position=(clip.in+(time-clip.start)*speed)*buffer.sampleRate,index=Math.floor(position);
+              if(index<0||index>=data.length)continue;
+              dest[i]+=(data[index]+((data[index+1]??data[index])-data[index])*(position-index))*musicGain(clip,time,plan.seconds);
+            }
           }
         }
         // Summing enabled tracks keeps solo-track volume intact; clip only the

@@ -50,18 +50,19 @@ export function changeScene(project, patch, photo) {
 }
 
 export function ownedMedia(project) {
-  return new Set([project.photo,...(project.pages??[]).map(page=>page.photo), ...project.items.flatMap(item => [item.source, item.photo])].filter(Boolean));
+  return new Set([project.photo,...(project.pages??[]).map(page=>page.photo), ...project.items.flatMap(item => [item.source, item.photo]),...(project.audio??[]).map(track=>track.source)].filter(Boolean));
 }
 
 export async function saveProject(project) {
-  const [photo, items, pages] = await Promise.all([
+  const [photo, items, pages, audio] = await Promise.all([
     storedMedia(project.photo),
     Promise.all(project.items.map(async item => ({
       ...item, source: await storedMedia(item.source), photo: await storedMedia(item.photo),
     }))),
     project.pages?Promise.all(project.pages.map(async page=>({...page,photo:await storedMedia(page.photo)}))):undefined,
+    project.audio?.length?Promise.all(project.audio.map(async track=>({...track,source:await storedMedia(track.source)}))):undefined,
   ]);
-  return { ...project, photo, items,...(pages?{pages}:{} ) };
+  return { ...project, photo, items,...(pages?{pages}:{} ),...(audio?{audio}:{}) };
 }
 
 export async function loadProject(draft) {
@@ -79,6 +80,8 @@ export async function loadProject(draft) {
     ...items.flatMap(item => [open(item.source), open(item.photo)]),
     ...(draft.pages??[]).map(page=>open(page.photo)),
   ]);
+  // Music opens on its own: a track this browser cannot play is dropped, not the whole draft.
+  const audio=(await Promise.allSettled((draft.audio??[]).map(async track=>({...track,source:await open(track.source)})))).flatMap(result=>result.status==='fulfilled'&&result.value.source?[result.value]:[]);
   if (results.some(result => result.status === 'rejected')) {
     for (const media of loaded) releaseMedia(media);
     throw new Error('Could not open the draft.');
@@ -90,6 +93,7 @@ export async function loadProject(draft) {
     collageRatio: draft.collageRatio ?? initial.collageRatio,
     ...(draft.pages?{pages:draft.pages.map((page,index)=>({...page,settings:normalizeSettings(page.settings),photo:results[1+items.length*2+index].value})),pageIndex:draft.pageIndex??0}:{}),
     photo: results[0].value,
+    ...(audio.length?{audio}:{}),
     items: items.map((item, index) => ({
       id: item.id,
       source: results[index * 2 + 1].value,

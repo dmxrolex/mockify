@@ -227,7 +227,7 @@ export default {
       try {
         const form = await request.formData();file = form.get('file');
         if (!(file instanceof File) || !file.size || file.size > maxBytes) return json({ error: 'This file is too large. Choose the smaller size.' }, 413);
-        if (!['image/png','image/jpeg','image/webp','video/mp4','video/webm','application/zip'].includes(file.type)) return json({ error: 'Unsupported export format' }, 400);
+        if (!['image/png','image/jpeg','image/webp','image/gif','video/mp4','video/webm','application/zip'].includes(file.type)) return json({ error: 'Unsupported export format' }, 400);
       } catch { return json({ error: 'Invalid file upload' }, 400); }
       const reservation = await env.DB.prepare('INSERT OR IGNORE INTO exports (id, user_id, status, created_at) VALUES (?, ?, ?, ?)').bind(id, user.id, 'sending', Date.now()).run();
       if (!reservation.meta.changes) {
@@ -236,7 +236,7 @@ export default {
         const retry=existing?.status==='failed'&&await env.DB.prepare('UPDATE exports SET status=? WHERE id=? AND user_id=? AND status=?').bind('sending',id,user.id,'failed').run();
         if(!retry?.meta?.changes)return json({error:'This delivery is already processing. Check your bot chat before retrying.'},409);
       }
-      const account=await accountFor(env,user.id),amount=exportCreditCost(file.type.startsWith('video/')?'video':'image',quality,premiumActive(account));
+      const account=await accountFor(env,user.id),amount=exportCreditCost(file.type.startsWith('video/')||file.type==='image/gif'?'video':'image',quality,premiumActive(account));
       try{await env.DB.prepare("INSERT INTO export_charges (id,user_id,amount,status,created_at) VALUES (?,?,?,'held',?)").bind(id,user.id,amount,Date.now()).run();}
       catch(error){await env.DB.prepare('UPDATE exports SET status = ? WHERE id = ? AND user_id = ?').bind('failed',id,user.id).run();return json({error:String(error.message).includes('insufficient_credits')?'Not enough stars.': 'Could not reserve stars. Please retry.',account:await accountFor(env,user.id)},String(error.message).includes('insufficient_credits')?402:503);}
       if(request.signal.aborted){await refundExport(env,id,user.id);await env.DB.prepare('UPDATE exports SET status = ? WHERE id = ? AND user_id = ?').bind('failed',id,user.id).run();return json({error:'Export canceled.'},409);}

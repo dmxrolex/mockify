@@ -31,8 +31,9 @@
 .sequence-timeline .destructive { color:#ff6961; }
 
 /* Ruler + clips + two 28px animation lanes; extra layers scroll inside. Same height in every state. */
-.sequence-track-window { position:relative; block-size:132px; overflow:hidden; }
-.sequence-timeline[data-layers] .sequence-track-window { block-size:164px; }
+.sequence-track-window { --track-height:132px; position:relative; block-size:calc(var(--track-height) + var(--music-height,0px)); overflow:hidden; }
+.sequence-timeline[data-music] { --music-height:36px; }
+.sequence-timeline[data-layers] .sequence-track-window { --track-height:164px; }
 .sequence-scroll { inline-size:100%; block-size:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:none; touch-action:pan-x pan-y; }
 .sequence-scroll::-webkit-scrollbar { display:none; }
 .sequence-content { min-block-size:100%; position:relative; }
@@ -140,7 +141,7 @@
 @media(prefers-reduced-motion:reduce) { .video-timeline * { transition:none !important; } }
 @media(max-height:700px) {
   .video-timeline-heading { min-block-size:48px; }
-  .sequence-timeline[data-layers] .sequence-track-window { block-size:146px; }
+  .sequence-timeline[data-layers] .sequence-track-window { --track-height:146px; }
 }
 
 .control-fields { min-inline-size:0; padding:0; margin:0; border:0; }
@@ -219,8 +220,8 @@
 .angle-light button:disabled { color:#aeaeb2; }
 /* Mockup effect lane: one bar for the selected object's effect. Drag the middle to move it,
    the ends to change when it starts and stops; tap to open its settings. */
-.sequence-timeline[data-fx] .sequence-track-window { block-size:170px; }
-.sequence-timeline[data-fx][data-layers] .sequence-track-window { block-size:202px; }
+.sequence-timeline[data-fx] .sequence-track-window { --track-height:170px; }
+.sequence-timeline[data-fx][data-layers] .sequence-track-window { --track-height:202px; }
 .sequence-fx-row { block-size:38px; }
 .sequence-fx { position:absolute; inset-block:4px; }
 .sequence-fx-body { position:absolute; inset:0; display:flex; align-items:center; gap:6px; min-inline-size:2px; padding:0 22px; overflow:hidden; border:0; border-radius:10px; background:linear-gradient(90deg,#5e5ce6,#8e5cf0); box-shadow:inset 0 0 0 2px #fff; color:#fff; font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; white-space:nowrap; touch-action:none; cursor:grab; -webkit-tap-highlight-color:transparent; transition:box-shadow .18s,scale .22s var(--spring); }
@@ -256,3 +257,27 @@
 .sequence-volume-row output { min-inline-size:40px; color:#aeaeb2; font:500 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; font-variant-numeric:tabular-nums; text-align:end; }
 .sequence-volume-done { min-block-size:38px; padding:0 4px; border:0; background:none; color:#0a84ff; font:600 15px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
 .sequence-volume-row input:focus-visible,.sequence-volume-done:focus-visible { outline:2px solid #fff; outline-offset:2px; border-radius:8px; }
+
+/* Music lane: one calm capsule per clip, named after the file, trimmed and moved like overlays. */
+.sequence-music-row { block-size:36px; }
+.sequence-music { position:absolute; inset-block:3px; border-radius:9px; background:#1f3a2b; color:#d7f5e2; isolation:isolate; transition:box-shadow .2s; }
+.sequence-music::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px #30d15840; pointer-events:none; }
+.sequence-music.selected { z-index:3; box-shadow:0 0 0 2px var(--select-ring); }
+.sequence-music.is-moving { z-index:9; box-shadow:0 8px 20px #000c; }
+.sequence-music-body { position:absolute; inset:0; display:flex; align-items:center; gap:5px; inline-size:100%; overflow:hidden; padding:0 8px; border:0; border-radius:inherit; background:repeating-linear-gradient(90deg,#30d15826 0 2px,transparent 2px 5px) 0 50%/100% 40% no-repeat; color:inherit; font:600 11px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:start; touch-action:none; cursor:grab; -webkit-tap-highlight-color:transparent; }
+.sequence-music-body svg { inline-size:13px; block-size:13px; flex:none; }
+.sequence-music-body span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sequence-music-body b { margin-inline-start:auto; padding:2px 5px; border-radius:6px; background:#0006; font-weight:700; }
+.sequence-music-body:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.sequence-music .sequence-trim span { inline-size:12px; }
+.sequence-add-music { color:#30d158; }
+.sequence-music-actions { grid-template-columns:repeat(5,minmax(0,1fr)) 38px; }
+.sequence-speed-value { font:700 14px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.sequence-speed-row { display:flex; align-items:center; gap:6px; min-block-size:38px; padding-block:6px 2px; }
+.sequence-speed-row button[role=radio] { flex:1; min-inline-size:0; min-block-size:38px; padding:0; border:0; border-radius:19px; background:#1c1c1f; box-shadow:var(--glass-edge); color:#f5f5f7; font:600 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; font-variant-numeric:tabular-nums; transition:scale .2s var(--spring),background-color .15s; }
+.sequence-speed-row button[aria-checked=true] { background:#f5f5f7; color:#000; }
+.sequence-speed-row button:active { scale:.93; }
+.sequence-speed-row button:focus-visible,.sequence-fade:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.sequence-fade { flex:none; min-block-size:32px; padding:0 12px; border:0; border-radius:16px; background:#1c1c1f; color:#aeaeb2; font:600 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+.sequence-fade[aria-pressed=true] { background:#30d15833; color:#30d158; }
+@media (prefers-reduced-motion:reduce){ .sequence-music,.sequence-speed-row button { transition:none; } }

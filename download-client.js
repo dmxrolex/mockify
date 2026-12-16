@@ -9,7 +9,10 @@ export async function prepareImage(project,quality,signal,report,index=project.p
   const scale=quality==='high'?2:1,bundle=project.pages?project.pages.length>1:project.items.length>1&&project.layout!=='collage';
   const name=project.title.trim().replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-|-$/g,'')||'styleit';
   const {settings,source,photo}=sceneFor(project,index);
-  if(recordingInScene(settings,source)||sceneHasMotion(settings)){const mime='video/mp4',extension='mp4',blob=await videoBlob(settings,source,photo,mime,signal,report,audio,quality);return new File([blob],name+'.'+extension,{type:blob.type});}
+  if(recordingInScene(settings,source)||sceneHasMotion(settings)){
+    // GIF: the standard video export, then sampled into a looping GIF (last fifth of the progress).
+    if(quality==='gif'){const video=await videoBlob(settings,source,photo,'video/mp4',signal,value=>report(value*.8),audio,'standard');const {gifFromVideo}=await import('./gif-export.js');const blob=await gifFromVideo(video,{signal,report:value=>report(.8+value*.2)});return new File([blob],name+'.gif',{type:'image/gif'});}
+    const mime='video/mp4',extension='mp4',blob=await videoBlob(settings,source,photo,mime,signal,report,audio,quality);return new File([blob],name+'.'+extension,{type:blob.type});}
   const page=project.pages?pageFor(project,index):null;
   const primary=page?project.items.find(item=>page.objects.some(object=>object.itemId===item.id))?.source:source;
   const {mime,extension}=await formatForMedia(primary);
@@ -28,7 +31,7 @@ export function deliverToBot(app,file,requestId,signal,report,quality='high') {
   return new Promise((resolve,reject)=>{
     const xhr=new XMLHttpRequest();xhr.open('POST','/api/exports/telegram');
     xhr.setRequestHeader('X-Telegram-Init-Data',app.initData);xhr.setRequestHeader('X-Export-ID',requestId);
-    xhr.setRequestHeader('X-Export-Quality',quality);
+    xhr.setRequestHeader('X-Export-Quality',quality==='gif'?'standard':quality);
     const abort=()=>xhr.abort();signal.addEventListener('abort',abort,{once:true});
     const cleanup=()=>signal.removeEventListener('abort',abort);
     xhr.upload.onprogress=event=>{if(event.lengthComputable)report(event.loaded/event.total);};

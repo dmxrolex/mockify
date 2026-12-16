@@ -342,7 +342,9 @@ export function pageScene(project,index) {
   // pose that the scene settings mirror below. Identity keys (frame kind, lock, crop...) never fill in.
   const pageDefaults=Object.fromEntries(Object.entries(poseFor(page.settings)).filter(([key])=>!identityKeys.includes(key)));
   const pageObjects=ordered.map((object,index)=>({...object,pose:{...pageDefaults,...object.pose},index}));
-  return {settings:{...page.settings,...selected?.pose,primaryVideoItemId:prior.items.find(item=>item.source.kind==='video'&&page.objects.some(object=>object.itemId===item.id))?.id,selectedLayerId:page.settings.selectedLayerId,editorMode:page.mode,pageObjects,layers:decorated},source,photo:page.photo??prior.photo,page};
+  // Music clips resolved to their audio files, for playback and export.
+  const audio=new Map((prior.audio??[]).map(track=>[track.id,track.source])),music=(page.settings.music??[]).flatMap(clip=>audio.has(clip.audioId)?[{...clip,source:audio.get(clip.audioId)}]:[]);
+  return {settings:{...page.settings,_music:music,...selected?.pose,primaryVideoItemId:prior.items.find(item=>item.source.kind==='video'&&page.objects.some(object=>object.itemId===item.id))?.id,selectedLayerId:page.settings.selectedLayerId,editorMode:page.mode,pageObjects,layers:decorated},source,photo:page.photo??prior.photo,page};
 }
 
 // Borders tool: dress one photo in a plain border, a frame (browser, instant photo, film...) or
