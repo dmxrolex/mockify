@@ -7,7 +7,7 @@
   font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 }
 .terms-sheet[open] { display:flex; }
-.terms-sheet::backdrop { background:#0000008c; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.terms-sheet::backdrop { background:#0000008c; }
 .terms-grabber { align-self:center; inline-size:36px; block-size:5px; margin-block-start:8px; border-radius:3px; background:#ffffff40; }
 .terms-heading { display:flex; align-items:flex-start; gap:12px; padding:10px 14px 10px 20px; }
 .terms-heading > div { flex:1; min-inline-size:0; }

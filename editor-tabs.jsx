@@ -5,13 +5,16 @@ import { LookThumb, useLookPress } from './looks-ui.jsx';
 import { hapticSelection, hapticImpact } from './haptics.js';
 import { dismissBackdrop } from './dialog-dismiss.js';
 import { PanelHeader } from './tune-panel.jsx';
+import { jellyPress } from './ui-motion.js';
 import './editor-tabs.css';
+import {glyph as lucideGlyph} from './icons.js';
+import * as Lucide from 'lucide';
 
 const glyph={
-  plus:<path d="M12 5v14M5 12h14"/>,
-  check:<path d="m5 12 5 5 9-10"/>,
-  close:<path d="M7 7l10 10M17 7 7 17"/>,
-  back:<path d="m15 5-7 7 7 7"/>,
+  plus:lucideGlyph(Lucide.Plus),
+  check:lucideGlyph(Lucide.Check),
+  close:lucideGlyph(Lucide.X),
+  back:lucideGlyph(Lucide.ChevronLeft),
 };
 const Glyph=({name})=><svg viewBox="0 0 24 24" aria-hidden="true">{glyph[name]}</svg>;
 
@@ -66,11 +69,36 @@ export function MorePanel({items,onBack}){
 }
 
 // The single "+" entry point for everything that can be added.
-export function AddSheet({items,onClose}){
-  const dialog=useRef(null),choice=useRef(null);
-  useLayoutEffect(()=>{dialog.current.showModal();dialog.current.querySelector('button')?.focus({preventScroll:true});},[]);
-  return <dialog ref={dialog} className="add-sheet" closedby="any" aria-label={t('Add')} onClick={event=>dismissBackdrop(event,()=>dialog.current.close())} onClose={()=>{const action=choice.current;onClose();action?.();}}>
-    <div className="add-grid" style={{'--count':items.length}}>{items.map((item,index)=><button key={item.key} type="button" data-add={item.key} style={{'--i':index}} aria-label={item.caption?t(item.label)+'. '+t(item.caption):t(item.label)} disabled={item.disabled} onClick={()=>{hapticImpact('light');choice.current=item.action;dialog.current.close();}}><span className="add-tile">{item.icon}</span><strong>{t(item.label)}</strong></button>)}</div>
-  </dialog>;
+// The + on the canvas opens a radial menu: the + turns into ×, and the options swing out clockwise
+// around it on a quarter arc, then swing back anticlockwise when it closes. Escape, a tap outside
+// or picking an option closes it.
+// Each option sits on the arc; its label sits just outside it, pointing away from the +.
+function dialPlace(angle,index){
+  const radians=angle*Math.PI/180,x=Math.cos(radians),y=Math.sin(radians);
+  return {'--angle':angle+'deg','--i':index,'--lx':(x*31).toFixed(1)+'px','--ly':(y*31).toFixed(1)+'px','--tx':(-50+50*x).toFixed(0)+'%','--ty':(-50+50*y).toFixed(0)+'%'};
+}
+
+export function AddDial({open,items,onOpen,onClose,disabled,plus}){
+  const root=useRef(null),button=useRef(null);
+  useEffect(()=>{
+    if(!open)return;
+    const key=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();button.current?.focus({preventScroll:true});onClose();}};
+    const outside=event=>{if(!root.current?.contains(event.target)&&!event.target.closest?.('.add-scrim'))onClose();};
+    document.addEventListener('keydown',key,true);document.addEventListener('pointerdown',outside,true);
+    const frame=requestAnimationFrame(()=>root.current?.querySelector('.add-item:not(:disabled)')?.focus({preventScroll:true}));
+    return()=>{cancelAnimationFrame(frame);document.removeEventListener('keydown',key,true);document.removeEventListener('pointerdown',outside,true);};
+  },[open]);
+  const step=items.length>1?90/(items.length-1):0;
+  return <>
+    {open&&<div className="add-scrim" aria-hidden="true" onPointerDown={event=>{event.preventDefault();event.stopPropagation();onClose();}}/>}
+    <div ref={root} className="add-dial" data-open={open||undefined}>
+      <div className="add-orbit" role="menu" aria-label={t('Add')} inert={open?undefined:''}>
+        {items.map((item,index)=><button key={item.key} type="button" role="menuitem" className="add-item" data-add={item.key} style={dialPlace(180-index*step,index)} aria-label={item.caption?t(item.label)+'. '+t(item.caption):t(item.label)} disabled={item.disabled} onClick={()=>{hapticImpact('light');onClose();item.action();}}>
+          <span className="add-face"><span className="add-bubble">{item.icon}</span><small>{t(item.label)}</small></span>
+        </button>)}
+      </div>
+      <button ref={button} type="button" className="round-action add-media" aria-haspopup="menu" aria-expanded={open} aria-label={t(open?'Close':'Add media')} disabled={disabled} onPointerDown={jellyPress} onClick={()=>{hapticSelection();if(open)onClose();else onOpen();}}>{plus}</button>
+    </div>
+  </>;
 }
 
