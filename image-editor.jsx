@@ -93,9 +93,9 @@ export default function ImageHandles({settings:scene,media,update:save,onSelect,
       next.x=g.settings.x+(event.clientX-g.start.x)/g.rect.width*100;next.y=g.settings.y+(event.clientY-g.start.y)/g.rect.height*100;
       if(!background&&moved.current){const delta=alignment.snap(geometryFor({...g.settings,...next},media,g.rect.width,g.rect.height),event.altKey);next.x+=delta.dx/g.rect.width*100;next.y+=delta.dy/g.rect.height*100;}
     }
-    if(g.type==='resize')next.scale=Math.max(10,Math.min(300,g.settings.scale*Math.hypot(event.clientX-g.center.x,event.clientY-g.center.y)/Math.max(1,g.distance)));
+    if(g.type==='resize')next.scale=Math.max(10,Math.min(1000,g.settings.scale*Math.hypot(event.clientX-g.center.x,event.clientY-g.center.y)/Math.max(1,g.distance)));
     if(g.type==='rotate')next.roll=g.settings.roll+(Math.atan2(event.clientY-g.center.y,event.clientX-g.center.x)-g.angle)*180/Math.PI;
-    if(g.type==='pinch'&&points.length>1){next.scale=Math.max(10,Math.min(300,g.settings.scale*Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y)/Math.max(1,g.distance)));next.roll=g.settings.roll+(Math.atan2(points[1].y-points[0].y,points[1].x-points[0].x)-g.angle)*180/Math.PI;next.x=g.settings.x+((points[0].x+points[1].x)/2-g.start.x)/g.rect.width*100;next.y=g.settings.y+((points[0].y+points[1].y)/2-g.start.y)/g.rect.height*100;}
+    if(g.type==='pinch'&&points.length>1){next.scale=Math.max(10,Math.min(1000,g.settings.scale*Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y)/Math.max(1,g.distance)));next.roll=g.settings.roll+(Math.atan2(points[1].y-points[0].y,points[1].x-points[0].x)-g.angle)*180/Math.PI;next.x=g.settings.x+((points[0].x+points[1].x)/2-g.start.x)/g.rect.width*100;next.y=g.settings.y+((points[0].y+points[1].y)/2-g.start.y)/g.rect.height*100;}
     pending.current=next;if(!frame.current)frame.current=requestAnimationFrame(flush);
     if(g.type==='drag')onDragOver?.({x:event.clientX,y:event.clientY});
   }
@@ -116,7 +116,7 @@ export default function ImageHandles({settings:scene,media,update:save,onSelect,
     }
     if(event.key==='Enter'){event.preventDefault();save({selectedLayerId:id});onEdges(id);return;}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();event.stopPropagation();const step=event.shiftKey?10:2;
-    if(type==='resize')update({scale:Math.max(10,Math.min(300,settings.scale+(['ArrowRight','ArrowUp'].includes(event.key)?step:-step)))});
+    if(type==='resize')update({scale:Math.max(10,Math.min(1000,settings.scale+(['ArrowRight','ArrowUp'].includes(event.key)?step:-step)))});
     else if(type==='rotate')update({roll:settings.roll+(['ArrowRight','ArrowUp'].includes(event.key)?step:-step)});
     else update({x:settings.x+(event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0)/bounds.width*100,y:settings.y+(event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0)/bounds.height*100});
     setAnnouncement('Image adjusted');

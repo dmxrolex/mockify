@@ -27,3 +27,15 @@ test('plain borders, frames, the iPhone and back to none',()=>{
   assert.equal(pose(next).device,'flat');assert.equal(pose(next).assetKind,undefined);assert.equal(borderChoice(pose(next)),'none');
   assert.equal(pageScene(next,0).settings.pageObjects[0].pose.frameAspect,undefined);
 });
+
+test('a crop made before a border stays on the photo inside it, and comes back without the border',()=>{
+  const crop={left:.25,right:.25,top:0,bottom:0},cropped={...project,pages:[{...project.pages[0],objects:[{...project.pages[0].objects[0],pose:{...pose(project),imageCrop:crop}}]}]};
+  let next=setObjectBorder(cropped,'o','white',{width:4});
+  assert.deepEqual(pose(next).photoCrop,crop);assert.equal(pose(next).imageCrop,undefined);
+  const box=innerBox('border',pose(next),pose(next).frameAspect*1000,1000);
+  assert.ok(Math.abs(box.width/box.height-800/900)<1e-3,'border takes the cropped shape');
+  next=setObjectBorder(next,'o','gold');
+  assert.deepEqual(pose(next).photoCrop,crop);
+  next=setObjectBorder(next,'o','none');
+  assert.deepEqual(pose(next).imageCrop,crop);assert.equal(pose(next).photoCrop,undefined);
+});

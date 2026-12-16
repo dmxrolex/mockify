@@ -1,6 +1,6 @@
 import {assetFor,isAssetFrame,frameAspectFor} from './asset-library.js';
 // Pages contain references to uploaded media; transforms never copy image data.
-export const objectKeys = ['locked','autoLayout','imageCrop','imageCropBasis','imagePattern','assetKind','assetEmpty','brightness','contrast','saturation','warmth','device','finish','angle','yaw','pitch','light','scale','x','y','roll','zoom','cleanup','top','bottom','fit','shadow','shadowStyle','shadowAngle','shadowSoftness','shadowDistance','shadowColor','statusTone','statusStyle','statusTime','statusBattery','imageEdges','imageFlip','hideDevice','motion','motionSeconds','motionFrom','motionTo','trimStart','trimEnd','videoCuts','videoCutPoints','borderStyle','borderWidth','frameAspect'];
+export const objectKeys = ['locked','autoLayout','imageCrop','imageCropBasis','photoCrop','imagePattern','assetKind','assetEmpty','brightness','contrast','saturation','warmth','device','finish','angle','yaw','pitch','light','scale','x','y','roll','zoom','cleanup','top','bottom','fit','shadow','shadowStyle','shadowAngle','shadowSoftness','shadowDistance','shadowColor','statusTone','statusStyle','statusTime','statusBattery','imageEdges','imageFlip','hideDevice','motion','motionSeconds','motionFrom','motionTo','trimStart','trimEnd','videoCuts','videoCutPoints','borderStyle','borderWidth','frameAspect'];
 const objectKeySet = new Set(objectKeys);
 
 export const defaultImagePattern={size:22,spacing:35,opacity:38,stagger:true,angle:0};
@@ -12,7 +12,7 @@ const PHONE_ASPECT = 1350/2760;
 const aspectOf = object => object.pose.device==='flat'?Math.max(.2,Math.min(5,Number(object.aspect)||1)):PHONE_ASPECT;
 const ratios = {square:1,story:9/16,wide:16/9,portrait:4/5,appstore:1320/2868};
 const uid = () => globalThis.crypto?.randomUUID?.() ?? 'object-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-const identityKeys=['assetKind','assetEmpty','frameAspect','borderStyle','borderWidth','lookSlot','imageCrop','imageCropBasis','locked','hideDevice','imageFlip','motion','motionSeconds','motionFrom','motionTo','imagePattern'];
+const identityKeys=['assetKind','assetEmpty','frameAspect','borderStyle','borderWidth','lookSlot','imageCrop','imageCropBasis','photoCrop','locked','hideDevice','imageFlip','motion','motionSeconds','motionFrom','motionTo','imagePattern'];
 // One object's full settings: the scene settings, then that object's own pose, with identity keys
 // never borrowed from whichever object the scene settings currently mirror.
 export const objectSettings=(settings,pose)=>({...settings,...Object.fromEntries(identityKeys.map(key=>[key,pose[key]])),...pose,imagePattern:pose.imagePattern??null});
@@ -353,8 +353,11 @@ export function setObjectBorder(project,id,choice,{width}={}){
   return updateCurrent(prior,page=>{
     const objects=page.objects.map(object=>{
       if(object.id!==id)return object;
-      const source=prior.items.find(item=>item.id===object.itemId)?.source,aspect=source?.width&&source?.height?source.width/source.height:1;
-      let {framedPose,...base}=object,pose=Object.fromEntries(Object.entries(object.pose).filter(([key])=>!borderKeys.includes(key)||(key==='assetKind'&&object.pose.assetKind==='phone')));
+      // A crop made before a border goes inside it: the photo stays cropped and the border takes the
+      // cropped shape. Removing the border hands the crop back to the photo.
+      const inner=object.pose.photoCrop??(object.pose.assetKind?null:object.pose.imageCrop)??null,cut=key=>Math.max(0,Math.min(.9,Number(inner?.[key])||0)),cropped={width:1-cut('left')-Math.min(.95-cut('left'),cut('right')),height:1-cut('top')-Math.min(.95-cut('top'),cut('bottom'))};
+      const source=prior.items.find(item=>item.id===object.itemId)?.source,aspect=source?.width&&source?.height?source.width*cropped.width/(source.height*cropped.height):1;
+      let {framedPose,...base}=object,pose=Object.fromEntries(Object.entries(object.pose).filter(([key])=>(!borderKeys.includes(key)||(key==='assetKind'&&object.pose.assetKind==='phone'))&&(!inner||!['imageCrop','imageCropBasis','photoCrop'].includes(key))));
       if(pose.assetKind==='phone'){delete pose.assetKind;}
       const flat={...pose,device:'flat',cleanup:'off'};
       if(choice==='phone'){
@@ -362,9 +365,9 @@ export function setObjectBorder(project,id,choice,{width}={}){
         return {...base,pose:framedPose?{...framedPose,...Object.fromEntries(['locked','x','y','roll','scale','imageFlip'].filter(key=>key in pose).map(key=>[key,pose[key]]))}:{...pose,device:'iphone18',cleanup:'auto',fit:'cover'}};
       }
       const keep=object.pose.device!=='flat'?{framedPose:{...object.pose}}:framedPose?{framedPose}:{};
-      if(choice==='none')return {...base,...keep,pose:flat};
+      if(choice==='none')return {...base,...keep,pose:inner?{...flat,imageCrop:inner}:flat};
       const style=['white','black','glass','aurora','gold','neon','cream','line'].includes(choice)?choice:null,kind=style?'border':choice;
-      const next={...flat,assetKind:kind,assetEmpty:false,...(style?{borderStyle:style,borderWidth:width??object.pose.borderWidth??1.5}:{})};
+      const next={...flat,...(inner?{photoCrop:inner}:{}),assetKind:kind,assetEmpty:false,...(style?{borderStyle:style,borderWidth:width??object.pose.borderWidth??1.5}:{})};
       return {...base,...keep,pose:{...next,frameAspect:frameAspectFor(kind,aspect,next)}};
     });
     const byId=new Map(objects.map(object=>[object.id,object]));

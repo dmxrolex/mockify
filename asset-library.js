@@ -134,7 +134,7 @@ export function drawAssetFrame(ctx,pose,media,width,height){
   ctx.save();ctx.beginPath();ctx.roundRect(0,0,width,height,radius);ctx.clip();
   const fill=ctx.createLinearGradient(0,0,width,height);fill.addColorStop(0,glass?'rgba(212,233,255,.28)':'#434750');fill.addColorStop(1,glass?'rgba(92,116,157,.1)':'#181b21');ctx.fillStyle=fill;ctx.fillRect(0,0,width,height);
   ctx.save();ctx.beginPath();ctx.roundRect(pad,pad,width-pad*2,height-pad*2,Math.max(0,radius-pad));ctx.clip();
-  if(!pose.assetEmpty&&media?.element){const scale=Math.max((width-pad*2)/media.width,(height-pad*2)/media.height),w=media.width*scale,h=media.height*scale;ctx.drawImage(media.element,pad+(width-pad*2-w)/2,pad+(height-pad*2-h)/2,w,h);}
+  if(!pose.assetEmpty&&media?.element)coverPhoto(ctx,pose,media,pad,pad,width-pad*2,height-pad*2);
   else {ctx.strokeStyle=glass?'#d5e2ef99':'#c1c8d080';ctx.lineWidth=width*.007;ctx.lineCap='round';ctx.lineJoin='round';const x=width*.35,y=height*.32,w=width*.3,h=height*.36;ctx.beginPath();ctx.roundRect(x,y,w,h,width*.025);ctx.stroke();ctx.beginPath();ctx.moveTo(x,y+h*.8);ctx.lineTo(x+w*.38,y+h*.4);ctx.lineTo(x+w*.65,y+h*.7);ctx.lineTo(x+w*.8,y+h*.55);ctx.lineTo(x+w,y+h*.78);ctx.stroke();}
   ctx.restore();ctx.beginPath();ctx.roundRect(width*.0015,height*.0015,width*.997,height*.997,radius);ctx.strokeStyle=glass?'#e9f5ff80':'#c4ccd040';ctx.lineWidth=Math.max(1,width*.003);ctx.stroke();ctx.restore();
 }
@@ -262,9 +262,18 @@ function paintBorderFinish(ctx,style,box,radius,width,height,outer,pad){
     const at=pad*.45;ctx.beginPath();ctx.roundRect(at,at,width-at*2,height-at*2,Math.max(0,outer-at));ctx.stroke();ctx.stroke();ctx.restore();
   }
 }
+// The photo covers the box, using only its cropped part when it was cropped before the frame.
+function coverPhoto(ctx,pose,media,x,y,w,h){
+  const crop=pose.photoCrop??{},part=key=>Math.max(0,Math.min(.9,Number(crop[key])||0)),left=part('left'),top=part('top');
+  const c={x:media.width*left,y:media.height*top,width:media.width*(1-left-Math.min(.95-left,part('right'))),height:media.height*(1-top-Math.min(.95-top,part('bottom')))};
+  // Videos can decode at another size than they report; scale the source rect to the real frame.
+  const el=media.element,sx=(el.videoWidth||el.naturalWidth||el.width||media.width)/media.width,sy=(el.videoHeight||el.naturalHeight||el.height||media.height)/media.height;
+  const scale=Math.max(w/c.width,h/c.height),dw=c.width*scale,dh=c.height*scale;
+  ctx.drawImage(el,c.x*sx,c.y*sy,c.width*sx,c.height*sy,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+}
 function fillRound(ctx,pose,media,x,y,w,h,radius){
   ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,radius);ctx.clip();
-  if(!pose.assetEmpty&&media?.element){const scale=Math.max(w/media.width,h/media.height),dw=media.width*scale,dh=media.height*scale;ctx.drawImage(media.element,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}
+  if(!pose.assetEmpty&&media?.element)coverPhoto(ctx,pose,media,x,y,w,h);
   else {ctx.fillStyle='#2b2e36';ctx.fillRect(x,y,w,h);}
   ctx.restore();
 }
