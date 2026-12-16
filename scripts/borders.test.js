@@ -39,3 +39,11 @@ test('a crop made before a border stays on the photo inside it, and comes back w
   next=setObjectBorder(next,'o','none');
   assert.deepEqual(pose(next).imageCrop,crop);assert.equal(pose(next).photoCrop,undefined);
 });
+
+test('a cropped photo keeps its crop and rotation when it goes into the iPhone',()=>{
+  const crop={left:.25,right:.25},cropped={...project,pages:[{...project.pages[0],objects:[{...project.pages[0].objects[0],pose:{...pose(project),imageCrop:crop}}]}]};
+  let next=setObjectBorder(cropped,'o','phone');
+  assert.deepEqual(pose(next).imageCrop,crop);assert.equal(pose(next).roll,4);
+  next=setObjectBorder(setObjectBorder(cropped,'o','white'),'o','phone');
+  assert.deepEqual(pose(next).imageCrop,crop);assert.equal(pose(next).photoCrop,undefined);
+});

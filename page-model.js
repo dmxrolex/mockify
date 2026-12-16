@@ -362,7 +362,8 @@ export function setObjectBorder(project,id,choice,{width}={}){
       const flat={...pose,device:'flat',cleanup:'off'};
       if(choice==='phone'){
         if(object.pose.device!=='flat')return object;
-        return {...base,pose:framedPose?{...framedPose,...Object.fromEntries(['locked','x','y','roll','scale','imageFlip'].filter(key=>key in pose).map(key=>[key,pose[key]]))}:{...pose,device:'iphone18',cleanup:'auto',fit:'cover'}};
+        const crop=inner?{imageCrop:inner}:{};
+        return {...base,pose:framedPose?{...framedPose,...Object.fromEntries(['locked','x','y','roll','scale','imageFlip'].filter(key=>key in pose).map(key=>[key,pose[key]])),...crop}:{...pose,...crop,device:'iphone18',cleanup:'auto',fit:'cover'}};
       }
       const keep=object.pose.device!=='flat'?{framedPose:{...object.pose}}:framedPose?{framedPose}:{};
       if(choice==='none')return {...base,...keep,pose:inner?{...flat,imageCrop:inner}:flat};
