@@ -1,3 +1,4 @@
+import {drawChatCaption} from './captions-render.js';
 import {objectSettings} from './page-model.js';
 import {drawMark,markOf} from './watermark.js';
 import {drawRecordedGesture} from './gesture-render.js';
@@ -891,6 +892,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
           return point;
         },unit);
       }
+      if(settings.chatCaptions)drawChatCaption(ctx,settings.chatCaptions,settings._timelineTime??0,canvas.width,canvas.height);
       return;
     }
     if(!showcase(settings,media,photo,progress)){paintScene(settings,media,photo,progress);designBlur(ctx,settings.blurEffects?.design,++blurRevision);}

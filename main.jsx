@@ -12,8 +12,9 @@ import './showcase.css';
 import './timeline-inspector.css';
 import {useSequencePlayback} from './use-sequence-playback.js';
 import {useMusicPlayback} from './use-music-playback.js';
+import {addCaption,captionItems,removeCaption,updateCaption} from './captions-model.js';
 import {addMusicClip,duplicateMusic,removeMusic,splitMusic,updateMusic} from './music-model.js';
-import {timelineFor,timelineDuration,placedClips,timelineOwner,effectTime,cameraValue,cameraFrames,timelineId,updateTimeline,removeTimelineItem,splitTimelineClip} from './timeline-model.js';
+import {timelineFor,timelineDuration,placedClips,timelineOwner,effectTime,cameraValue,cameraFrames,timelineId,updateTimeline,removeTimelineItem,splitTimelineClip,clipSpan,toSourceTime,toProjectTime} from './timeline-model.js';
 import {recordingInScene} from './video-plan.js';
 import {assetLibrary,assetFor,loadAsset} from './asset-library.js';
 import React, { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
@@ -429,7 +430,8 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   project=ensurePages(project);
   const [panel, setPanel] = useState(null);
   const [timelineSelection,setTimelineSelection]=useState(null),[keyframeId,setKeyframeId]=useState(null);
-  const sequenceInput=useRef(null),sequenceImport=useRef(null),musicInput=useRef(null);
+  const sequenceInput=useRef(null),sequenceImport=useRef(null),musicInput=useRef(null),captionTask=useRef(null);
+  const [captionJob,setCaptionJob]=useState(null);
   const [fillTarget,setFillTarget]=useState(null),[assetBusy,setAssetBusy]=useState(false);
   const fillInput=useRef(null),fillRequest=useRef(null),assetAlive=useRef(true);
   useEffect(()=>()=>{assetAlive.current=false;},[]);
@@ -466,7 +468,8 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   useEffect(()=>{if(exporting)sequence.seek(current);},[exporting]);
   useEffect(()=>{setTimelineSelection(null);sequence.seek(0);},[project.pages?.[project.pageIndex??0]?.id]);
   const activeMain=placedClips(timeline).find(c=>current>=c.start&&current<c.end)??placedClips(timeline).at(-1);
-  const selectedTimelineItem=timelineSelection&&(timelineSelection.type==='music'?musicClips:{clip:timeline?.main,overlay:timeline?.overlays,gesture:timeline?.gestures,camera:timeline?.cameras}[timelineSelection.type]??[]).find(c=>c.id===timelineSelection.id);
+  const chatCaptions=timeline?baseSettings.chatCaptions??null:null;
+  const selectedTimelineItem=timelineSelection&&(timelineSelection.type==='caption'?captionItems(chatCaptions):timelineSelection.type==='music'?musicClips:{clip:timeline?.main,overlay:timeline?.overlays,gesture:timeline?.gestures,camera:timeline?.cameras}[timelineSelection.type]??[]).find(c=>c.id===timelineSelection.id);
   const timelineTarget=selectedTimelineItem&&timelineSelection.type!=='clip'?timelineSelection:activeMain?{type:'clip',id:activeMain.id}:null;
   const selectedEntry=timelineTarget&&({clip:timeline?.main,overlay:timeline?.overlays,gesture:timeline?.gestures,camera:timeline?.cameras}[timelineTarget.type]??[]).find(c=>c.id===timelineTarget.id);
   const owner=selectedEntry?timelineOwner(timeline,selectedEntry.clipId??selectedEntry.id):null;
@@ -501,10 +504,10 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       return object?changePage(selectObject(prior,id),{imagePattern:pattern??object.pose.imagePattern??defaultImagePattern}):prior;
     });
     switchControls('pattern');
-  },onFill:(id,button)=>setFillTarget({id,anchor:{current:button}}),onDropIntoFrame:(sourceId,frameId)=>mutateProject(prior=>{const page=pageFor(prior),object=page.objects.find(object=>object.id===sourceId);return object?fillAssetFrame(prior,frameId,object.itemId,sourceId):prior;}),onSelect:id=>{if(timeline){const main=placedClips(timeline).find(c=>c.objectId===id&&current>=c.start&&current<c.end),overlay=timeline.overlays.find(c=>c.objectId===id&&current>=c.start&&current<c.start+c.out-c.in);if(main||overlay)setTimelineSelection({type:main?'clip':'overlay',id:(main??overlay).id});}mutateProject(prior=>selectObject(prior,id));if(sheet==='text'||sheet==='layers')switchPanel(controlStage.current,()=>setSheet(null));},onDeselect:()=>update({selectedLayerId:null}),onCrop:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('crop');},onUpdate:(id,patch)=>{
+  },onFill:(id,button)=>setFillTarget({id,anchor:{current:button}}),onDropIntoFrame:(sourceId,frameId)=>mutateProject(prior=>{const page=pageFor(prior),object=page.objects.find(object=>object.id===sourceId);return object?fillAssetFrame(prior,frameId,object.itemId,sourceId):prior;}),onSelect:id=>{if(timeline){const main=placedClips(timeline).find(c=>c.objectId===id&&current>=c.start&&current<c.end),overlay=timeline.overlays.find(c=>c.objectId===id&&current>=c.start&&current<c.start+clipSpan(c));if(main||overlay)setTimelineSelection({type:main?'clip':'overlay',id:(main??overlay).id});}mutateProject(prior=>selectObject(prior,id));if(sheet==='text'||sheet==='layers')switchPanel(controlStage.current,()=>setSheet(null));},onDeselect:()=>update({selectedLayerId:null}),onCrop:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('crop');},onUpdate:(id,patch)=>{
     // A manual move, resize or rotate makes the object the user's: auto layout leaves it alone from now on.
     if(['x','y','scale','roll'].some(key=>key in patch)&&!patch._stack)patch={...patch,autoLayout:false};
-    const main=timeline&&placedClips(timeline).find(c=>c.objectId===id&&current>=c.start&&current<c.end),overlay=timeline?.overlays.find(c=>c.objectId===id&&current>=c.start&&current<c.start+c.out-c.in),entry=main??overlay;
+    const main=timeline&&placedClips(timeline).find(c=>c.objectId===id&&current>=c.start&&current<c.end),overlay=timeline?.overlays.find(c=>c.objectId===id&&current>=c.start&&current<c.start+clipSpan(c)),entry=main??overlay;
     if(entry){const type=main?'clip':'overlay';if(timelineSelection?.id!==entry.id)setTimelineSelection({type,id:entry.id});mutateProject(prior=>changePage(selectObject(prior,id),Object.keys(patch).length?{timeline:updateTimeline(timeline,type,entry.id,{pose:{...entry.pose,...patch}})}:{}));}
     else mutateProject(prior=>changePage(selectObject(prior,id),patch));
   },onFillSpot:id=>fillSpot?.(id),onDuplicate:id=>mutateProject(prior=>duplicateObject(prior,id)),onRemove:id=>{if(timeline&&owner?.objectId===id)deleteTimeline(timeline.main.some(c=>c.id===owner.id)?'clip':'overlay',owner.id);else mutateProject(prior=>removeObject(prior,id));},onFrame:id=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,id)),onShadow:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('shadow');},onEdges:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('edges');}};
@@ -541,6 +544,39 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     }catch(error){notify(error.message||'Could not open audio');}
     finally{if(assetAlive.current)setAssetBusy(false);}
   }
+  // Captions: detected ones are marked auto until edited, so reading the chat again replaces only those.
+  function commitCaptions(next){mutateProject(prior=>changePage(ensurePages(prior),{chatCaptions:captionItems(next).length?next:null}));}
+  function changeCaptions(action,id,value){
+    const captions=chatCaptions??{style:'bubble',items:[]};
+    if(action==='add'){const next=addCaption(captions,{start:Math.min(value,Math.max(0,duration-.5)),duration}),known=new Set(captionItems(captions).map(item=>item.id)),added=captionItems(next).find(item=>!known.has(item.id));commitCaptions(next);if(added)setTimelineSelection({type:'caption',id:added.id});return;}
+    if(action==='style'){commitCaptions({...captions,style:value});return;}
+    if(action==='delete'){commitCaptions(removeCaption(captions,id));setTimelineSelection(null);return;}
+    if(action==='patch')commitCaptions(updateCaption(captions,id,value.text!==undefined?{...value,auto:false}:value));
+  }
+  async function autoCaptions(){
+    if(captionTask.current||!timeline)return;
+    const objects=new Map(baseSettings.pageObjects.map(object=>[object.id,object]));
+    const clips=placedClips(timeline).map(clip=>({...clip,source:scene.source[objects.get(clip.objectId)?.index]})).filter(clip=>clip.source?.kind==='video');
+    if(!clips.length){notify(t('Add a screen recording first'));return;}
+    const task=new AbortController(),pageId=pageFor(project)?.id;captionTask.current=task;setCaptionJob({progress:0,stage:'loading'});
+    let last=0;
+    try{
+      const {detectChatCaptions}=await import('./captions-detect.js');
+      const found=await detectChatCaptions(clips,{duration,signal:task.signal,language:document.documentElement.lang,report:(progress,stage)=>{const now=performance.now();if(now-last>120||progress>=1){last=now;setCaptionJob({progress,stage});}}});
+      if(task.signal.aborted)return;
+      const detected=found.map(item=>({...item,auto:true}));
+      mutateProject(prior=>{
+        const prepared=ensurePages(prior),page=pageFor(prepared);if(page?.id!==pageId)return prior;
+        const captions=page.settings.chatCaptions,kept=captionItems(captions).filter(item=>!item.auto);
+        const items=[...kept,...detected].sort((a,b)=>a.start-b.start);
+        return changePage(prepared,{chatCaptions:items.length?{style:captions?.style??'bubble',items}:null});
+      });
+      if(detected.length){setTimelineSelection({type:'caption',id:detected[0].id});sequence.seek(Math.min(detected[0].start+.4,(detected[0].start+detected[0].end)/2));notify(t(detected.length===1?'1 caption added':'{count} captions added').replace('{count}',detected.length));}
+      else notify(t('No new chat messages found. Add a caption at the playhead instead.'));
+    }catch(error){if(error?.name!=='AbortError')notify(t('Could not read the chat. Check your connection and try again.'));}
+    finally{if(captionTask.current===task)captionTask.current=null;setCaptionJob(null);}
+  }
+  useEffect(()=>()=>captionTask.current?.abort(),[]);
   function commitTimeline(next){mutateProject(prior=>changePage(ensurePages(prior),{timeline:next,showcase:null}));}
   function patchSequence(type,id,patch){commitTimeline(updateTimeline(timeline,type,id,patch));}
   function selectTimeline(type,id,{settings=false}={}){
@@ -550,7 +586,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     const parent=type==='gesture'||type==='camera'?timelineOwner(timeline,entry?.clipId):timelineOwner(timeline,id);
     if(parent?.objectId)mutateProject(prior=>baseSettings.pageObjects.some(o=>o.id===parent.objectId)?selectObject(prior,parent.objectId):changePage(prior,{selectedLayerId:parent.objectId}));
     if(type==='gesture'||type==='camera'){sequence.seek(effectTime(timeline,entry));switchControls('showcase');}
-    else {if(parent&&(current<parent.start||current>=parent.start+parent.out-parent.in))sequence.seek(parent.start);const text=baseSettings.layers.some(l=>l.id===parent?.objectId&&l.type==='text');
+    else {if(parent&&(current<parent.start||current>=parent.start+clipSpan(parent)))sequence.seek(parent.start);const text=baseSettings.layers.some(l=>l.id===parent?.objectId&&l.type==='text');
       // Selecting a clip keeps the open panel; only text or an explicit Clip settings request switches it.
       if(text)switchControls(null,'text');else if(settings)switchControls('showcase');}
   }
@@ -560,7 +596,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const selectedMoment=timelineTarget?.type==='gesture'?selectedEntry:null;
   const selectedCamera=timelineTarget?.type==='camera'?selectedEntry:null;
   const cameraKeys=selectedCamera?cameraFrames(selectedCamera,owner):[];
-  const selectedKeyframe=cameraKeys.find(k=>k.id===keyframeId)??cameraKeys.reduce((a,b)=>Math.abs(b.time-(owner.in+current-owner.start))<Math.abs(a.time-(owner.in+current-owner.start))?b:a,cameraKeys[0]);
+  const selectedKeyframe=cameraKeys.find(k=>k.id===keyframeId)??cameraKeys.reduce((a,b)=>Math.abs(b.time-toSourceTime(owner,current))<Math.abs(a.time-toSourceTime(owner,current))?b:a,cameraKeys[0]);
   const placementMoment=selectedMoment??(selectedCamera?{
     ...selectedCamera,...(selectedKeyframe??selectedCamera.legacyMoment??{x:.5,y:.5,zoom:1.65}),
     ...(selectedCamera.preset?{zoom:Math.max(1,...cameraKeys.map(key=>key.zoom))}:{}),gesture:'none',focus:true
@@ -577,9 +613,9 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   function openShowcase(){sequence.seek(current);switchControls('showcase');}
   function addSequenceEffect(kind,point,replace=false){
     const previous=replace?(selectedMoment??selectedCamera):null;
-    const parent=previous?owner:timelineTarget?.type==='overlay'&&owner&&targetObject&&current>=owner.start&&current<owner.start+owner.out-owner.in?owner:activeMain;
+    const parent=previous?owner:timelineTarget?.type==='overlay'&&owner&&targetObject&&current>=owner.start&&current<owner.start+clipSpan(owner)?owner:activeMain;
     if(!parent)return;
-    let sourceTime=previous?.time??Math.max(parent.in,Math.min(parent.out-.001,parent.in+current-parent.start));const id=previous?.id??timelineId();
+    let sourceTime=previous?.time??Math.max(parent.in,Math.min(parent.out-.001,toSourceTime(parent,current)));const id=previous?.id??timelineId();
     // Tap, Hold, Tap… in a row play one after another: a new effect starts where the touch (or
     // zoom) already at the playhead ends, instead of stacking on the same instant.
     if(!previous){
@@ -603,7 +639,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       commitTimeline({...timeline,cameras,gestures:[...gestures,gesture]});setTimelineSelection({type:'gesture',id});setKeyframeId(null);
     }
     // Show the new effect: the playhead goes to where it starts.
-    sequence.seek(previous?current:parent.start+sourceTime-parent.in);switchControls('showcase');return id;
+    sequence.seek(previous?current:Math.max(parent.start,toProjectTime(parent,sourceTime)));switchControls('showcase');return id;
   }
   function addTimeline(kind){
     if(assetBusy)return;
@@ -752,7 +788,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const liveTouches=false;
   function gestureFrom(track,touch){
     const parent=placedClips(track).find(c=>touch.time>=c.start&&touch.time<c.end);if(!parent)return null;
-    const time=parent.in+touch.time-parent.start,room=Math.max(.001,parent.out-time);
+    const time=toSourceTime(parent,touch.time),room=Math.max(.001,parent.out-time);
     return {id:timelineId(),clipId:parent.id,time,gesture:touch.kind,x:touch.x,y:touch.y,endX:touch.endX??touch.x,endY:touch.endY??touch.y,duration:touch.kind==='tap'?Math.min(.65,room):Math.min(room,4,Math.max(.3,touch.duration??1)),...ringOf(track.gestures.at(-1)),...(touch.auto?{auto:true}:{})};
   }
   function commitRecorded(){
@@ -819,7 +855,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   }
   return <div className="editor page" data-magic={magicOpen?'true':undefined} data-typing={typing?'true':undefined} data-video={video?'true':undefined} data-sheet={sheet ?? undefined} data-panel={activePanel ?? undefined} data-free={settings.device==='flat'?'true':undefined} data-shadow-wheel={activePanel==='shadow'&&shadowWheel?'true':undefined}>
     <div className="preview" style={{'--canvas-ratio':{portrait:.8,story:.5625,wide:16/9,appstore:1320/2868}[visibleScene.settings.ratio]??1,'--canvas-cap':'100dvh'}} data-page-swipe={swipeEnabled?true:undefined} {...pageSwipe}>
-      <Artboard key={currentPage?.id??'single'} magic={settings.pageObjects?.length&&!typing?{open:magicOpen,onClose:()=>setMagicOpen(false),onOpen:openMagic,settings,update,video,pages:count,onMagic:video?undefined:magicEffects,onPreview:video&&timeline?()=>{const from=Number.isFinite(settings.motionFrom)?settings.motionFrom:current>=duration-.5?0:current;sequence.play(from);}:undefined,onApplyAll:project.pages?applyEffectToAll:undefined,defaultSeconds:video&&duration?duration:EFFECT_SECONDS,disabled:busy}:null} effectLoop={effectLoop} livePlayback={video&&playing&&timeline?sequence.liveFrame:null} peeking={peek>.001} onEmptyAdd={()=>chooseSource()} touchRecorder={liveTouches?{source:scene.source[targetObject.index],index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),now:()=>currentRef.current,count:recordedCount,onTouch:touch=>{recorded.current.push(touch);setRecordedCount(recorded.current.length);}}:null} scene={artboardScene} mediaError={sequence.error} onRetryMedia={sequence.retry} ready={ready} time={video ? progress : 0} add={{open:addOpen,items:addItems,onOpen:()=>{setMagicOpen(false);setAddOpen(true);},onClose:()=>setAddOpen(false)}} busy={busy||assetBusy} video={video} textEditing={sheet==='text'} onTextTyping={setTyping} typingHost={typingHost} onCrop={()=>switchControls('crop')} pickPhoto={pickPhoto} onBackgroundDuplicate={()=>{if(photo)mutateProject(prior=>appendItems(ensurePages(prior),[{id:itemId(),source:photo,settings:{...defaults,device:'flat',fit:'contain',cleanup:'off'}}],{overlay:true}));}} updateText={update} onSelectCallout={()=>{if(sheet!=='callout')switchControls(null,'callout');}} onSelectText={selectText} textFocus={textFocus} onSelectImage={selectImage} onImageEdges={openImageEdges} blurSession={activePanel==='blur'?blurSession:null} setBlurSession={setBlurSession} changeBlur={changeBlur} blurPreview={blurPreview} setBlurPreview={setBlurPreview} blurAdjusting={blurAdjusting} objectActions={objectActions} cutoutBusy={cutoutBusy} showcaseEditing={!!video&&!playing&&activePanel==='showcase'} showcasePlaying={!!video&&playing} showcaseEditor={timeline&&activePanel==='showcase'&&!playing&&placementMoment&&targetObject?{source:scene.source[targetObject.index],media:visibleScene.source,index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),moment:placementMoment,onAdd:point=>addSequenceEffect('tap',point),onPatch:patchPlacement,disabled:false}:null}/>
+      <Artboard key={currentPage?.id??'single'} magic={settings.pageObjects?.length&&!typing&&timelineSelection?.type!=='caption'?{open:magicOpen,onClose:()=>setMagicOpen(false),onOpen:openMagic,settings,update,video,pages:count,onMagic:video?undefined:magicEffects,onPreview:video&&timeline?()=>{const from=Number.isFinite(settings.motionFrom)?settings.motionFrom:current>=duration-.5?0:current;sequence.play(from);}:undefined,onApplyAll:project.pages?applyEffectToAll:undefined,defaultSeconds:video&&duration?duration:EFFECT_SECONDS,disabled:busy}:null} effectLoop={effectLoop} livePlayback={video&&playing&&timeline?sequence.liveFrame:null} peeking={peek>.001} onEmptyAdd={()=>chooseSource()} touchRecorder={liveTouches?{source:scene.source[targetObject.index],index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),now:()=>currentRef.current,count:recordedCount,onTouch:touch=>{recorded.current.push(touch);setRecordedCount(recorded.current.length);}}:null} scene={artboardScene} mediaError={sequence.error} onRetryMedia={sequence.retry} ready={ready} time={video ? progress : 0} add={{open:addOpen,items:addItems,onOpen:()=>{setMagicOpen(false);setAddOpen(true);},onClose:()=>setAddOpen(false)}} busy={busy||assetBusy} video={video} textEditing={sheet==='text'} onTextTyping={setTyping} typingHost={typingHost} onCrop={()=>switchControls('crop')} pickPhoto={pickPhoto} onBackgroundDuplicate={()=>{if(photo)mutateProject(prior=>appendItems(ensurePages(prior),[{id:itemId(),source:photo,settings:{...defaults,device:'flat',fit:'contain',cleanup:'off'}}],{overlay:true}));}} updateText={update} onSelectCallout={()=>{if(sheet!=='callout')switchControls(null,'callout');}} onSelectText={selectText} textFocus={textFocus} onSelectImage={selectImage} onImageEdges={openImageEdges} blurSession={activePanel==='blur'?blurSession:null} setBlurSession={setBlurSession} changeBlur={changeBlur} blurPreview={blurPreview} setBlurPreview={setBlurPreview} blurAdjusting={blurAdjusting} objectActions={objectActions} cutoutBusy={cutoutBusy} showcaseEditing={!!video&&!playing&&activePanel==='showcase'} showcasePlaying={!!video&&playing} showcaseEditor={timeline&&activePanel==='showcase'&&!playing&&placementMoment&&targetObject?{source:scene.source[targetObject.index],media:visibleScene.source,index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),moment:placementMoment,onAdd:point=>addSequenceEffect('tap',point),onPatch:patchPlacement,disabled:false}:null}/>
       {video&&!settings.imagePattern&&activePanel==='phone'&&videoSettings.device!=='flat'&&settings.pageObjects?.length>0&&<PreviewZoom settings={videoSettings} update={updateVideo}/>}
       {!video&&settings.pageObjects&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')} ratio={settings.ratio} onRatio={ratio=>update({ratio})} effectPlaying={!!effectLoop} onEffectPlay={stillHasMotion&&activePanel!=='motion'?()=>setEffectPreview(on=>!on):undefined}/>}
       {video&&count>1&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')}/>}
@@ -828,6 +864,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
         effect={hasSelectedObject&&hasMotion(settings)?{id:'motion',label:t(motionEffects.find(item=>item.id===settings.motion)?.label??'Effect'),from:Number.isFinite(settings.motionFrom)?settings.motionFrom:0,to:Number.isFinite(settings.motionTo)?Math.min(duration,settings.motionTo):duration}:null}
         onEffect={patch=>update(patch)} onOpenEffect={settings.pageObjects?.length?openMagic:undefined}
         onPlay={togglePlayback} onSeek={sequence.seek} onSelect={selectTimeline} onPatch={patchSequence} onSplit={splitVideo} onDelete={deleteTimeline} onAdd={addTimeline}
+        captions={chatCaptions} captionJob={captionJob} onCaptions={changeCaptions} onAutoCaptions={autoCaptions} onCancelCaptions={()=>{captionTask.current?.abort();captionTask.current=null;setCaptionJob(null);}}
         music={musicClips} onAddMusic={()=>musicInput.current?.click()} onMusic={changeMusic}
         onReorder={(id,index)=>{const main=[...timeline.main],from=main.findIndex(c=>c.id===id);if(from<0)return;const [clip]=main.splice(from,1);main.splice(index,0,clip);commitTimeline({...timeline,main});}}/>}
       </React.Suspense>

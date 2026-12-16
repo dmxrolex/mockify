@@ -177,7 +177,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
     for(const state of states){
       function* times(){
         const first=Math.max(0,Math.ceil(state.start*fps-1e-7)),last=Math.min(count,Math.ceil(state.end*fps-1e-7));
-        for(let frame=first;frame<last;frame++)yield Math.min(state.out-.000001,state.in+frame/fps-state.start);
+        for(let frame=first;frame<last;frame++)yield Math.min(state.out-.000001,state.in+(frame/fps-state.start)*state.speed);
       }
       state.frames=new VideoSampleSink(state.track).samplesAtTimestamps(times());
       state.canvas=document.createElement('canvas');state.canvas.width=state.source.width;state.canvas.height=state.source.height;
@@ -185,7 +185,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
       state.canvas.duration=state.source.element?.duration??state.source.duration??state.out;
       state.media={...state.source,element:state.canvas};
       if(state.audio){
-        state.audioSpan={start:state.in,end:state.in+state.end-state.start,outputStart:state.start,outputEnd:state.end};
+        state.audioSpan={start:state.in,end:state.in+(state.end-state.start)*state.speed,outputStart:state.start,outputEnd:state.end};
         state.buffers=new AudioBufferSink(state.audio).buffers(state.audioSpan.start,state.audioSpan.end);
         state.nextAudio=await state.buffers.next();
       }
@@ -201,17 +201,18 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
         const from=audioSample/sampleRate,to=(audioSample+length)/sampleRate;
         const mixed=new AudioBuffer({length,numberOfChannels:2,sampleRate});
         for(const state of audioStates){
-          const span=state.audioSpan,offset=span.outputStart-span.start;
+          // Output time T plays source time span.start+(T-outputStart)*speed (sped-up clips resample, so pitch rises).
+          const span=state.audioSpan,speed=state.speed||1,toOutput=time=>span.outputStart+(time-span.start)/speed;
           while(!state.nextAudio.done){
             const wrapped=state.nextAudio.value,buffer=wrapped.buffer;
-            const start=Math.max(span.outputStart,wrapped.timestamp+offset),stop=Math.min(span.outputEnd,wrapped.timestamp+wrapped.duration+offset);
+            const start=Math.max(span.outputStart,toOutput(wrapped.timestamp)),stop=Math.min(span.outputEnd,toOutput(wrapped.timestamp+wrapped.duration));
             if(start>=to)break;
             if(stop>from){
               const first=Math.max(0,Math.ceil((start-from)*sampleRate)),last=Math.min(length,Math.ceil((stop-from)*sampleRate));
               for(let channel=0;channel<2;channel++){
                 const data=buffer.getChannelData(Math.min(channel,buffer.numberOfChannels-1)),dest=mixed.getChannelData(channel);
                 for(let i=first;i<last;i++){
-                  const position=(from+i/sampleRate-wrapped.timestamp-offset)*buffer.sampleRate,index=Math.max(0,Math.min(data.length-1,Math.floor(position))),fraction=Math.max(0,Math.min(1,position-index));
+                  const position=(span.start+(from+i/sampleRate-span.outputStart)*speed-wrapped.timestamp)*buffer.sampleRate,index=Math.max(0,Math.min(data.length-1,Math.floor(position))),fraction=Math.max(0,Math.min(1,position-index));
                   dest[i]+=(data[index]+((data[index+1]??data[index])-data[index])*fraction)*state.volume;
                 }
               }

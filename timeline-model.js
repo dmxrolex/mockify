@@ -2,11 +2,18 @@ import {editableVideoSegments,keptVideoSegments} from './video-edits.js';
 import {cameraAt,gestureKind,sourceSignature} from './showcase-model.js';
 
 export const timelineId=()=>crypto.randomUUID();
-const span=clip=>Math.max(0,(clip.out??0)-(clip.in??0));
+// Clip speed: a clip at 2× covers its source in half the project time. Every conversion between
+// project time (the ruler) and source time (seconds in the file) goes through these helpers.
+export const CLIP_SPEEDS=[.5,1,1.5,2,3,4];
+export const clipSpeed=clip=>Math.max(.25,Math.min(4,Number(clip?.speed)||1));
+export const clipSpan=clip=>Math.max(0,(clip?.out??0)-(clip?.in??0))/clipSpeed(clip);
+export const toSourceTime=(clip,time)=>clip.in+(time-clip.start)*clipSpeed(clip);
+export const toProjectTime=(clip,sourceTime)=>clip.start+(sourceTime-clip.in)/clipSpeed(clip);
+const span=clipSpan;
 export const timelineDuration=timeline=>(timeline?.main??[]).reduce((sum,clip)=>sum+span(clip),0);
 export function placedClips(timeline){let start=0;return (timeline?.main??[]).map(clip=>{const placed={...clip,start,end:start+span(clip)};start=placed.end;return placed;});}
 export function timelineOwner(timeline,id){return placedClips(timeline).find(c=>c.id===id)??timeline.overlays.find(c=>c.id===id);}
-export const effectTime=(timeline,effect)=>{const owner=timelineOwner(timeline,effect.clipId);return owner?owner.start+effect.time-owner.in:0;};
+export const effectTime=(timeline,effect)=>{const owner=timelineOwner(timeline,effect.clipId);return owner?toProjectTime(owner,effect.time):0;};
 export function effectDuration(item,type){
   return type==='camera'?item.duration??1.9:item.gesture==='tap'?.65:item.duration??1;
 }
@@ -82,7 +89,7 @@ export function evaluateTimeline(settings,sources,time){
   const media=Array.isArray(sources)?sources:[sources],objects=settings.pageObjects??[],byId=new Map(objects.map(o=>[o.id,o]));
   const main=placedClips(timeline).find(c=>t>=c.start&&t<c.end);
   const visible=[...(main?[main]:[]),...timeline.overlays.filter(c=>t>=c.start&&t<c.start+span(c))];
-  const entries=visible.flatMap(clip=>{const object=byId.get(clip.objectId),source=media[object?.index];return object&&source&&!object.pose.hideDevice?[{id:clip.id,objectId:object.id,index:object.index,sourceTime:clip.in+t-clip.start,volume:clip.volume??(clip.id===main?.id?1:0),source,clip}]:[];});
+  const entries=visible.flatMap(clip=>{const object=byId.get(clip.objectId),source=media[object?.index];return object&&source&&!object.pose.hideDevice?[{id:clip.id,objectId:object.id,index:object.index,sourceTime:toSourceTime(clip,t),speed:clipSpeed(clip),volume:clip.volume??(clip.id===main?.id?1:0),source,clip}]:[];});
   const activeIds=new Set(visible.map(c=>c.objectId)),activeClips=new Map(entries.map(e=>[e.clip.id,e]));
   const gestures=timeline.gestures.flatMap(moment=>{const owner=activeClips.get(moment.clipId);return owner&&moment.time>=owner.clip.in&&moment.time<owner.clip.out?[{objectId:owner.objectId,moment,time:owner.sourceTime}]:[];});
   const cameras=[],legacy=[],cameraByObject=new Map();
@@ -130,7 +137,7 @@ export function removeTimelineItem(timeline,type,id){
 }
 export function splitTimelineClip(timeline,id,projectTime){
   const clip=timelineOwner(timeline,id);if(!clip)return timeline;
-  const time=clip.in+projectTime-clip.start;if(time-clip.in<.1||clip.out-time<.1)return timeline;
+  const time=toSourceTime(clip,projectTime);if(time-clip.in<.1||clip.out-time<.1)return timeline;
   const right={...clip,id:timelineId(),in:time,...(timeline.overlays.some(c=>c.id===id)?{start:projectTime}:{})};
   delete right.end;if(timeline.main.some(c=>c.id===id))delete right.start;
   const key=timeline.main.some(c=>c.id===id)?'main':'overlays';

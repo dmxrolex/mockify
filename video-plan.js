@@ -1,5 +1,5 @@
 import {keptVideoSegments,playableVideoSeconds,sourceTimeForElapsed} from './video-edits.js';
-import {timelineFor,timelineDuration} from './timeline-model.js';
+import {timelineFor,timelineDuration,clipSpeed} from './timeline-model.js';
 import {effectLength} from './motion-effects.js';
 import {lowPower} from './perf-mode.js';
 const dimensions={square:[1080,1080],story:[1080,1920],wide:[1920,1080],portrait:[1080,1350],appstore:[1320,2868]};
@@ -18,8 +18,8 @@ export function timelineMediaSchedule(settings,source){
   let elapsed=0;const schedule=[];
   function add(clip,start,overlay=false){
     const object=objects.get(clip.objectId),index=object?.index,media=object?sources[index]:null;
-    const from=Math.max(0,Number(clip.in)||0),to=Math.max(from,Number(clip.out)||0),duration=to-from;
-    if(media&&duration>0)schedule.push({id:clip.id,clip,object,index,source:media,start,end:start+duration,in:from,out:to,volume:Math.max(0,Math.min(2,Number(clip.volume??(overlay?0:1))||0))});
+    const from=Math.max(0,Number(clip.in)||0),to=Math.max(from,Number(clip.out)||0),speed=clipSpeed(clip),duration=(to-from)/speed;
+    if(media&&duration>0)schedule.push({id:clip.id,clip,object,index,source:media,start,end:start+duration,in:from,out:to,speed,volume:Math.max(0,Math.min(2,Number(clip.volume??(overlay?0:1))||0))});
     return duration;
   }
   for(const clip of timeline.main??[])elapsed+=add(clip,elapsed);
