@@ -4,7 +4,7 @@ import {hapticSelection} from './haptics.js';
 import {motionEffects,effectOf,effectSeconds,hasMotion,MIN_EFFECT_SECONDS,MAX_EFFECT_SECONDS} from './motion-effects.js';
 import './magic-tray.css';
 
-// Outlined marks for each effect, shared by the Magic tray and the Effects panel.
+// Outlined marks for each effect.
 export const effectMarks={
   still:<><circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/></>,
   spin:<><rect className="effect-phone" x="9" y="6" width="6" height="12" rx="1.8" transform="rotate(-18 12 12)"/><path d="M20.2 9.5A8.8 8.8 0 0 0 5.6 6"/><path d="m20.6 5.6-.3 4-3.9-.6"/><path d="M3.8 14.5A8.8 8.8 0 0 0 18.4 18" opacity=".45"/></>,
