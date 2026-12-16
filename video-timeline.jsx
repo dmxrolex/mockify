@@ -5,7 +5,7 @@ import {MIN_CAPTION} from './captions-model.js';
 import {MIN_MUSIC,MUSIC_SPEEDS,musicEnd,musicLength,musicSpeed} from './music-model.js';
 import {VideoIcon} from './video-icons.jsx';
 import {clamp} from './showcase-model.js';
-import {CLIP_SPEEDS,clipSpan,clipSpeed,effectDuration,effectTiming,toProjectTime,toSourceTime} from './timeline-model.js';
+import {CLIP_SPEEDS,cameraFrames,clipSpan,clipSpeed,effectDuration,effectTiming,toProjectTime,toSourceTime} from './timeline-model.js';
 import './video-timeline.css';
 export const videoTime=value=>{const time=Math.max(0,Number(value)||0);return Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0')+'.'+Math.floor(time%1*10);};
 // Ruler and total length drop the tenths when they would only add noise.
@@ -28,10 +28,10 @@ function ThumbStrip({source,inPoint=0,outPoint=1,pixels=100}){
   const count=Math.min(40,Math.max(1,Math.ceil(pixels/34))),duration=source?.element?.duration??source?.duration??outPoint;
   return <span className="sequence-thumbnails" aria-hidden="true">{Array.from({length:count},(_,i)=>{const time=inPoint+(i+.5)/count*(outPoint-inPoint),url=source?.kind==='image'?source.url:frames[Math.min(11,Math.max(0,Math.floor(time/Math.max(.001,duration)*12)))];return <span key={i}>{url&&<img src={url} alt="" draggable={false}/>}</span>;})}</span>;
 }
-const minimum=.1;
+const minimum=.1,effectRow=30,effectRowLimit=4;
 const kindTitle={clip:'Clip',overlay:'Overlay',tap:'Tap',hold:'Hold',swipe:'Swipe',camera:'Zoom'};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder,music=[],onAddMusic,onMusic,captions=null,captionJob=null,onCaptions,onAutoCaptions,onCancelCaptions}){
+export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPeekZoom,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder,music=[],onAddMusic,onMusic,captions=null,captionJob=null,onCaptions,onAutoCaptions,onCancelCaptions}){
   const fitted=useRef(false),root=useRef(null),scroll=useRef(null),gesture=useRef(null),points=useRef(new Map()),hold=useRef(null),lastSeek=useRef(0),currentRef=useRef(current),ignoreScroll=useRef(null),dragMoved=useRef(false);
   currentRef.current=current;
   const [volumeOpen,setVolumeOpen]=useState(false),[speedOpen,setSpeedOpen]=useState(false),[captionPanel,setCaptionPanel]=useState(null),[scale,setScale]=useState(36),[viewport,setViewport]=useState(300),[menu,setMenu]=useState(null),[draft,setDraft]=useState(null),[cluster,setCluster]=useState(null),[announcement,setAnnouncement]=useState('');
@@ -72,7 +72,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     if(event.button!==0||gesture.current)return;event.stopPropagation();dragMoved.current=false;setMenu(null);setCluster(null);
     const owner=type==='gesture'||type==='camera'?owners.get(item.clipId):null;
     if((type==='gesture'||type==='camera')&&!owner)return;
-    gesture.current={pointer:event.pointerId,type,item:{...item},owner,action,x:event.clientX,scale,scrollPosition:scroll.current?.scrollLeft??0,patch:null,origin:currentRef.current};
+    gesture.current={pointer:event.pointerId,type,item:{...item},owner,action,x:event.clientX,y:event.clientY,row:Number(event.currentTarget.closest?.('[data-row]')?.dataset.row??0),scale,scrollPosition:scroll.current?.scrollLeft??0,patch:null,origin:currentRef.current};
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   // While dragging, the canvas shows the exact frame at the edge being edited.
@@ -86,8 +86,8 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     return g.action==='out'?start+effectDuration(item,g.type)/clipSpeed(owner):start;
   }
   function move(event){
-    const g=gesture.current;if(!g||g.pointer!==event.pointerId)return;event.stopPropagation();const dx=event.clientX-g.x;
-    if(Math.abs(dx)<4&&!g.moved)return;
+    const g=gesture.current;if(!g||g.pointer!==event.pointerId)return;event.stopPropagation();const dx=event.clientX-g.x,dy=event.clientY-g.y,effect=g.type==='gesture'||g.type==='camera';
+    if(Math.abs(dx)<4&&!(effect&&g.action==='move'&&Math.abs(dy)>=10)&&!g.moved)return;
     g.moved=true;dragMoved.current=true;clearTimeout(hold.current);
     setMenu(null);
     const item=g.item,delta=dx/g.scale;let patch={};
@@ -133,9 +133,12 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     }else{
       // Effects only grow from their end; the whole block moves to start earlier.
       const owner=g.owner,start=toProjectTime(owner,item.time);
-      patch=g.action==='out'
-        ?effectTiming(owner,item,g.type,{duration:effectDuration(item,g.type)+delta*clipSpeed(owner)})
-        :effectTiming(owner,item,g.type,{time:toSourceTime(owner,snapTime(start+delta,event))});
+      // Dragging up or down moves it between rows; time only changes once it also moves sideways.
+      if(g.action==='out')patch=effectTiming(owner,item,g.type,{duration:effectDuration(item,g.type)+delta*clipSpeed(owner)});
+      else{
+        if(Math.abs(dx)>=4)g.timed=true;
+        patch={...(g.timed?effectTiming(owner,item,g.type,{time:toSourceTime(owner,snapTime(start+delta,event))}):{}),row:clamp(g.row+Math.round(dy/effectRow),0,effectRowLimit-1)};
+      }
     }
     g.patch=patch;setDraft({id:item.id,patch});
     g.preview=previewFrame(g,patch);seek(g.preview);
@@ -156,6 +159,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   const events=(type,item,action)=>({onPointerDown:event=>start(event,type,item,action),onPointerMove:move,onPointerUp:event=>finish(event),onPointerCancel:event=>finish(event,true),onLostPointerCapture:event=>finish(event,true)});
   function keyEdit(event,type,item,action){
     if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();if(type==='music'){onMusic?.('delete',item.id);return;}if(type==='caption'){onCaptions?.('delete',item.id);return;}onSelect?.(type,item.id);onDelete?.(type,item.id);return;}
+    if((type==='gesture'||type==='camera')&&!action&&(event.key==='ArrowUp'||event.key==='ArrowDown')){event.preventDefault();const row=Number(event.currentTarget.closest('[data-row]')?.dataset.row??0);onPatch?.(type,item.id,{row:clamp(row+(event.key==='ArrowDown'?1:-1),0,effectRowLimit-1)});return;}
     const amount=event.shiftKey?.25:1/30,delta=event.key==='ArrowLeft'?-amount:event.key==='ArrowRight'?amount:0;if(!delta)return;
     event.preventDefault();let patch={};
     if(type==='caption'){const length=item.end-item.start;if(action==='in')patch.start=clamp(item.start+delta,0,item.end-MIN_CAPTION);else if(action==='out')patch.end=clamp(item.end+delta,item.start+MIN_CAPTION,full);else{const start=clamp(item.start+delta,0,full-length);patch={start,end:start+length};}onCaptions?.('patch',item.id,patch);return;}
@@ -219,14 +223,14 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     const item=preview(raw),owner=owners.get(item.clipId);
     if(!owner||item.time>=owner.out||item.time+effectDuration(item,type)<=owner.in)return null;
     const start=Math.max(owner.in,item.time);
-    return {item,from:toProjectTime(owner,start),originalFrom:toProjectTime(owner,Math.max(owner.in,raw.time)),
+    return {item,type,from:toProjectTime(owner,start),originalFrom:toProjectTime(owner,Math.max(owner.in,raw.time)),
       length:(Math.min(owner.out,item.time+effectDuration(item,type))-start)/clipSpeed(owner)};
   }
-  function effectBlock({item,from,length},type){
-    const kind=type==='camera'?'zoom':item.gesture??'tap',active=editingEffects&&selected(type,item.id),dot=kind==='tap';
+  function effectBlock({item,from,length,row=0,type}){
+    const kind=type==='camera'?'zoom':item.gesture??'tap',active=selected(type,item.id),dot=kind==='tap';
     const label=t(kindTitle[type==='camera'?'camera':kind])+' · '+videoTime(from);
     const pixels=dot?0:length*scale,moving=draft?.id===item.id;
-    return <div key={item.id} className={'sequence-effect'+(active?' selected':'')+(dot?' is-dot':'')+(moving?' is-moving':'')} data-kind={kind} style={{left:pad+from*scale,width:pixels,'--effect-length':pixels+'px'}}>
+    return <div key={item.id} className={'sequence-effect'+(active?' selected':'')+(dot?' is-dot':'')+(moving?' is-moving':'')} data-kind={kind} data-row={row} style={{left:pad+from*scale,width:pixels,top:row*effectRow,bottom:'auto',height:effectRow,'--effect-length':pixels+'px'}}>
       <button type="button" className="sequence-effect-body" aria-label={label} aria-pressed={active} title={label} {...events(type,item,'move')} onKeyDown={event=>keyEdit(event,type,item)} onClick={event=>{if(event.detail===0||!dragMoved.current)select(type,item,from);}}>
         <span className="sequence-effect-capsule"><VideoIcon name={kind}/></span>
       </button>
@@ -234,15 +238,32 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
       {moving&&!dot&&<span className="sequence-effect-readout" aria-hidden="true">{length.toFixed(1)}s</span>}
     </div>;
   }
-  function effects(items,type){
-    const positions=items.map(item=>effectPosition(item,type)).filter(Boolean).sort((a,b)=>a.originalFrom-b.originalFrom),groups=[];
-    const gap=editingEffects?28:10;
-    for(const position of positions){
-      const focus=selected(type,position.item.id),last=groups.at(-1);
-      if(!focus&&last&&!last.focus&&(position.originalFrom-last.from)*scale<gap)last.items.push(position);
-      else groups.push({focus,from:position.originalFrom,items:[position]});
+  // Touches and zooms share one lane. Each keeps the row it was dragged to while that row has
+  // room; otherwise it drops to the first free row below, so nothing hides behind another.
+  function effectRows(){
+    const list=[...gestures.map(item=>effectPosition(item,'gesture')),...cameras.map(item=>effectPosition(item,'camera'))].filter(Boolean).sort((a,b)=>a.from-b.from||a.type.localeCompare(b.type)),ends=[];
+    for(const position of list){
+      const left=position.from*scale-12,right=position.from*scale+position.length*scale+12,wanted=clamp(Math.round(position.item.row??0),0,effectRowLimit-1);
+      let row=wanted;while(row<effectRowLimit&&(ends[row]??-Infinity)>left+2)row++;
+      if(row>=effectRowLimit)row=wanted;
+      ends[row]=Math.max(ends[row]??-Infinity,right);position.row=row;
     }
-    return groups.map(group=>group.items.length===1?effectBlock(group.items[0],type):<button type="button" key={group.items[0].item.id} className="sequence-cluster" style={{left:pad+group.from*scale}} aria-label={group.items.length+' '+t(type==='camera'?'Camera animations':'Gestures')} onClick={()=>setCluster({type,items:group.items})}><span>{group.items.length}</span></button>);
+    return list;
+  }
+  function effectsLane(){
+    const list=effectRows(),used=list.reduce((most,position)=>Math.max(most,position.row+1),1),rows=clamp(used+(draft&&list.some(position=>position.item.id===draft.id)?1:0),2,effectRowLimit),groups=[];
+    // Only a full lane overlaps: those touches gather into one counted bubble.
+    for(const position of list){
+      const focus=selected(position.type,position.item.id),last=groups.findLast(group=>group.row===position.row);
+      if(!focus&&last&&!last.focus&&last.type===position.type&&(position.from-last.from)*scale<20)last.items.push(position);
+      else groups.push({focus,row:position.row,type:position.type,from:position.from,items:[position]});
+    }
+    return <div className="sequence-row sequence-effects-row" role="group" aria-label={t('Touches and zooms')} style={{blockSize:rows*effectRow}}>
+      <span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="gestures"/></span>
+      {Array.from({length:rows},(_,row)=><span key={row} className="sequence-lane-track" style={{width:duration*scale,top:row*effectRow+effectRow/2}}/>)}
+      {!list.length&&<span className="sequence-lane-hint" style={{blockSize:effectRow}}>{t('Touches and zooms')}</span>}
+      {groups.map(group=>group.items.length===1?effectBlock(group.items[0]):<button type="button" key={group.items[0].item.id} className="sequence-cluster" style={{left:pad+group.from*scale,top:group.row*effectRow+effectRow/2}} aria-label={group.items.length+' '+t(group.type==='camera'?'Camera animations':'Gestures')} onClick={()=>{setMenu(null);setCluster({type:group.type,items:group.items});}}><span>{group.items.length}</span></button>)}
+    </div>;
   }
   function effectLane(){
     const moving=draft?.id==='motion',fx=effect&&(moving?{...effect,from:draft.patch.motionFrom,to:draft.patch.motionTo}:effect);
@@ -279,18 +300,117 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
       </button>{active&&[trim('caption',item,'in'),trim('caption',item,'out')]}
     </div>;
   }
+  // The strip above the ruler: tools while nothing is chosen, the chosen item's own icon actions
+  // otherwise. Every state keeps the same height, so the timeline never jumps.
+  const effectItem=selection?.type==='gesture'?gestures.find(item=>item.id===selection.id):selection?.type==='camera'?cameras.find(item=>item.id===selection.id):null;
+  const effectOwner=effectItem?owners.get(effectItem.clipId):null;
+  const zoomKeys=selection?.type==='camera'&&effectOwner?cameraFrames(effectItem,effectOwner):[];
+  const zoomPeak=Math.max(1,...zoomKeys.map(key=>key.zoom)),instant=zoomKeys.length>1&&zoomPeak>1.001&&zoomKeys[0].zoom>=zoomPeak-.001;
+  const peek=useRef(null);
+  function patchZoom(keyframes){onPatch?.('camera',effectItem.id,{legacy:false,composition:effectItem.composition??effectItem.legacy,keyframes});}
+  // One level scales the whole envelope, keeping its timing and easing.
+  function zoomLevel(level){patchZoom(zoomKeys.map((key,index)=>{const strength=zoomPeak>1?(key.zoom-1)/(zoomPeak-1):index>0&&index<zoomKeys.length-1?1:0;return {...key,zoom:1+strength*(level-1)};}));}
+  // Instant: the first frame is already zoomed (a cut in), instead of easing in from 1×.
+  function toggleInstant(){if(zoomKeys.length>1)patchZoom(zoomKeys.map((key,index)=>index===0?{...key,zoom:instant?1:zoomPeak}:key));}
+  // While the level slider is held, the canvas jumps to the zoom's fullest frame and shows it
+  // live; letting go returns to where the playhead was.
+  function peekZoom(on){
+    if(on&&!peek.current&&zoomKeys.length){const key=zoomKeys.find(item=>item.zoom>=zoomPeak-.001)??zoomKeys[0];peek.current={back:currentRef.current};onPeekZoom?.(true);onSeek?.(clamp(toProjectTime(effectOwner,clamp(key.time,effectOwner.in,effectOwner.out-.01))+.02,0,full));}
+    else if(!on&&peek.current){const back=peek.current.back;peek.current=null;onPeekZoom?.(false);onSeek?.(back);}
+  }
+  useEffect(()=>()=>{if(peek.current){peek.current=null;onPeekZoom?.(false);}},[selection?.id]);
+  const button=(icon,label,onClick,{disabled=false,destructive=false,content=null,pressed}={})=><button type="button" className={destructive?'destructive':undefined} aria-label={t(label)} title={t(label)} aria-pressed={pressed} disabled={disabled} onClick={onClick}>{content??<VideoIcon name={icon}/>}</button>;
+  const done=(onClick,label='Done')=><button type="button" className="sequence-strip-done" aria-label={t(label)} title={t(label)} onClick={onClick}><VideoIcon name="check"/></button>;
+  const deselect=()=>done(()=>onSelect?.(null));
+  const range=(value,min,max,label,text,onChange,extra={})=><input type="range" min={min} max={max} step={1} value={value} aria-label={t(label)} aria-valuetext={text} style={{'--fill':((value-min)/(max-min)*100)+'%'}} onChange={event=>onChange(event.target.valueAsNumber)} {...extra}/>;
+  const chips=(label,options,current,onPick,format=value=>value+'×')=>options.map(option=><button key={option} type="button" role="radio" className="sequence-strip-chip" aria-checked={current===option} onClick={()=>onPick(option)}>{format(option)}</button>);
+  function strip(){
+    let mode,body;
+    if(captionJob){mode='job';body=<>
+      <span className="sequence-job-bar" style={{'--progress':Math.round(captionJob.progress*100)+'%'}}/>
+      <span className="sequence-job-label" role="status" aria-live="polite">{t(captionJob.stage==='loading'?'Preparing text reader…':'Reading the chat…')} {Math.round(captionJob.progress*100)}%</span>
+      {button('close','Cancel',onCancelCaptions)}
+    </>;}
+    else if(captionItem&&captionPanel==='text'){mode='caption-text';body=<>
+      <input type="text" value={captionItem.text} autoFocus maxLength={280} enterKeyHint="done" aria-label={t('Caption text')} placeholder={t('Type a caption')} onChange={event=>onCaptions?.('patch',captionItem.id,{text:event.target.value})} onKeyDown={event=>{if(event.key==='Enter'||event.key==='Escape'){event.preventDefault();setCaptionPanel(null);}}}/>
+      {done(()=>setCaptionPanel(null))}
+    </>;}
+    else if(captionItem&&captionPanel==='look'){mode='caption-look';body=<>
+      <span className="sequence-strip-chips" role="radiogroup" aria-label={t('Caption look')}>{chips('Caption look',['bubble','subtitle','minimal'],captionStyle,style=>onCaptions?.('style',null,style),style=>t({bubble:'Bubble',subtitle:'Subtitle',minimal:'Minimal'}[style]))}</span>
+      {done(()=>setCaptionPanel(null))}
+    </>;}
+    else if(captionItem){mode='caption';body=<>
+      {button('edit','Edit text',()=>setCaptionPanel('text'))}
+      {button('text','Caption look',()=>setCaptionPanel('look'))}
+      {button('swap',captionItem.side==='in'?'Received · switch to sent':'Sent · switch to received',()=>onCaptions?.('patch',captionItem.id,{side:captionItem.side==='in'?'out':'in'}),{disabled:captionStyle!=='bubble'})}
+      {button('trash','Delete',()=>onCaptions?.('delete',captionItem.id),{destructive:true})}
+      {deselect()}
+    </>;}
+    else if(musicItem&&volumeOpen){const level=Math.round((musicItem.volume??1)*100);mode='music-volume';body=<>
+      <span className="sequence-strip-icon"><VideoIcon name={level>0?'volume':'mute'}/></span>
+      {range(level,0,100,'Volume',level+'%',value=>onMusic?.('patch',musicItem.id,{volume:value/100}))}
+      <button type="button" className="sequence-fade" aria-pressed={musicItem.fade!==false} title={t('Fade out at the end')} onClick={()=>onMusic?.('patch',musicItem.id,{fade:musicItem.fade===false})}>{t('Fade')}</button>
+      {done(()=>setVolumeOpen(false))}
+    </>;}
+    else if(musicItem&&speedOpen){mode='music-speed';body=<>
+      <span className="sequence-strip-chips" role="radiogroup" aria-label={t('Speed')}>{chips('Speed',MUSIC_SPEEDS,musicSpeed(musicItem),speed=>onMusic?.('speed',musicItem.id,speed))}</span>
+      {done(()=>setSpeedOpen(false))}
+    </>;}
+    else if(musicItem){mode='music';body=<>
+      {button('split','Split',()=>onMusic?.('split',musicItem.id,value),{disabled:!canSplitMusic})}
+      {button('copy','Duplicate',()=>onMusic?.('duplicate',musicItem.id))}
+      {button((musicItem.volume??1)>0?'volume':'mute','Volume',()=>setVolumeOpen(true))}
+      {button(null,'Speed',()=>setSpeedOpen(true),{content:<span className="sequence-speed-value">{musicSpeed(musicItem)}×</span>})}
+      {button('trash','Delete',()=>onMusic?.('delete',musicItem.id),{destructive:true})}
+      {deselect()}
+    </>;}
+    else if(clipSelected&&canVolume&&speedOpen){mode='clip-speed';body=<>
+      <span className="sequence-strip-chips" role="radiogroup" aria-label={t('Speed')}>{chips('Speed',CLIP_SPEEDS,clipSpeed(selectionItem),speed=>onPatch?.(selection.type,selection.id,{speed}))}</span>
+      {done(()=>setSpeedOpen(false))}
+    </>;}
+    else if(clipSelected&&canVolume&&volumeOpen){const level=Math.round(volume*100);mode='clip-volume';body=<>
+      <span className="sequence-strip-icon"><VideoIcon name={level>0?'volume':'mute'}/></span>
+      {range(level,0,100,'Volume',level+'%',value=>onPatch?.(selection.type,selection.id,{volume:value/100}))}
+      <output>{level}%</output>
+      {done(()=>setVolumeOpen(false))}
+    </>;}
+    else if(clipSelected){mode='clip';body=<>
+      {button('split','Split',()=>{setMenu(null);onSplit?.();},{disabled:!canSplit})}
+      {button(volume>0?'volume':'mute','Volume',()=>{setMenu(null);setVolumeOpen(true);},{disabled:!canVolume})}
+      {button(null,'Speed',()=>{setMenu(null);setSpeedOpen(true);},{disabled:!canVolume,content:<span className="sequence-speed-value">{clipSpeed(selectionItem)}×</span>})}
+      {button('trash','Delete',()=>{setMenu(null);onDelete?.(selection.type,selection.id);},{destructive:true,disabled:selection.type==='clip'&&main.length<2})}
+      {deselect()}
+    </>;}
+    else if(effectItem&&selection.type==='camera'){const level=Math.round(Math.max(1.1,zoomPeak)*100);mode='zoom';body=<>
+      {button('trash','Delete zoom',()=>onDelete?.('camera',effectItem.id),{destructive:true})}
+      {range(level,110,280,'Zoom',(level/100).toFixed(1)+'×',value=>zoomLevel(value/100),{disabled:!zoomKeys.length,onPointerDown:()=>peekZoom(true),onPointerUp:()=>peekZoom(false),onPointerCancel:()=>peekZoom(false),onLostPointerCapture:()=>peekZoom(false),onBlur:()=>peekZoom(false)})}
+      <output>{(level/100).toFixed(1)}×</output>
+      {button('instant','Start zoomed in',toggleInstant,{pressed:instant,disabled:zoomKeys.length<2})}
+      {deselect()}
+    </>;}
+    else if(effectItem){const ring=effectItem.ring??'clear';mode='touch';body=<>
+      {button('trash','Delete animation',()=>onDelete?.('gesture',effectItem.id),{destructive:true})}
+      <span className="ios-segment sequence-strip-segment" role="radiogroup" aria-label={t('Ring colour')} style={{'--segment':ring==='blue'?1:0}}>
+        {[['clear','Clear'],['blue','Blue']].map(([value,label])=><button key={value} type="button" role="radio" aria-checked={ring===value} onClick={()=>{if(ring!==value)onPatch?.('gesture',effectItem.id,{ring:value});}}>{t(label)}</button>)}
+      </span>
+      {deselect()}
+    </>;}
+    else{mode='tools';body=<>
+      <output className="sequence-strip-time">{videoTime(value)}<span> / {shortTime(duration)}</span></output>
+      {[['tap','Add tap'],['hold','Add hold'],['swipe','Add swipe'],['zoom','Add zoom']].map(([kind,label])=><button key={kind} type="button" data-kind={kind} aria-label={t(label)} title={t(label)} disabled={!underPlayhead} onClick={()=>{setMenu(null);onAdd?.(kind);}}><VideoIcon name={kind}/></button>)}
+      {(onCaptions||onAddMusic)&&<span className="sequence-strip-divider" aria-hidden="true"/>}
+      {onCaptions&&<span className="sequence-menu-anchor"><button type="button" className="sequence-add-captions" aria-label={t('Captions')} title={t('Captions')} aria-expanded={menu==='captions'} onClick={()=>setMenu(menu==='captions'?null:'captions')}><VideoIcon name="captions"/></button></span>}
+      {onAddMusic&&<button type="button" className="sequence-add-music" aria-label={t('Add music')} title={t('Add music')} onClick={()=>{setMenu(null);onAddMusic();}}><VideoIcon name="music"/></button>}
+    </>;}
+    return <div key={mode} className="sequence-strip" data-mode={mode} role="group" aria-label={t({tools:'Add at playhead',clip:'Clip actions',music:'Music actions',caption:'Caption actions',zoom:'Zoom',touch:'Touch'}[mode]??'Edit')}>{body}</div>;
+  }
   const visibleWidth=duration*scale+viewport+44;
   const bounds=root.current?.getBoundingClientRect(),above=bounds?.top??0,below=typeof window==='undefined'?0:window.innerHeight-(bounds?.top??0)-48;
   const floatAbove=above>below,menuStyle={top:floatAbove?'auto':52,bottom:floatAbove?'calc(100% - 48px)':'auto',maxHeight:Math.max(88,Math.min(380,(floatAbove?above:below)-12))};
   return <section ref={root} className="video-timeline sequence-timeline" data-effects={editingEffects} data-layers={overlays.length?'true':undefined} data-music={music.length?'true':undefined} data-captions={captionList.length?'true':undefined} data-fx={onOpenEffect?'true':undefined} data-playing={playing} aria-label={t('Video timeline')} onKeyDown={event=>{if(event.key==='Escape'){if(menu||cluster){setMenu(null);setCluster(null);}else if(selection)onSelect?.(null);}}}>
     <div className="video-timeline-heading">
       <TimelineAction className="sequence-play" icon={playing?'pause':'play'} label={playing?'Pause video':'Play video'} onClick={onPlay}/>
-      <output>{videoTime(value)}<span> / {shortTime(duration)}</span></output>
-      <div className="video-timeline-actions">
-        {onCaptions&&<span className="sequence-menu-anchor"><TimelineAction className="sequence-add-captions" icon="captions" label="Captions" pressed={menu==='captions'} disabled={!!captionJob} onClick={()=>setMenu(menu==='captions'?null:'captions')}/></span>}
-        {onAddMusic&&<TimelineAction className="sequence-add-music" icon="music" label="Add music" onClick={()=>{setMenu(null);onAddMusic();}}/>}
-        <span className="sequence-menu-anchor"><TimelineAction icon="more" label="Timeline actions" pressed={menu==='selection'} onClick={()=>setMenu(menu==='selection'?null:'selection')}/></span>
-      </div>
+      {strip()}
     </div>
     <div className="sequence-track-window">
       <div ref={scroll} className="sequence-scroll" onScroll={event=>{
@@ -314,73 +434,13 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
             {captionList.length>0&&<div className="sequence-row sequence-caption-row" role="group" aria-label={t('Captions')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="captions"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{captionList.map(captionBlock)}</div>}
             {music.length>0&&<div className="sequence-row sequence-music-row" role="group" aria-label={t('Music')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="music"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{!music.length&&<span className="sequence-lane-hint" aria-hidden="true">{t('Music')}</span>}{music.map(musicBlock)}</div>}
             {onOpenEffect&&effectLane()}
-            <div className="sequence-row sequence-gesture-row" role="group" aria-label={t('Gestures')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="gestures"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{!gestures.length&&<span className="sequence-lane-hint" aria-hidden="true">{t('Touches')}</span>}{effects(gestures,'gesture')}</div>
-            <div className="sequence-row sequence-camera-row" role="group" aria-label={t('Camera animations')}><span className="sequence-lane-icon" aria-hidden="true"><VideoIcon name="zoom"/></span><span className="sequence-lane-track" style={{width:duration*scale}}/>{!cameras.length&&<span className="sequence-lane-hint" aria-hidden="true">{t('Zooms')}</span>}{effects(cameras,'camera')}</div>
+            {effectsLane()}
             {overlays.map((item,index)=><div key={item.id} className="sequence-row sequence-overlay-row" role="group" aria-label={t('Overlay')+' '+(index+1)}>{clipBlock(preview(item),index,'overlay')}</div>)}
           </div>
         </div>
       </div>
       <div className="sequence-playhead" aria-hidden="true"/>
     </div>
-    {/* A tapped clip swaps the add row for its actions, in the same place and height. */}
-    {captionJob?<div className="sequence-job-row" role="status" aria-live="polite">
-        <span className="sequence-job-bar" style={{'--progress':Math.round(captionJob.progress*100)+'%'}}/>
-        <span className="sequence-job-label">{t(captionJob.stage==='loading'?'Preparing text reader…':'Reading the chat…')} {Math.round(captionJob.progress*100)}%</span>
-        <button type="button" className="sequence-volume-done" onClick={onCancelCaptions}>{t('Cancel')}</button>
-      </div>
-    :captionItem?(captionPanel==='text'?<div className="sequence-caption-edit" role="group" aria-label={t('Edit caption')}>
-        <input type="text" value={captionItem.text} autoFocus maxLength={280} enterKeyHint="done" aria-label={t('Caption text')} placeholder={t('Type a caption')} onChange={event=>onCaptions?.('patch',captionItem.id,{text:event.target.value})} onKeyDown={event=>{if(event.key==='Enter'||event.key==='Escape'){event.preventDefault();event.stopPropagation();setCaptionPanel(null);}}}/>
-        <button type="button" className="sequence-volume-done" onClick={()=>setCaptionPanel(null)}>{t('Done')}</button>
-      </div>
-      :captionPanel==='look'?<div className="sequence-speed-row" role="radiogroup" aria-label={t('Caption look')}>
-        {[['bubble','Bubble'],['subtitle','Subtitle'],['minimal','Minimal']].map(([style,label])=><button key={style} type="button" role="radio" aria-checked={captionStyle===style} onClick={()=>onCaptions?.('style',null,style)}>{t(label)}</button>)}
-        <button type="button" className="sequence-volume-done" onClick={()=>setCaptionPanel(null)}>{t('Done')}</button>
-      </div>
-      :<div className="sequence-add-row sequence-clip-actions" role="group" aria-label={t('Caption actions')}>
-        <button type="button" aria-label={t('Edit text')} title={t('Edit text')} onClick={()=>setCaptionPanel('text')}><VideoIcon name="edit"/></button>
-        <button type="button" aria-label={t('Caption look')} title={t('Caption look')} onClick={()=>setCaptionPanel('look')}><VideoIcon name="text"/></button>
-        <button type="button" aria-label={t(captionItem.side==='in'?'Received · switch to sent':'Sent · switch to received')} title={t('Switch side')} disabled={captionStyle!=='bubble'} onClick={()=>onCaptions?.('patch',captionItem.id,{side:captionItem.side==='in'?'out':'in'})}><VideoIcon name="swap"/></button>
-        <button type="button" className="destructive" aria-label={t('Delete')} title={t('Delete')} onClick={()=>onCaptions?.('delete',captionItem.id)}><VideoIcon name="trash"/></button>
-        <button type="button" className="sequence-clip-done" aria-label={t('Deselect clip')} title={t('Deselect clip')} onClick={()=>onSelect?.(null)}><VideoIcon name="check"/></button>
-      </div>)
-    :musicItem?(volumeOpen?<div className="sequence-volume-row" role="group" aria-label={t('Volume')}>
-        <VideoIcon name={(musicItem.volume??1)>0?'volume':'mute'}/>
-        <input type="range" min={0} max={100} step={1} value={Math.round((musicItem.volume??1)*100)} aria-label={t('Volume')} aria-valuetext={Math.round((musicItem.volume??1)*100)+'%'} style={{'--fill':Math.round((musicItem.volume??1)*100)+'%'}} onChange={event=>onMusic?.('patch',musicItem.id,{volume:event.target.valueAsNumber/100})}/>
-        <button type="button" className="sequence-fade" aria-pressed={musicItem.fade!==false} title={t('Fade out at the end')} onClick={()=>onMusic?.('patch',musicItem.id,{fade:musicItem.fade===false})}>{t('Fade')}</button>
-        <button type="button" className="sequence-volume-done" onClick={()=>setVolumeOpen(false)}>{t('Done')}</button>
-      </div>
-      :speedOpen?<div className="sequence-speed-row" role="radiogroup" aria-label={t('Speed')}>
-        {MUSIC_SPEEDS.map(speed=><button key={speed} type="button" role="radio" aria-checked={musicSpeed(musicItem)===speed} onClick={()=>onMusic?.('speed',musicItem.id,speed)}>{speed}×</button>)}
-        <button type="button" className="sequence-volume-done" onClick={()=>setSpeedOpen(false)}>{t('Done')}</button>
-      </div>
-      :<div className="sequence-add-row sequence-clip-actions sequence-music-actions" role="group" aria-label={t('Music actions')}>
-        <button type="button" aria-label={t('Split')} title={t('Split')} disabled={!canSplitMusic} onClick={()=>onMusic?.('split',musicItem.id,value)}><VideoIcon name="split"/></button>
-        <button type="button" aria-label={t('Duplicate')} title={t('Duplicate')} onClick={()=>onMusic?.('duplicate',musicItem.id)}><VideoIcon name="copy"/></button>
-        <button type="button" aria-label={t('Volume')} title={t('Volume')} onClick={()=>setVolumeOpen(true)}><VideoIcon name={(musicItem.volume??1)>0?'volume':'mute'}/></button>
-        <button type="button" aria-label={t('Speed')+' · '+musicSpeed(musicItem)+'×'} title={t('Speed')} onClick={()=>setSpeedOpen(true)}><span className="sequence-speed-value">{musicSpeed(musicItem)}×</span></button>
-        <button type="button" className="destructive" aria-label={t('Delete')} title={t('Delete')} onClick={()=>onMusic?.('delete',musicItem.id)}><VideoIcon name="trash"/></button>
-        <button type="button" className="sequence-clip-done" aria-label={t('Deselect clip')} title={t('Deselect clip')} onClick={()=>onSelect?.(null)}><VideoIcon name="check"/></button>
-      </div>)
-    :clipSelected&&speedOpen&&canVolume?<div className="sequence-speed-row" role="radiogroup" aria-label={t('Speed')}>
-        {CLIP_SPEEDS.map(speed=><button key={speed} type="button" role="radio" aria-checked={clipSpeed(selectionItem)===speed} onClick={()=>onPatch?.(selection.type,selection.id,{speed})}>{speed}×</button>)}
-        <button type="button" className="sequence-volume-done" onClick={()=>setSpeedOpen(false)}>{t('Done')}</button>
-      </div>
-    :clipSelected?(volumeOpen&&canVolume?<div className="sequence-volume-row" role="group" aria-label={t('Volume')}>
-        <VideoIcon name={volume>0?'volume':'mute'}/>
-        <input type="range" min={0} max={100} step={1} value={Math.round(volume*100)} aria-label={t('Volume')} aria-valuetext={Math.round(volume*100)+'%'} style={{'--fill':Math.round(volume*100)+'%'}} onChange={event=>onPatch?.(selection.type,selection.id,{volume:event.target.valueAsNumber/100})}/>
-        <output>{Math.round(volume*100)}%</output>
-        <button type="button" className="sequence-volume-done" onClick={()=>setVolumeOpen(false)}>{t('Done')}</button>
-      </div>
-      :<div className="sequence-add-row sequence-clip-actions" role="group" aria-label={t('Clip actions')}>
-        <button type="button" aria-label={t('Split')} title={t('Split')} disabled={!canSplit} onClick={()=>{setMenu(null);onSplit?.();}}><VideoIcon name="split"/></button>
-        <button type="button" aria-label={t('Volume')} title={t('Volume')} disabled={!canVolume} onClick={()=>{setMenu(null);setVolumeOpen(true);}}><VideoIcon name={volume>0?'volume':'mute'}/></button>
-        <button type="button" disabled={!canVolume} aria-label={t('Speed')+' · '+clipSpeed(selectionItem)+'×'} title={t('Speed')} onClick={()=>{setMenu(null);setSpeedOpen(true);}}><span className="sequence-speed-value">{clipSpeed(selectionItem)}×</span></button>
-        <button type="button" className="destructive" aria-label={t('Delete')} title={t('Delete')} disabled={selection.type==='clip'&&main.length<2} onClick={()=>{setMenu(null);onDelete?.(selection.type,selection.id);}}><VideoIcon name="trash"/></button>
-        <button type="button" className="sequence-clip-done" aria-label={t('Deselect clip')} title={t('Deselect clip')} onClick={()=>onSelect?.(null)}><VideoIcon name="check"/></button>
-      </div>)
-    :<div className="sequence-add-row sequence-add-touch" role="group" aria-label={t('Add at playhead')}>
-      {[['tap','Tap'],['hold','Hold'],['swipe','Swipe'],['zoom','Zoom']].map(([kind,label])=><button key={kind} type="button" data-kind={kind} disabled={!underPlayhead} onClick={()=>{setMenu(null);onAdd?.(kind);}}><VideoIcon name={kind}/><span>{t(label)}</span></button>)}
-    </div>}
     <input className="sequence-seek" type="range" aria-label={t('Video position')} aria-valuetext={videoTime(value)} min={0} max={full} step="any" value={value} onChange={event=>onSeek?.(event.target.valueAsNumber)}/>
     {typeof menu==='object'&&menu&&<div className="sequence-menu sequence-clip-menu" style={{left:menu.x,top:menu.y}} role="group" aria-label={t('Clip actions')}>
       <TimelineAction icon="trash" label="Delete clip" destructive disabled={menu.type==='clip'&&main.length<2} onClick={()=>{onDelete?.(menu.type,menu.id);setMenu(null);}}/>
@@ -388,15 +448,6 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     {menu==='captions'&&<div className="sequence-menu sequence-caption-menu" style={menuStyle} role="group" aria-label={t('Captions')}>
       <button type="button" onClick={()=>{setMenu(null);onAutoCaptions?.();}}><VideoIcon name="sparkles"/><span>{t(captionList.length?'Read the chat again':'Captions from the chat')}<small>{t('Reads new messages as they appear')}</small></span></button>
       <button type="button" onClick={()=>{setMenu(null);editNext.current=true;onCaptions?.('add',null,value);}}><VideoIcon name="caption-add"/><span>{t('Add caption here')}</span></button>
-    </div>}
-    {menu==='selection'&&<div className="sequence-menu" style={menuStyle} role="group" aria-label={t('Timeline actions')}>
-      <div className="sequence-menu-pair">
-        <button type="button" aria-label={t('Zoom out timeline')} title={t('Zoom out timeline')} disabled={scale<=12} onClick={()=>changeZoom(scale/1.5)}><VideoIcon name="zoom-out"/></button>
-        <button type="button" aria-label={t('Zoom in timeline')} title={t('Zoom in timeline')} disabled={scale>=240} onClick={()=>changeZoom(scale*1.5)}><VideoIcon name="zoom-in"/></button>
-        <button type="button" aria-label={t('Move earlier')} title={t('Move earlier')} disabled={selectedIndex<=0} onClick={()=>{onReorder?.(selection.id,selectedIndex-1);setMenu(null);}}><VideoIcon name="left"/></button>
-        <button type="button" aria-label={t('Move later')} title={t('Move later')} disabled={selectedIndex<0||selectedIndex>=main.length-1} onClick={()=>{onReorder?.(selection.id,selectedIndex+1);setMenu(null);}}><VideoIcon name="right"/></button>
-      </div>
-      <button type="button" className="destructive" disabled={!selectionItem||(selection?.type==='clip'&&main.length<2)} onClick={()=>{onDelete?.(selection?.type,selection?.id);setMenu(null);}}><VideoIcon name="trash"/>{t('Delete')}</button>
     </div>}
     {cluster&&<div className="sequence-cluster-menu" style={menuStyle} role="group" aria-label={t('Choose animation')}>{cluster.items.map(({item,from})=><button key={item.id} type="button" onClick={()=>select(cluster.type,item,from)}><VideoIcon name={cluster.type==='camera'?'zoom':item.gesture??'tap'}/><span>{t(kindTitle[cluster.type==='camera'?'camera':item.gesture??'tap'])}</span><time>{videoTime(from)}</time></button>)}</div>}
     <span className="visually-hidden" role="status">{announcement}</span>
