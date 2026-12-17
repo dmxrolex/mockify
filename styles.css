@@ -719,6 +719,20 @@ input.hue-slider { appearance:none; display:block; inline-size:100%; block-size:
 .exit-discard { background:var(--glass-fill),#2c2c2e; box-shadow:var(--glass-edge); color:#ff6961; }
 .exit-save { background:linear-gradient(180deg,#2b95ff,#0a74ec); box-shadow:inset 0 1px 0 #ffffff40; color:#fff; }
 .exit-actions button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+/* A new release is ready: a small pill offers the update; nothing reloads until it is chosen. */
+.update-pill { position:fixed; z-index:30; inset:calc(10px + var(--safe-top)) 0 auto; justify-self:center; display:flex; align-items:center; gap:4px; inline-size:max-content; max-inline-size:calc(100% - 24px); margin-inline:auto; padding:4px 4px 4px 16px; border-radius:24px; color:#f5f5f7; background:var(--glass-fill),#1c1c1ff2; box-shadow:var(--glass-edge),0 12px 32px #000a; -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur); font:600 14px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+.is-editor .update-pill { inset-block-start:calc(66px + var(--safe-top)); }
+.update-pill span { margin-inline-end:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.update-pill button { display:grid; place-items:center; min-block-size:40px; border:0; border-radius:20px; font:inherit; transition:scale .22s var(--spring); -webkit-tap-highlight-color:transparent; }
+.update-pill button:active { scale:.94; }
+.update-pill button:focus-visible,.tool-needs-update button:focus-visible { outline:2px solid #0a84ff; outline-offset:2px; }
+.update-pill-go { padding:0 16px; background:#0a84ff; color:#fff; }
+.update-pill-later { inline-size:40px; padding:0; background:transparent; color:#a1a1a6; }
+.update-pill-later svg { inline-size:18px; block-size:18px; }
+.tool-needs-update { display:grid; justify-items:center; gap:10px; padding:16px; color:#c7c7cc; font:500 14px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:center; }
+.tool-needs-update p { margin:0; }
+.tool-needs-update button { min-block-size:44px; padding:0 20px; border:0; border-radius:22px; background:#0a84ff; color:#fff; font:600 15px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+@media(prefers-reduced-motion:no-preference) { .update-pill { animation:exit-in .36s var(--spring); } }
 @media(prefers-reduced-motion:no-preference) { .exit-prompt[open] { animation:exit-in .36s var(--spring); } .exit-prompt[open]::backdrop { animation:terms-fade .25s ease-out; } @keyframes exit-in { from { opacity:0; transform:translateY(24px) scale(.94); } } @keyframes terms-fade { from { opacity:0; } } }
 
 /* Shared two-option iOS segmented control (Watermark type, touch ring style). */
