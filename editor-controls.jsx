@@ -105,7 +105,7 @@ export function SizeControls({settings,update}) {
   return <div className="choice-row polished-size">{Object.entries({square:'1:1',story:'9:16',wide:'16:9'}).map(([key,label])=><button type="button" key={key} className="polished-option" aria-label={label} aria-pressed={settings.ratio===key} onClick={()=>update({ratio:key})}><span className="option-face"><Glyph name={key}/></span><small>{t(label)}</small></button>)}</div>;
 }
 
-export function EdgesControls({settings,update,source}) {
+export function EdgesControls({settings,update,source,label='Corners'}) {
   const requested=Math.max(0,Number.isFinite(settings.imageEdges)?settings.imageEdges:4),value=Math.min(50,requested);
   const shortest=Math.max(1,Math.min(source?.width??100,source?.height??100)),pixels=Math.round(shortest*requested/100);
   const [draft,setDraft]=useState(String(pixels)),[editing,setEditing]=useState(false);
@@ -114,7 +114,7 @@ export function EdgesControls({settings,update,source}) {
     const raw=event.currentTarget.value.trim(),number=Math.round(Number(raw)),next=raw!==''&&Number.isSafeInteger(number)?Math.max(0,number):pixels;
     setDraft(String(next));setEditing(false);if(next!==pixels)update({imageEdges:next/shortest*100});
   }
-  return <div className="image-edges-controls"><label className="shadow-strength" style={{'--fill':value*2+'%'}}><span className="strength-fill" aria-hidden="true"/><span className="strength-label"><Glyph name="edges"/>{t("Corners")}</span><input type="range" aria-label={t("Image corners")} aria-valuetext={Math.round(shortest*value/100)+' px'} min="0" max="50" step="0.01" value={value} onChange={event=>update({imageEdges:event.target.valueAsNumber})}/></label><label className="corner-value"><input type="text" inputMode="decimal" enterKeyHint="done" aria-label={t('Corner radius in pixels')} value={draft} onFocus={event=>{setEditing(true);event.currentTarget.select();}} onChange={event=>setDraft(event.target.value)} onBlur={commit} onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.value=String(pixels);event.currentTarget.blur();}if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/><span aria-hidden="true">px</span></label></div>;
+  return <div className="image-edges-controls"><label className="shadow-strength" style={{'--fill':value*2+'%'}}><span className="strength-fill" aria-hidden="true"/><span className="strength-label"><Glyph name="edges"/>{t(label)}</span><input type="range" aria-label={t("Image corners")} aria-valuetext={Math.round(shortest*value/100)+' px'} min="0" max="50" step="0.01" value={value} onChange={event=>update({imageEdges:event.target.valueAsNumber})}/></label><label className="corner-value"><input type="text" inputMode="decimal" enterKeyHint="done" aria-label={t('Corner radius in pixels')} value={draft} onFocus={event=>{setEditing(true);event.currentTarget.select();}} onChange={event=>setDraft(event.target.value)} onBlur={commit} onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.value=String(pixels);event.currentTarget.blur();}if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/><span aria-hidden="true">px</span></label></div>;
 }
 
 export function ImageControls({update,replaceSource,isVideo=false,onFit}) {
