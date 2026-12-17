@@ -4,6 +4,7 @@ import {loadMedia,mediaInfo,releaseMedia} from './media.js';
 import {MIN_CAPTION,CAPTION_STYLES,CAPTION_LOOKS,bubbleStyle} from './captions-model.js';
 import {MIN_MUSIC,MUSIC_SPEEDS,musicEnd,musicLength,musicSpeed} from './music-model.js';
 import {VideoIcon} from './video-icons.jsx';
+import {hapticImpact} from './haptics.js';
 import {clamp} from './showcase-model.js';
 import {CLIP_SPEEDS,cameraFrames,clipSpan,clipSpeed,effectDuration,effectTiming,toProjectTime,toSourceTime} from './timeline-model.js';
 import './video-timeline.css';
@@ -28,13 +29,13 @@ function ThumbStrip({source,inPoint=0,outPoint=1,pixels=100}){
   const count=Math.min(40,Math.max(1,Math.ceil(pixels/34))),duration=source?.element?.duration??source?.duration??outPoint;
   return <span className="sequence-thumbnails" aria-hidden="true">{Array.from({length:count},(_,i)=>{const time=inPoint+(i+.5)/count*(outPoint-inPoint),url=source?.kind==='image'?source.url:frames[Math.min(11,Math.max(0,Math.floor(time/Math.max(.001,duration)*12)))];return <span key={i}>{url&&<img src={url} alt="" draggable={false}/>}</span>;})}</span>;
 }
-const minimum=.1,effectRow=30,effectRowLimit=4;
+const minimum=.1,effectRow=30,effectRowLimit=4,HOLD_MS=380;
 const kindTitle={clip:'Clip',overlay:'Overlay',tap:'Tap',hold:'Hold',swipe:'Swipe',camera:'Zoom'};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPeekZoom,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder,music=[],onAddMusic,onMusic,captions=null,onCaptions}){
-  const fitted=useRef(false),root=useRef(null),scroll=useRef(null),gesture=useRef(null),points=useRef(new Map()),hold=useRef(null),lastSeek=useRef(0),currentRef=useRef(current),ignoreScroll=useRef(null),dragMoved=useRef(false);
+  const fitted=useRef(false),root=useRef(null),scroll=useRef(null),gesture=useRef(null),points=useRef(new Map()),hold=useRef(null),lastSeek=useRef(0),currentRef=useRef(current),ignoreScroll=useRef(null),dragMoved=useRef(false),lifted=useRef(false);
   currentRef.current=current;
-  const [volumeOpen,setVolumeOpen]=useState(false),[speedOpen,setSpeedOpen]=useState(false),[captionPanel,setCaptionPanel]=useState(null),[scale,setScale]=useState(36),[viewport,setViewport]=useState(300),[menu,setMenu]=useState(null),[draft,setDraft]=useState(null),[cluster,setCluster]=useState(null),[announcement,setAnnouncement]=useState('');
+  const [volumeOpen,setVolumeOpen]=useState(false),[speedOpen,setSpeedOpen]=useState(false),[captionPanel,setCaptionPanel]=useState(null),[scale,setScale]=useState(36),[viewport,setViewport]=useState(300),[menu,setMenu]=useState(null),[draft,setDraft]=useState(null),[cluster,setCluster]=useState(null),[announcement,setAnnouncement]=useState(''),[held,setHeld]=useState(null);
   const full=Math.max(minimum,Number(duration)||0),value=clamp(current,0,full),pad=viewport/2;
   const main=timeline.main??[],overlays=timeline.overlays??[],gestures=timeline.gestures??[],cameras=timeline.cameras??[];
   const selected=(type,id)=>selection?.type===type&&selection?.id===id;
@@ -62,6 +63,16 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   useLayoutEffect(()=>{const node=scroll.current;if(!node||gesture.current||points.current.size)return;const target=value*scale;if(Math.abs(node.scrollLeft-target)>.7){ignoreScroll.current=target;node.scrollLeft=target;}},[value,scale,viewport]);
   useEffect(()=>{if(!menu&&!cluster)return;const close=event=>{if(!event.target.closest('.sequence-menu,.sequence-cluster-menu,.sequence-menu-anchor')){setMenu(null);setCluster(null);}};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close);},[menu,cluster]);
   useEffect(()=>()=>{clearTimeout(hold.current);cancelAnimationFrame(lastSeek.current);},[]);
+  useEffect(()=>{
+    // Once something is lifted, the finger drives it: stop the browser from scrolling the lanes.
+    const node=scroll.current,block=event=>{if(lifted.current&&event.cancelable)event.preventDefault();};
+    // A finger that lifts after its block re-rendered away never reaches the block's own handlers.
+    // Forget it here, or the timeline would stop following the playhead.
+    const release=event=>{points.current.delete(event.pointerId);const g=gesture.current;if(g&&g.pointer===event.pointerId){gesture.current=null;lifted.current=false;setDraft(null);setHeld(null);}};
+    node?.addEventListener('touchmove',block,{passive:false});
+    window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
+    return()=>{node?.removeEventListener('touchmove',block);window.removeEventListener('pointerup',release);window.removeEventListener('pointercancel',release);};
+  },[]);
   useEffect(()=>{if(menu||cluster)root.current?.querySelector('.sequence-menu button:not(:disabled),.sequence-cluster-menu button')?.focus({preventScroll:true});},[menu,cluster]);
   const seek=time=>{cancelAnimationFrame(lastSeek.current);lastSeek.current=requestAnimationFrame(()=>onSeek?.(clamp(time,0,full)));};
   function settle(time){const target=clamp(time,0,full);seek(target);const node=scroll.current;if(node){ignoreScroll.current=target*scale;node.scrollLeft=ignoreScroll.current;}}
@@ -144,7 +155,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     g.preview=previewFrame(g,patch);seek(g.preview);
   }
   function finish(event,cancel=false){
-    const g=gesture.current;if(!g||g.pointer!==event.pointerId)return;gesture.current=null;setDraft(null);
+    const g=gesture.current;if(!g||g.pointer!==event.pointerId)return;gesture.current=null;lifted.current=false;setDraft(null);setHeld(null);
     if(!cancel&&g.moved&&g.action!=='scrub'){
       if(g.action==='reorder'){if(g.target!==undefined)onReorder?.(g.item.id,g.target);}
       else if(g.patch){
@@ -157,6 +168,33 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     if(event.currentTarget.hasPointerCapture?.(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   }
   const events=(type,item,action)=>({onPointerDown:event=>start(event,type,item,action),onPointerMove:move,onPointerUp:event=>finish(event),onPointerCancel:event=>finish(event,true),onLostPointerCapture:event=>finish(event,true)});
+  // Touch: a swipe that starts on a block scrolls the timeline; touch and hold lifts the block,
+  // then it follows the finger. A mouse drags straight away, as it cannot scroll by dragging.
+  function lift(target,pointerId,type,item,action='move'){
+    const point=points.current.get(pointerId);
+    if(!point||!target.isConnected||gesture.current)return false;
+    start({button:0,pointerId,clientX:point.x,clientY:point.y,currentTarget:target,stopPropagation(){}},type,item,action);
+    if(!gesture.current)return false;
+    lifted.current=true;setHeld(item.id);hapticImpact('medium');navigator.vibrate?.(8);
+    return true;
+  }
+  const pressEvents=(type,item,onHold)=>({
+    onPointerDown:event=>{
+      if(event.button!==0)return;
+      if(event.pointerType==='mouse'){start(event,type,item,'move');return;}
+      dragMoved.current=false;clearTimeout(hold.current);
+      const target=event.currentTarget,{pointerId,clientX,clientY}=event;
+      hold.current=setTimeout(()=>{
+        const point=points.current.get(pointerId);
+        if(!point||distance(point,{x:clientX,y:clientY})>8)return;
+        if(lift(target,pointerId,type,item))onHold?.(target);
+      },HOLD_MS);
+    },
+    onPointerMove:event=>{if(gesture.current?.pointer===event.pointerId)move(event);},
+    onPointerUp:event=>{clearTimeout(hold.current);finish(event);},
+    onPointerCancel:event=>{clearTimeout(hold.current);finish(event,true);},
+    onLostPointerCapture:event=>finish(event,true),
+  });
   function keyEdit(event,type,item,action){
     if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();if(type==='music'){onMusic?.('delete',item.id);return;}if(type==='caption'){onCaptions?.('delete',item.id);return;}onSelect?.(type,item.id);onDelete?.(type,item.id);return;}
     if((type==='gesture'||type==='camera')&&!action&&(event.key==='ArrowUp'||event.key==='ArrowDown')){event.preventDefault();const row=Number(event.currentTarget.closest('[data-row]')?.dataset.row??0);onPatch?.(type,item.id,{row:clamp(row+(event.key==='ArrowDown'?1:-1),0,effectRowLimit-1)});return;}
@@ -182,23 +220,24 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   }
   function clipBlock(item,index,type='clip'){
     const active=selected(type,item.id),length=Math.max(minimum,clipSpan(item)),pixels=length*scale,source=sourceFor(item),title=t(type==='clip'?'Clip':'Overlay')+' '+(index+1);
-    const lifted=typeof menu==='object'&&menu?.id===item.id;
+    const menuOpen=typeof menu==='object'&&menu?.id===item.id;
     const bodyEvents={
       onPointerDown:event=>{
         if(event.button!==0)return;
         dragMoved.current=false;clearTimeout(hold.current);
         const target=event.currentTarget,{pointerId,clientX,clientY}=event;
-        if(type==='overlay')start(event,type,item);
+        if(type==='overlay'&&event.pointerType==='mouse'){start(event,type,item);}
         else if(event.pointerType==='mouse')target.setPointerCapture(pointerId);
         hold.current=setTimeout(()=>{
           const point=points.current.get(pointerId);
           if(!point||distance(point,{x:clientX,y:clientY})>5||!target.isConnected)return;
           // Reordering only makes sense with several clips; otherwise a hold just offers Delete.
-          if(type==='clip'&&main.length>1)start({button:0,pointerId,clientX,currentTarget:target,stopPropagation(){}},type,item,'reorder');
+          // Touch and hold lifts the block: clips reorder, overlays move in time.
+          if(type==='overlay'||main.length>1)lift(target,pointerId,type,item,type==='clip'?'reorder':'move');
           openClipMenu(target,type,item);
-          navigator.vibrate?.(8);
+          if(!lifted.current)navigator.vibrate?.(8);
           dragMoved.current=true;
-        },420);
+        },HOLD_MS);
       },
       onPointerMove:event=>{
         const point=points.current.get(event.pointerId);
@@ -211,7 +250,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
       onPointerCancel:event=>{clearTimeout(hold.current);finish(event,true);},
       onLostPointerCapture:event=>finish(event,true)
     };
-    return <div key={item.id} className={'sequence-clip '+(type==='overlay'?'is-overlay':'')+(active?' selected':'')+(lifted?' is-lifted':'')+(draft?.id===item.id&&draft.translate!==undefined?' is-reordering':'')} data-clip-id={item.id} data-kind={type} style={{left:pad+item.start*scale,width:Math.max(4,pixels-2),translate:draft?.id===item.id&&draft.translate!==undefined?draft.translate+'px 0':undefined}}>
+    return <div key={item.id} className={'sequence-clip '+(type==='overlay'?'is-overlay':'')+(active?' selected':'')+(menuOpen||held===item.id?' is-lifted':'')+(draft?.id===item.id&&draft.translate!==undefined?' is-reordering':'')} data-clip-id={item.id} data-kind={type} style={{left:pad+item.start*scale,width:Math.max(4,pixels-2),translate:draft?.id===item.id&&draft.translate!==undefined?draft.translate+'px 0':undefined}}>
       <button type="button" className="sequence-clip-body" aria-label={title+' · '+videoTime(item.start)} aria-pressed={active} title={source?.name??title} {...bodyEvents} onClick={event=>{if(event.detail===0||!dragMoved.current)select(type,item,event.detail===0?item.start:item.start+clamp((event.clientX-event.currentTarget.getBoundingClientRect().left)/scale,0,Math.max(0,length-.001)));}} onContextMenu={event=>{event.preventDefault();openClipMenu(event.currentTarget,type,item);}} onKeyDown={event=>{if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'){event.preventDefault();openClipMenu(event.currentTarget,type,item);}else keyEdit(event,type,item);}}>
         <ThumbStrip source={source} inPoint={item.in} outPoint={item.out} pixels={pixels}/>
         {clipSpeed(item)!==1&&<span className="sequence-clip-speed">{clipSpeed(item)}×</span>}
@@ -230,8 +269,8 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     const kind=type==='camera'?'zoom':item.gesture??'tap',active=selected(type,item.id),dot=kind==='tap';
     const label=t(kindTitle[type==='camera'?'camera':kind])+' · '+videoTime(from);
     const pixels=dot?0:length*scale,moving=draft?.id===item.id;
-    return <div key={item.id} className={'sequence-effect'+(active?' selected':'')+(dot?' is-dot':'')+(moving?' is-moving':'')} data-kind={kind} data-row={row} style={{left:pad+from*scale,width:pixels,top:row*effectRow,bottom:'auto',height:effectRow,'--effect-length':pixels+'px'}}>
-      <button type="button" className="sequence-effect-body" aria-label={label} aria-pressed={active} title={label} {...events(type,item,'move')} onKeyDown={event=>keyEdit(event,type,item)} onClick={event=>{if(event.detail===0||!dragMoved.current)select(type,item,from);}}>
+    return <div key={item.id} className={'sequence-effect'+(active?' selected':'')+(dot?' is-dot':'')+(moving?' is-moving':'')+(held===item.id?' is-held':'')} data-kind={kind} data-row={row} style={{left:pad+from*scale,width:pixels,top:row*effectRow,bottom:'auto',height:effectRow,'--effect-length':pixels+'px'}}>
+      <button type="button" className="sequence-effect-body" aria-label={label} aria-pressed={active} title={label} {...pressEvents(type,item)} onKeyDown={event=>keyEdit(event,type,item)} onClick={event=>{if(event.detail===0||!dragMoved.current)select(type,item,from);}}>
         <span className="sequence-effect-capsule"><VideoIcon name={kind}/></span>
       </button>
       {active&&!dot&&<button type="button" className="sequence-duration" aria-label={t('Adjust duration')+' · '+length.toFixed(1)+'s'} title={t('Adjust duration')} {...events(type,item,'out')} onKeyDown={event=>keyEdit(event,type,item,'out')}><span/></button>}
@@ -275,8 +314,8 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     const handle=edge=><button key={edge} type="button" className={'sequence-trim '+edge} aria-label={t(edge==='in'?'Effect start':'Effect end')+' · '+videoTime(edge==='in'?fx.from:fx.to)} title={t(edge==='in'?'Effect start':'Effect end')} {...events('motion',fx,edge)} onKeyDown={event=>nudge(event,edge)}><span/></button>;
     return <div className="sequence-row sequence-fx-row" role="group" aria-label={t('Effect')}>
       <span className="sequence-lane-track" style={{width:duration*scale}}/>
-      {fx?<div className={'sequence-fx'+(moving?' is-moving':'')} style={{left:pad+fx.from*scale,width:Math.max(2,(fx.to-fx.from)*scale)}}>
-        <button type="button" className="sequence-fx-body" aria-label={fx.label+' · '+videoTime(fx.from)+' – '+videoTime(fx.to)} title={t('Drag to move, drag the ends to resize')} {...events('motion',fx,'move')} onKeyDown={event=>nudge(event,'move')} onClick={event=>{if(event.detail===0||!dragMoved.current)onOpenEffect();}}>
+      {fx?<div className={'sequence-fx'+(moving?' is-moving':'')+(held==='motion'?' is-held':'')} style={{left:pad+fx.from*scale,width:Math.max(2,(fx.to-fx.from)*scale)}}>
+        <button type="button" className="sequence-fx-body" aria-label={fx.label+' · '+videoTime(fx.from)+' – '+videoTime(fx.to)} title={t('Drag to move, drag the ends to resize')} {...pressEvents('motion',{...fx,id:'motion'})} onKeyDown={event=>nudge(event,'move')} onClick={event=>{if(event.detail===0||!dragMoved.current)onOpenEffect();}}>
           <span className="sequence-fx-name">{fx.label}</span>{moving&&<span className="sequence-fx-time">{(fx.to-fx.from).toFixed(1)}s</span>}
         </button>
         {handle('in')}{handle('out')}
@@ -286,16 +325,16 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   }
   function musicBlock(raw){
     const item=preview(raw),active=selected('music',item.id),length=musicLength(item),name=(item.source?.name??t('Music')).replace(/\.[a-z0-9]+$/i,''),moving=draft?.id===item.id;
-    return <div key={item.id} className={'sequence-music'+(active?' selected':'')+(moving?' is-moving':'')} style={{left:pad+item.start*scale,width:Math.max(4,length*scale-2)}}>
-      <button type="button" className="sequence-music-body" aria-label={t('Music')+' · '+name+' · '+videoTime(item.start)} aria-pressed={active} title={name} {...events('music',item,'move')} onKeyDown={event=>keyEdit(event,'music',item)} onClick={event=>{if(event.detail===0||!dragMoved.current)select('music',item);}}>
+    return <div key={item.id} className={'sequence-music'+(active?' selected':'')+(moving?' is-moving':'')+(held===item.id?' is-held':'')} style={{left:pad+item.start*scale,width:Math.max(4,length*scale-2)}}>
+      <button type="button" className="sequence-music-body" aria-label={t('Music')+' · '+name+' · '+videoTime(item.start)} aria-pressed={active} title={name} {...pressEvents('music',item)} onKeyDown={event=>keyEdit(event,'music',item)} onClick={event=>{if(event.detail===0||!dragMoved.current)select('music',item);}}>
         <VideoIcon name="music"/><span>{name}</span>{musicSpeed(item)!==1&&<b>{musicSpeed(item)}×</b>}
       </button>{active&&[trim('music',item,'in'),trim('music',item,'out')]}
     </div>;
   }
   function captionBlock(raw){
     const item=preview(raw),active=selected('caption',item.id),moving=draft?.id===item.id,label=item.text?.trim()||t('Empty caption');
-    return <div key={item.id} className={'sequence-caption'+(active?' selected':'')+(moving?' is-moving':'')} data-side={item.side} style={{left:pad+item.start*scale,width:Math.max(4,(item.end-item.start)*scale-2)}}>
-      <button type="button" className="sequence-caption-body" aria-label={t('Caption')+' · '+label+' · '+videoTime(item.start)} aria-pressed={active} title={label} {...events('caption',item,'move')} onKeyDown={event=>keyEdit(event,'caption',item)} onClick={event=>{if(event.detail===0||!dragMoved.current)select('caption',item,Math.min(item.start+.4,(item.start+item.end)/2));}}>
+    return <div key={item.id} className={'sequence-caption'+(active?' selected':'')+(moving?' is-moving':'')+(held===item.id?' is-held':'')} data-side={item.side} style={{left:pad+item.start*scale,width:Math.max(4,(item.end-item.start)*scale-2)}}>
+      <button type="button" className="sequence-caption-body" aria-label={t('Caption')+' · '+label+' · '+videoTime(item.start)} aria-pressed={active} title={label} {...pressEvents('caption',item)} onKeyDown={event=>keyEdit(event,'caption',item)} onClick={event=>{if(event.detail===0||!dragMoved.current)select('caption',item,Math.min(item.start+.4,(item.start+item.end)/2));}}>
         <span>{label}</span>
       </button>{active&&[trim('caption',item,'in'),trim('caption',item,'out')]}
     </div>;

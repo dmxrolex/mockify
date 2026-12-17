@@ -7,3 +7,5 @@
   Cache-Control: public, max-age=3600
 /tonconnect-icon.png
   Access-Control-Allow-Origin: *
+/version.json
+  Cache-Control: no-store

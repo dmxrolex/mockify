@@ -43,15 +43,23 @@ import {lowPower} from './perf-mode.js';
 // Screens outside the editor load when first opened, so startup parses less on weak phones.
 // Editor tools that only some projects use (video, blur, layers, watermark) load the same way,
 // and are fetched in the background once the editor is idle so opening them stays instant.
-const named=(load,name)=>React.lazy(()=>load().then(module=>({default:module[name]})));
+// A file that cannot load (a newer release replaced it) shows ToolNeedsUpdate instead of crashing.
+const safe=load=>recoverable(load,ToolNeedsUpdate);
+const named=(load,name)=>React.lazy(()=>safe(load)().then(module=>({default:module[name]??module.default})));
 const loadVideo=()=>import('./video-timeline.jsx'),loadShowcase=()=>import('./showcase-editor.jsx'),loadLayers=()=>import('./layers.jsx'),loadBlur=()=>import('./blur-editor.jsx'),loadMark=()=>import('./watermark-sheet.jsx');
-const VideoTimeline=React.lazy(loadVideo),Layers=React.lazy(loadLayers),WatermarkSheet=React.lazy(loadMark);
+const VideoTimeline=React.lazy(safe(loadVideo)),Layers=React.lazy(safe(loadLayers)),WatermarkSheet=React.lazy(safe(loadMark));
 const ShowcaseCanvas=named(loadShowcase,'ShowcaseCanvas'),TouchRecorder=named(loadShowcase,'TouchRecorder'),BlurInspector=named(loadBlur,'BlurInspector'),BlurCanvas=named(loadBlur,'BlurCanvas');
 function preloadEditorTools(){const run=()=>{for(const load of [loadVideo,loadShowcase,loadLayers,loadBlur,loadMark])load().catch(()=>{});};'requestIdleCallback' in window?requestIdleCallback(run,{timeout:4000}):setTimeout(run,2500);}
-const SettingsPage=React.lazy(()=>import('./settings-page.jsx'));
-const BalancePage=React.lazy(()=>import('./balance-page.jsx'));
-const SubscriptionPage=React.lazy(()=>import('./subscription-page.jsx'));
-const ReferralPage=React.lazy(()=>import('./referral-page.jsx'));
+const loadScreens=[()=>import('./settings-page.jsx'),()=>import('./balance-page.jsx'),()=>import('./subscription-page.jsx'),()=>import('./referral-page.jsx')];
+const [SettingsPage,BalancePage,SubscriptionPage,ReferralPage]=loadScreens.map(load=>React.lazy(safe(load)));
+// Fetch the other screens once the app is idle, so a release published later cannot break them.
+function preloadScreens(){const run=()=>{for(const load of loadScreens)load().catch(()=>{});};'requestIdleCallback' in window?requestIdleCallback(run,{timeout:8000}):setTimeout(run,5000);}
+function ToolNeedsUpdate(){
+  return <div className="tool-needs-update" role="status">
+    <p>{t('This part of Mockify was updated.')}</p>
+    <button type="button" onClick={requestUpdate}>{t('Update')}</button>
+  </div>;
+}
 import { subscriptionInfo } from './subscription-model.js';
 import { discountFor } from './promo-model.js';
 import { PanelHeader } from './tune-panel.jsx';
@@ -94,6 +102,7 @@ import './navigation.css';
 import './text-editor.css';
 import './desktop.css';
 import {glyph} from './icons.js';
+import {watchForUpdate,checkForUpdate,rememberResume,pendingResume,clearResume,recoverable,requestUpdate,UPDATE_REQUEST} from './app-update.js';
 import * as Lucide from 'lucide';
 
 // New touches keep the ring style the user last chose.
@@ -368,15 +377,15 @@ function EditorControls({ videoTime=0, videoLength=0, premium=false, onPremium, 
   }
 }
 
-function ExitPrompt({ onChoice }) {
+function ExitPrompt({ onChoice, title='Save changes before leaving?', save='Save', discard="Don't save" }) {
   const dialog=useRef(null),choice=useRef('stay'),labelId=useId();
   useLayoutEffect(()=>{dialog.current.showModal();dialog.current.querySelector('.exit-save')?.focus({preventScroll:true});},[]);
   const pick=value=>{choice.current=value;dialog.current.close();};
   return <dialog ref={dialog} className="exit-prompt" closedby="any" aria-labelledby={labelId} onClick={event=>dismissBackdrop(event,()=>dialog.current.close())} onClose={()=>onChoice(choice.current)}>
-    <p id={labelId}>{t('Save changes before leaving?')}</p>
+    <p id={labelId}>{t(title)}</p>
     <div className="exit-actions">
-      <button type="button" className="exit-discard" onClick={()=>pick('discard')}>{t("Don't save")}</button>
-      <button type="button" className="exit-save" onClick={()=>pick('save')}>{t('Save')}</button>
+      <button type="button" className="exit-discard" onClick={()=>pick('discard')}>{t(discard)}</button>
+      <button type="button" className="exit-save" onClick={()=>pick('save')}>{t(save)}</button>
     </div>
   </dialog>;
 }
@@ -961,6 +970,8 @@ function App({initialTelegram=null,initialProfile=null}) {
   const [saving, setSaving] = useState(false);
   const [savedRevision,setSavedRevision] = useState(null);
   const [exitPrompt,setExitPrompt] = useState(null);
+  const [updateReady,setUpdateReady]=useState(false),[updatePrompt,setUpdatePrompt]=useState(null),resumeDraft=useRef(null);
+  if(resumeDraft.current===null)resumeDraft.current=pendingResume()??'';
   const exitPending=useRef(false);
   const routeState=useRef(null);
   const unsaved=project.items.length>0&&!sameProjectContent(project,savedRevision);
@@ -1112,6 +1123,25 @@ function App({initialTelegram=null,initialProfile=null}) {
     setExitPrompt(()=>resolve);
   }
 
+  // Updates: never reload on our own. The person picks when; their draft reopens after the reload.
+  function reloadInto(draftId){if(draftId)rememberResume(draftId);location.reload();}
+  function applyUpdate(){
+    if(page!=='editor'||!project.items.length){reloadInto(null);return;}
+    if(!unsaved){reloadInto(project.id);return;}
+    let answered=false;
+    setUpdatePrompt(()=>async choice=>{
+      if(answered)return;answered=true;setUpdatePrompt(null);
+      if(choice==='discard')reloadInto(project.id);
+      else if(choice==='save'){const id=await saveDraft();if(id)reloadInto(id);}
+    });
+  }
+  const updateActions=useRef(null);updateActions.current=applyUpdate;
+  useEffect(()=>watchForUpdate(()=>setUpdateReady(true),telegram),[telegram]);
+  useEffect(()=>{preloadScreens();const request=()=>{setUpdateReady(true);updateActions.current();};window.addEventListener(UPDATE_REQUEST,request);return()=>window.removeEventListener(UPDATE_REQUEST,request);},[]);
+  // Exporting needs every encoder file, so check for a newer release right when it starts.
+  useEffect(()=>{if(exporting)checkForUpdate({force:true}).then(found=>{if(found)setUpdateReady(true);});},[exporting]);
+  useEffect(()=>{const id=resumeDraft.current;if(!id||!draftList)return;resumeDraft.current='';clearResume();const draft=draftList.find(item=>item.id===id);if(draft)void openDraft(draft);},[draftList]);
+
   routeState.current={page,requestEditorExit,exporting};
 
   useEffect(() => {
@@ -1257,7 +1287,7 @@ function App({initialTelegram=null,initialProfile=null}) {
           setSaveBurst(value=>value+1);
         } else setProject(prior => ({ ...prior, id }));
       }
-      return true;
+      return id;
     } catch(error) { if(error.code==='DRAFT_LIMIT')setDraftLimitOpen(true);else notify('Could not save the draft');return false; }
     finally { setSaving(false); }
   }
@@ -1378,6 +1408,12 @@ function App({initialTelegram=null,initialProfile=null}) {
     {payment.success&&<PurchaseSuccessSheet purchase={payment.success} onClose={payment.dismissSuccess}/>}
     {draftLimitOpen&&<DraftLimitSheet onClose={()=>setDraftLimitOpen(false)} onPremium={()=>{setDraftLimitOpen(false);openSubscription();}} onManage={()=>{setDraftLimitOpen(false);navigate('files');}}/>}
     {exitPrompt&&<ExitPrompt onChoice={exitPrompt}/>}
+    {updatePrompt&&<ExitPrompt onChoice={updatePrompt} title="A new version of Mockify is ready. Save your work first?" save="Save and update" discard="Update without saving"/>}
+    {updateReady&&!updatePrompt&&<div className="update-pill" role="status">
+      <span>{t('New version ready')}</span>
+      <button type="button" className="update-pill-go" onClick={applyUpdate}>{t('Update')}</button>
+      <button type="button" className="update-pill-later" aria-label={t('Later')} title={t('Later')} onClick={()=>setUpdateReady(false)}><Icon name="close"/></button>
+    </div>}
     {exporting && activeSource && <DownloadSheet project={project} telegram={telegram} account={profile} onAccount={updateAccount} onPremium={()=>{setExporting(false);openSubscription();}} onAbandon={abandonExport} onClose={choice=>{setExporting(false);if(choice==='home')requestEditorExit();}}/>}
   </div>;
 }
