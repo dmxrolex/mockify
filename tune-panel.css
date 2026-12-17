@@ -28,7 +28,7 @@
 .editor[data-panel="blur"] .preview-zoom,.editor[data-panel="blur"] .editor-context-row { display:none; }
 .editor.page[data-panel="shadow"] .control-sheet,.editor.page[data-panel="adjust"] .control-sheet { padding:0; background:none; max-block-size:none; overflow:visible; }
 @media(prefers-reduced-motion:reduce) { .tune-dial { transition:none; } }
-/* Shadow: look tiles, the light stage with two slim capsules, then colours. */
+/* Shadow: preset tiles, then setting chips sharing one slot (slider or colours). */
 .shadow-panel { grid-template-columns:minmax(0,1fr); }
 .shade-looks { display:flex; gap:10px; margin-inline:-14px; padding:2px 14px 4px; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:none; }
 .shade-looks::-webkit-scrollbar { display:none; }
@@ -42,29 +42,7 @@
 .shade-ground,.shade-curl { position:absolute; translate:-50% -50%; border-radius:50%; }
 .shade-reflect { position:absolute; translate:-50% -50%; border-radius:5px; background:linear-gradient(180deg,#e5e5ea,#e5e5ea00 85%); }
 .shade-tile-none svg { position:absolute; inset:12px; fill:none; stroke:#8e8e93; stroke-width:1.6; stroke-linecap:round; }
-.shade-main { display:grid; grid-template-columns:minmax(0,1fr) 34px 34px; gap:6px; block-size:160px; }
-.shade-stage { position:relative; border-radius:22px; background:radial-gradient(ellipse at 50% 45%,#4a4a4e,#2c2c2e 70%,#1c1c1e); overflow:hidden; touch-action:none; cursor:crosshair; -webkit-tap-highlight-color:transparent; }
-.shade-stage:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-.shade-stage-guide { position:absolute; inset:0; inline-size:100%; block-size:100%; fill:none; stroke:#ffffff1f; stroke-width:1; }
-.shade-stage-guide .shade-stage-dot { fill:#ffffff4d; stroke:none; }
-.shade-stage-guide .shade-stage-inner { stroke:#ffffff12; stroke-dasharray:2 3; }
-.shade-stage-guide line { stroke:#ffd60a66; stroke-dasharray:2 4; stroke-linecap:round; }
-.shade-stage-scene { position:absolute; inset:0; }
-.shade-stage-scene .shade-card { border-radius:7px; }
-.shade-sun { position:absolute; display:grid; place-items:center; inline-size:30px; block-size:30px; margin:-15px 0 0 -15px; border-radius:50%; background:#ffd60a; color:#3a2a00; box-shadow:0 0 0 4px #ffd60a33,0 3px 10px #0008; transition:scale .2s var(--spring),opacity .2s; pointer-events:none; }
-.shade-sun svg { inline-size:20px; block-size:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; }
-.shade-stage[data-active] .shade-sun { scale:1.15; }
-.shade-sun[data-hidden] { opacity:0; scale:.6; }
-.shade-bar { position:relative; display:grid; grid-template-rows:minmax(0,1fr) 22px; justify-items:center; gap:6px; padding-block:4px 0; touch-action:none; cursor:ns-resize; -webkit-tap-highlight-color:transparent; }
-.shade-bar-track { display:flex; align-items:flex-end; inline-size:8px; block-size:100%; border-radius:99px; background:#ffffff24; overflow:hidden; transition:inline-size .2s var(--spring); }
-.shade-bar[data-active] .shade-bar-track { inline-size:12px; }
-.shade-bar-fill { inline-size:100%; background:#f5f5f7; }
-.shade-bar-icon { inline-size:20px; block-size:20px; fill:none; stroke:#8e8e93; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-.shade-bar-value { position:absolute; inset:-6px auto auto 50%; translate:-50% -100%; padding:3px 7px; border-radius:99px; background:#2c2c2e; color:#f5f5f7; font:600 12px/1 inherit; font-family:inherit; font-variant-numeric:tabular-nums; opacity:0; transition:opacity .15s; pointer-events:none; }
-.shade-bar[data-active] .shade-bar-value { opacity:1; }
-.shade-bar:focus-visible { outline:none; } .shade-bar:focus-visible .shade-bar-track { box-shadow:0 0 0 2px #000,0 0 0 4px #fff; }
-.shade-main[data-disabled] :is(.shade-bar,.shade-stage) { opacity:.4; cursor:default; }
-@media(prefers-reduced-motion:reduce) { .shade-tile,.shade-sun,.shade-bar-track,.shade-bar-value { transition:none; } }
+@media(prefers-reduced-motion:reduce) { .shade-tile { transition:none; } }
 
 /* Adjust, Shadow and Blur are taller than the default tools row: give them their full height
    (the canvas shrinks above, the ruler is hidden), so nothing is cut off or needs scrolling. */
@@ -80,3 +58,18 @@
 .tune-heading > .tune-round:first-child svg { inline-size:22px; block-size:22px; stroke-width:2.3; }
 .tune-heading > .tune-round:first-child:active { scale:.86; opacity:.6; }
 .tune-heading > .tune-round:first-child:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
+
+.shade-looks .shade-tile { inline-size:48px; block-size:48px; border-radius:14px; }
+.shade-controls { display:grid; gap:10px; min-inline-size:0; margin:0; padding:0; border:0; }
+.shade-controls:disabled { opacity:.4; }
+.shadow-panel .tune-dial { inline-size:46px; block-size:46px; }
+.shadow-panel .tune-chips { min-inline-size:0; gap:2px; }
+.shadow-panel .tune-chip { flex:1 1 0; min-inline-size:0; }
+.shadow-panel .tune-chip small { max-inline-size:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media(max-width:360px) { .shadow-panel .tune-dial { inline-size:42px; block-size:42px; } .shadow-panel .tune-chip small { font-size:10.5px; } }
+.shade-colour-dot { inline-size:20px; block-size:20px; border-radius:50%; box-shadow:0 0 0 1.5px #ffffff59; }
+/* The colour slot matches the slider slot's height, so switching chips never moves anything. */
+.shade-colours .quick-swatches { margin:0 -6px; padding:0; }
+.shade-colours .quick-swatches { min-inline-size:0; }
+.shade-colours .quick-swatches button { flex:1 1 0; inline-size:auto; min-inline-size:0; block-size:32px; }
+.shade-colours .quick-swatches button span { inline-size:min(24px,100%); block-size:auto; aspect-ratio:1; }

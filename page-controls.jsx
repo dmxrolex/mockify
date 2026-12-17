@@ -6,10 +6,10 @@ import {ensurePages,pageFor,selectPage,selectObject,assignObject,pageMediaChoice
 import './page-controls.css';
 import {jellyPress,switchPanel} from './ui-motion.js';
 import {Picker,ColorPicker,QuickColours} from './editor-controls.jsx';
-import {shadowParams,contactDepth} from './shadow-look.js';
+import {shadowParams,shadowPresets,contactDepth} from './shadow-look.js';
 import {SelectionIcon} from './selection-toolbar.jsx';
 import TunePanel,{PanelHeader} from './tune-panel.jsx';
-import {hapticSelection,unlockClick,detentClick} from './haptics.js';
+import {hapticSelection} from './haptics.js';
 
 export function PageIcon({name}){
   const paths={merge:'M3 7h7v10H3ZM14 7h7v10h-7ZM10 12h4',pages:'M8 3h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 8v11a3 3 0 0 0 3 3h9',page:'M6 3h9l4 4v14H6Zm9 0v5h4',left:'m14 6-6 6 6 6',right:'m10 6 6 6-6 6',plus:'M12 5v14M5 12h14',check:'m5 12 4 4L19 6',trash:'M4 7h16M9 4h6M6 7l1 13h10l1-13M10 10v7m4-7v7',split:'M3 5h6v14H3ZM15 5h6v14h-6M12 3v3m0 3v3m0 3v3m0 3v1',play:'M8 5.5v13l10.5-6.5Z',stop:'M7 7h10v10H7Z'};
@@ -75,7 +75,6 @@ const adjustIcons={
 };
 // Shadow, after Keynote (drop/contact/curved), Canva (glow, page lift) and Photoroom (separate
 // softness and intensity, direction by dragging on a preview): pick a look, then move the light.
-const shadowLooks=[['none','None'],['soft','Soft'],['hard','Hard'],['lift','Floating'],['contact','Contact'],['curved','Curved'],['long','Long'],['glow','Glow'],['reflection','Reflection']];
 const shadowColours=['#000000','#2a1d45','#0b2a5c','#0a84ff','#af52de','#ff2d55','#ff9500','#30d158','#ffffff'];
 export const shadowDefaults=settings=>({...(settings?.device==='flat'?{shadow:38,shadowAngle:0}:{shadow:55,shadowAngle:45}),shadowStyle:'soft',shadowSoftness:undefined,shadowDistance:undefined,shadowColor:undefined});
 const reduceMotion=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -99,83 +98,73 @@ function MiniScene({look,width,height,className}){
   const {card,extras=[]}=miniShadow(look,width,height);
   return <span className={className} aria-hidden="true">{extras.map((extra,i)=><i key={i} className={extra.className} style={extra.style}/>)}<b className="shade-card" style={{width,height,...card}}/></span>;
 }
-// The light: drag the sun anywhere on the stage. The shadow falls away from it; the further the
-// sun from the centre, the longer the shadow. Snaps to the centre and to every 45°.
-function LightStage({look,disabled,onChange}){
-  const ref=useRef(null),last=useRef(null),[active,setActive]=useState(false);
-  const [size,setSize]=useState({width:220,height:150});
-  useEffect(()=>{const node=ref.current;if(!node)return;const observer=new ResizeObserver(()=>setSize({width:node.clientWidth||220,height:node.clientHeight||150}));observer.observe(node);return ()=>observer.disconnect();},[]);
-  const rx=Math.max(40,size.width/2-20),ry=Math.max(30,size.height/2-20),inner=.42,light=(look.angle+90)*Math.PI/180-Math.PI;
-  const reach=inner+(1-inner)*look.distance/100,sun={x:Math.cos(light)*rx*reach,y:Math.sin(light)*ry*reach};
-  const directional=!disabled&&look.style!=='glow'&&look.style!=='reflection';
-  function place(event){
-    const r=ref.current.getBoundingClientRect(),dx=(event.clientX-r.left-r.width/2)/rx,dy=(event.clientY-r.top-r.height/2)/ry;
-    let distance=Math.round(Math.max(0,Math.min(1,(Math.hypot(dx,dy)-inner)/(1-inner)))*100),angle=Math.round((Math.atan2(dy,dx)*180/Math.PI+90+360)%360);
-    const snap=Math.round(angle/45)*45%360,near=Math.min(Math.abs(snap-angle),360-Math.abs(snap-angle))<6;if(near)angle=snap;
-    if(distance<4)distance=0;
-    const stop=near?'a'+snap:'s'+Math.floor(angle/15);
-    if(stop!==last.current){if(last.current!==null){detentClick();hapticSelection();}last.current=stop;}
-    onChange({shadowAngle:angle,shadowDistance:distance});
-  }
-  const stopDrag=()=>{last.current=null;setActive(false);};
-  return <div ref={ref} className="shade-stage" role="slider" aria-label={t('Light position')} aria-valuemin={0} aria-valuemax={359} aria-valuenow={look.angle} aria-valuetext={`${look.angle}°, ${look.distance}%`} aria-disabled={!directional||undefined} tabIndex={directional?0:-1} data-active={active||undefined}
-    onPointerDown={event=>{if(!directional)return;unlockClick();event.currentTarget.setPointerCapture(event.pointerId);setActive(true);place(event);}}
-    onPointerMove={event=>{if(active&&event.currentTarget.hasPointerCapture(event.pointerId))place(event);}}
-    onPointerUp={stopDrag} onPointerCancel={stopDrag}
-    onKeyDown={event=>{if(!directional)return;const turn={ArrowLeft:-5,ArrowRight:5}[event.key],push={ArrowUp:5,ArrowDown:-5}[event.key];
-      if(turn){event.preventDefault();onChange({shadowAngle:(look.angle+turn+360)%360});}else if(push){event.preventDefault();onChange({shadowDistance:Math.max(0,Math.min(100,look.distance+push))});}}}>
-    <svg className="shade-stage-guide" viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
-      <ellipse cx={size.width/2} cy={size.height/2} rx={rx} ry={ry}/>
-      <ellipse className="shade-stage-inner" cx={size.width/2} cy={size.height/2} rx={rx*inner} ry={ry*inner}/>
-      {[0,45,90,135,180,225,270,315].map(mark=>{const m=mark*Math.PI/180;return <circle key={mark} className="shade-stage-dot" cx={size.width/2+Math.cos(m)*rx} cy={size.height/2+Math.sin(m)*ry} r="1.6"/>;})}
-      {directional?<line x1={size.width/2+sun.x} y1={size.height/2+sun.y} x2={size.width/2} y2={size.height/2}/>:null}
-    </svg>
-    <MiniScene className="shade-stage-scene" look={look} width={36} height={50}/>
-    <span className="shade-sun" data-hidden={!directional||undefined} style={{left:`calc(50% + ${sun.x.toFixed(1)}px)`,top:`calc(50% + ${sun.y.toFixed(1)}px)`}} aria-hidden="true">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.8 5.8l1.4 1.4M16.8 16.8l1.4 1.4M5.8 18.2l1.4-1.4M16.8 7.2l1.4-1.4"/></svg>
-    </span>
-  </div>;
-}
-// Slim iOS volume-style capsule: drag up or down anywhere on it; shows its value while held.
-function SlimBar({value,label,icon,disabled,onChange}){
-  const drag=useRef(null),[active,setActive]=useState(false);
-  function move(event){const g=drag.current;if(!g)return;
-    const next=Math.round(Math.max(0,Math.min(100,g.value+(g.y-event.clientY)/g.height*100)));
-    if(next!==g.last){if(Math.floor(next/10)!==Math.floor(g.last/10)||next===0||next===100)hapticSelection();g.last=next;onChange(next);}}
-  const end=()=>{drag.current=null;setActive(false);};
-  return <div className="shade-bar" role="slider" aria-orientation="vertical" aria-label={t(label)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={value+'%'} aria-disabled={disabled||undefined} tabIndex={disabled?-1:0} data-active={active||undefined}
-    onPointerDown={event=>{if(disabled)return;event.currentTarget.setPointerCapture(event.pointerId);drag.current={y:event.clientY,value,last:value,height:event.currentTarget.querySelector('.shade-bar-track').getBoundingClientRect().height};setActive(true);}}
-    onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-    onKeyDown={event=>{if(disabled)return;const step={ArrowUp:5,ArrowRight:5,ArrowDown:-5,ArrowLeft:-5,PageUp:10,PageDown:-10}[event.key];if(step){event.preventDefault();onChange(Math.max(0,Math.min(100,value+step)));}}}>
-    <output className="shade-bar-value" aria-hidden="true">{value}</output>
-    <span className="shade-bar-track"><span className="shade-bar-fill" style={{blockSize:value+'%'}}/></span>
-    <svg className="shade-bar-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
-  </div>;
-}
-const strengthIcon=<><rect x="4" y="4" width="11" height="11" rx="2.5"/><path d="M9 19h8.5a2.5 2.5 0 0 0 2.5-2.5V8" opacity=".55"/></>;
-const softnessIcon=<><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="7.5" strokeDasharray="1.5 3"/></>;
+// Shadow controls: one chip per setting, sharing a single slot below (the slider, or the colour
+// swatches), like Adjust. The canvas itself is the preview.
+const shadowIcons={
+  strength:<><rect x="4" y="4" width="11" height="11" rx="2.5"/><path d="M9 19h8.5a2.5 2.5 0 0 0 2.5-2.5V8" opacity=".55"/></>,
+  softness:<><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="7.5" strokeDasharray="1.5 3"/></>,
+  distance:<><rect x="3.5" y="3.5" width="9" height="9" rx="2"/><rect x="11.5" y="11.5" width="9" height="9" rx="2" opacity=".55"/></>,
+  angle:<><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></>,
+};
+// Ready-made looks: a style plus its strength, softness and distance. The light angle is kept.
+const shadowLooksPresets=[
+  {key:'none',label:'None',style:'none'},
+  {key:'subtle',label:'Subtle',style:'soft',shadow:28,shadowSoftness:70,shadowDistance:10},
+  {key:'soft',label:'Soft',style:'soft'},
+  {key:'deep',label:'Deep',style:'soft',shadow:78,shadowSoftness:62,shadowDistance:62},
+  {key:'hard',label:'Hard',style:'hard'},
+  {key:'lift',label:'Floating',style:'lift'},
+  {key:'contact',label:'Contact',style:'contact'},
+  {key:'curved',label:'Curved',style:'curved'},
+  {key:'long',label:'Long',style:'long'},
+  {key:'glow',label:'Glow',style:'glow'},
+  {key:'reflection',label:'Reflection',style:'reflection'},
+];
 export function ShadowInspector({settings,update,onDone}){
-  const root=useRef(null),[view,setView]=useState('main');
+  const root=useRef(null),[view,setView]=useState('main'),[control,setControl]=useState('strength');
   const defaults=shadowDefaults(settings),look=shadowParams({...defaults,...Object.fromEntries(Object.entries(settings).filter(([,value])=>value!==undefined))}),none=look.style==='none';
   const changed=look.style!=='soft'||look.strength!==defaults.shadow||look.angle!==defaults.shadowAngle||settings.shadowSoftness!=null||settings.shadowDistance!=null||settings.shadowColor!=null;
   const go=next=>switchPanel(root.current,()=>setView(next));
-  function choose(style){if(style===look.style)return;hapticSelection();
-    // A new look starts from its own softness and distance; colour carries over except into/out of Glow.
-    const glowSwap=(style==='glow')!==(look.style==='glow');
-    update({shadowStyle:style,shadowSoftness:undefined,shadowDistance:undefined,...(glowSwap?{shadowColor:undefined}:{}),...(style!=='none'&&!settings.shadow?{shadow:defaults.shadow}:{})});}
+  const base=shadowPresets[look.style]??{};
+  const matches=preset=>preset.style===look.style&&(preset.shadow==null||preset.shadow===look.strength)&&(preset.shadowSoftness??base.softness)===look.softness&&(preset.shadowDistance??base.distance)===look.distance;
+  // An exact match lights its tile; a customised look keeps its style's plain tile lit.
+  const active=(shadowLooksPresets.find(matches)??shadowLooksPresets.find(preset=>preset.key===look.style))?.key;
+  function choose(preset){if(preset.key===active&&matches(preset))return;hapticSelection();
+    // Colour carries over, except into or out of Glow (white by default).
+    const glowSwap=(preset.style==='glow')!==(look.style==='glow');
+    update({shadowStyle:preset.style,shadowSoftness:preset.shadowSoftness,shadowDistance:preset.shadowDistance,...(glowSwap?{shadowColor:undefined}:{}),
+      ...(preset.shadow!=null?{shadow:preset.shadow}:preset.style!=='none'&&(!settings.shadow||shadowLooksPresets.some(item=>item.shadow===look.strength))?{shadow:defaults.shadow}:{})});}
+  // Glow has no direction or offset; a reflection has no direction.
+  const controls=[
+    {key:'strength',label:'Intensity',value:look.strength,max:100,set:shadow=>update({shadow})},
+    {key:'softness',label:'Softness',value:look.softness,max:100,set:shadowSoftness=>update({shadowSoftness})},
+    {key:'distance',label:'Distance',value:look.distance,max:100,disabled:look.style==='glow',set:shadowDistance=>update({shadowDistance})},
+    {key:'angle',label:'Light',value:look.angle,max:359,suffix:'°',disabled:look.style==='glow'||look.style==='reflection',set:shadowAngle=>update({shadowAngle})},
+  ];
+  const current=control==='colour'?null:controls.find(item=>item.key===control&&!item.disabled)??controls[0];
+  const pick=key=>{if(key!==control){hapticSelection();setControl(key);}};
   return <section ref={root} className="tune-panel shadow-panel" aria-label={t('Shadow')}>
     <PanelHeader title={view==='colour'?'Shadow colour':'Shadow'} onBack={view==='main'?onDone:()=>go('main')} onDone={view==='main'?onDone:()=>go('main')} actions={view==='main'?<button type="button" className="tune-text" disabled={!changed} onClick={()=>update(defaults)}>{t('Reset')}</button>:null}/>
     {view==='colour'?<div className="text-colour-panel"><ColorPicker compact value={look.color} onChange={shadowColor=>update({shadowColor})} onClose={()=>go('main')}/></div>:<>
-    <div className="shade-looks" role="radiogroup" aria-label={t('Shadow style')}>{shadowLooks.map(([key,label])=><button key={key} type="button" role="radio" aria-checked={look.style===key} onClick={()=>choose(key)}>
-      {key==='none'?<span className="shade-tile shade-tile-none" aria-hidden="true"><b className="shade-card" style={{width:20,height:27}}/><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></span>
-        :<MiniScene className="shade-tile" look={shadowParams({...look,style:undefined,shadowStyle:key,shadow:Math.max(55,look.strength),shadowAngle:look.angle,shadowColor:key===look.style||(key!=='glow'&&look.style!=='glow')?settings.shadowColor:undefined})} width={20} height={27}/>}
-      <small>{t(label)}</small></button>)}</div>
-    <div className="shade-main" data-disabled={none||undefined}>
-      <LightStage look={look} disabled={none} onChange={update}/>
-      <SlimBar label="Shadow intensity" icon={strengthIcon} value={look.strength} disabled={none} onChange={shadow=>update({shadow})}/>
-      <SlimBar label="Softness" icon={softnessIcon} value={look.softness} disabled={none} onChange={shadowSoftness=>update({shadowSoftness})}/>
-    </div>
-    <QuickColours label="Shadow colour" colours={shadowColours} value={look.color} disabled={none} onChange={shadowColor=>update({shadowColor})} onMore={()=>go('colour')}/>
+    <div className="shade-looks" role="radiogroup" aria-label={t('Shadow style')}>{shadowLooksPresets.map(preset=><button key={preset.key} type="button" role="radio" aria-checked={active===preset.key} onClick={()=>choose(preset)}>
+      {preset.style==='none'?<span className="shade-tile shade-tile-none" aria-hidden="true"><b className="shade-card" style={{width:18,height:24}}/><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></span>
+        :<MiniScene className="shade-tile" look={shadowParams({shadowStyle:preset.style,shadow:Math.max(55,preset.shadow??look.strength),shadowAngle:look.angle,shadowSoftness:preset.shadowSoftness,shadowDistance:preset.shadowDistance,shadowColor:preset.style===look.style||(preset.style!=='glow'&&look.style!=='glow')?settings.shadowColor:undefined})} width={18} height={24}/>}
+      <small>{t(preset.label)}</small></button>)}</div>
+    <fieldset className="shade-controls" disabled={none}>
+      <div className="tune-chips" role="radiogroup" aria-label={t('Shadow settings')}>
+        {controls.map(item=><button key={item.key} type="button" role="radio" aria-checked={!none&&current?.key===item.key} disabled={item.disabled} className="tune-chip" style={{'--amount':item.value/item.max,'--tint':'#f5f5f7'}} onClick={()=>pick(item.key)}>
+          <span className="tune-dial"><svg viewBox="0 0 24 24" aria-hidden="true" style={item.key==='angle'?{rotate:item.value+'deg'}:undefined}>{shadowIcons[item.key]}</svg></span><small>{t(item.label)}</small></button>)}
+        <button type="button" role="radio" aria-checked={!none&&control==='colour'} className="tune-chip" style={{'--amount':1,'--tint':look.color}} onClick={()=>pick('colour')}>
+          <span className="tune-dial"><i className="shade-colour-dot" style={{background:look.color}}/></span><small>{t('Colour')}</small></button>
+      </div>
+      {current?<label className="tune-slider">
+        <span className="tune-slider-label">{t(current.label)}<output>{current.value}{current.suffix??''}</output></span>
+        <input className="ios-range" type="range" min="0" max={current.max} step="1" value={current.value} aria-label={t(current.label)} style={{'--to':current.value/current.max*100+'%'}} onChange={event=>current.set(event.target.valueAsNumber)}/>
+      </label>:<div className="tune-slider shade-colours">
+        <span className="tune-slider-label">{t('Colour')}</span>
+        <QuickColours label="Shadow colour" colours={shadowColours} value={look.color} onChange={shadowColor=>update({shadowColor})} onMore={()=>go('colour')}/>
+      </div>}
+    </fieldset>
     </>}
   </section>;
 }
