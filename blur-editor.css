@@ -3,9 +3,6 @@
 .blur-strength-row .text-range { flex:1; min-inline-size:0; margin:0; padding:0 0 0 4px; background:none; grid-template-columns:auto minmax(30px,1fr) 36px; gap:10px; min-block-size:48px; }
 .blur-strength-row .text-range span { font-size:13px; }
 .blur-strength-row .text-range output { font-size:12px; }
-.blur-strength-row .text-range input { --text-progress:0%; block-size:44px; border-radius:20px; touch-action:pan-y; }
-.blur-strength-row .text-range input:focus-visible { outline:2px solid #d5d5de; outline-offset:0; }
-.blur-strength-row .text-range input[data-pointer-focus]:focus-visible { outline:none; }
 .editor[data-panel="blur"] { grid-template-rows:minmax(0,1fr) auto; }
 .editor.has-multiple[data-panel="blur"] { grid-template-rows:minmax(0,1fr) auto auto; }
 .editor[data-panel="blur"] .control-sheet { padding-block:6px 12px; overflow:visible; }
@@ -49,7 +46,6 @@
 .blur-strength-row { display:flex; align-items:center; gap:8px; padding:4px 6px 4px 14px; border-radius:20px; background:#1c1c1e; }
 .blur-strength-row .text-range { flex:1; min-inline-size:0; margin:0; padding:0; background:none; grid-template-columns:auto minmax(30px,1fr) 38px; gap:10px; min-block-size:48px; }
 .blur-strength-row .text-range span { font-size:14px; font-weight:550; }
-.blur-strength-row .text-range input { touch-action:pan-y; }
 .blur-hint { margin:-2px 0 0; color:#8e8e93; font-size:12.5px; text-align:center; }
 .editor[data-panel="blur"] .control-sheet { padding:0; background:none; overflow:visible; }
 

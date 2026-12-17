@@ -242,12 +242,6 @@
 .sequence-caption-body:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 .sequence-caption .sequence-trim span { inline-size:12px; }
 .sequence-add-captions { color:#2aabee; }
-.sequence-caption-menu > button svg { inline-size:20px; block-size:20px; flex:none; color:#2aabee; }
-.sequence-caption-menu > button span { display:grid; gap:3px; text-align:start; }
-.sequence-caption-menu small { color:var(--muted); font-size:12px; font-weight:400; }
-.sequence-job-bar { position:absolute; inset:0; inline-size:var(--progress); background:#2aabee2e; transition:inline-size .3s; pointer-events:none; }
-.sequence-job-label { position:relative; flex:1; }
-@media (prefers-reduced-motion:reduce){ .sequence-job-bar { transition:none; } }
 
 /* The strip above the ruler: tools by default, the chosen item's icon actions otherwise.
    One rounded glass pill, 44px tall in every state; Done is always the blue check on the right. */
@@ -259,6 +253,9 @@
 .sequence-strip button:disabled { opacity:.3; }
 .sequence-strip button:not(:disabled):active { scale:.88; background:#ffffff1f; }
 .sequence-strip button[aria-pressed=true],.sequence-strip button[aria-expanded=true] { background:#ffffff26; }
+/* Start zoomed in: on is a filled green bolt, no chip behind it. */
+.sequence-strip .sequence-instant[aria-pressed=true] { background:none; color:#30d158; }
+.sequence-strip .sequence-instant[aria-pressed=true] svg { fill:currentColor; }
 .sequence-strip .destructive { color:#ff453a; }
 .sequence-strip > .sequence-strip-done { flex:0 0 40px; color:#0a84ff; }
 .sequence-strip > .sequence-strip-done svg { inline-size:22px; block-size:22px; stroke-width:2.4; }
@@ -268,12 +265,7 @@
 .sequence-strip-icon { display:grid; flex:none; place-items:center; inline-size:30px; color:var(--muted); }
 .sequence-strip-icon svg { inline-size:19px; block-size:19px; }
 .sequence-strip > output { flex:none; min-inline-size:38px; color:#aeaeb2; font:600 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; font-variant-numeric:tabular-nums; text-align:center; }
-.sequence-strip input[type=range] { flex:1 1 0; min-inline-size:0; block-size:38px; margin:0 6px; background:transparent; -webkit-appearance:none; appearance:none; }
-.sequence-strip input[type=range]::-webkit-slider-runnable-track { block-size:4px; border-radius:2px; background:linear-gradient(90deg,#fff var(--fill),#ffffff33 var(--fill)); }
-.sequence-strip input[type=range]::-moz-range-track { block-size:4px; border-radius:2px; background:linear-gradient(90deg,#fff var(--fill),#ffffff33 var(--fill)); }
-.sequence-strip input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; inline-size:22px; block-size:22px; margin-block-start:-9px; border-radius:50%; background:#fff; box-shadow:0 2px 6px #0006; }
-.sequence-strip input[type=range]::-moz-range-thumb { inline-size:22px; block-size:22px; border:0; border-radius:50%; background:#fff; box-shadow:0 2px 6px #0006; }
-.sequence-strip input[type=range]:disabled { opacity:.35; }
+.sequence-strip input[type=range] { flex:1 1 0; inline-size:auto; margin:0 6px; }
 .sequence-strip input[type=text] { flex:1; min-inline-size:0; block-size:36px; padding:0 12px; border:0; border-radius:18px; background:#ffffff14; color:#f5f5f7; font:400 16px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
 .sequence-strip input[type=text]::placeholder { color:#8e8e93; }
 .sequence-strip input:focus-visible { outline:2px solid #0a84ff; outline-offset:1px; }
@@ -284,19 +276,21 @@
 .sequence-strip-segment { flex:1; min-inline-size:0; padding:2px; border-radius:18px; background:#ffffff12; }
 .sequence-strip-segment::before { border-radius:16px; }
 .sequence-strip-segment button { min-block-size:34px; }
-.sequence-strip[data-mode=job] { padding-inline-start:14px; font:500 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; font-variant-numeric:tabular-nums; }
-.sequence-strip[data-mode=job] > button { flex:0 0 40px; }
-.sequence-job-bar { position:absolute; inset:0; inline-size:var(--progress); background:#2aabee2e; transition:inline-size .3s; pointer-events:none; }
-.sequence-job-label { position:relative; flex:1; min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:400px) { .sequence-strip-time span { display:none; } }
 @media(prefers-reduced-motion:no-preference) {
   .sequence-strip > * { animation:sequence-strip-in .26s var(--spring) both; }
   .sequence-strip > :nth-child(2) { animation-delay:.02s; } .sequence-strip > :nth-child(3) { animation-delay:.04s; } .sequence-strip > :nth-child(4) { animation-delay:.06s; } .sequence-strip > :nth-child(n+5) { animation-delay:.08s; }
   @keyframes sequence-strip-in { from { opacity:0; scale:.7; } }
 }
-@media(prefers-reduced-motion:reduce) { .sequence-job-bar { transition:none; } }
 
 /* One effects lane: touches and zooms share rows; drag one down to stack it below. */
 .sequence-effects-row { block-size:60px; }
 .sequence-effects-row .sequence-lane-icon { position:sticky; block-size:30px; }
 .sequence-effects-row .sequence-lane-hint { inset-block-start:0; inset-inline-start:calc(var(--timeline-pad) + 14px); }
+/* Bars with a slider: icon buttons keep a fixed width so the slider takes the spare room, and the
+   pill thumb is a little smaller to suit the 44px bar. */
+.sequence-strip:has(> input[type=range]) > button { flex:0 0 40px; }
+.sequence-strip .ios-range::-webkit-slider-runnable-track { block-size:8px; }
+.sequence-strip .ios-range::-moz-range-track { block-size:8px; }
+.sequence-strip .ios-range::-webkit-slider-thumb { inline-size:32px; block-size:20px; margin-block-start:-6px; border-radius:10px; }
+.sequence-strip .ios-range::-moz-range-thumb { inline-size:32px; block-size:20px; border-radius:10px; }

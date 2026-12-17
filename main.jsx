@@ -135,7 +135,7 @@ const paths = {
   trash:glyph(Lucide.Trash2),
   swap:glyph(Lucide.ArrowLeftRight),
   size:glyph(Lucide.Ratio),
-  borders:glyph(Lucide.SquareSquare),
+  borders:glyph(Lucide.SquareRoundCorner),
   shadow: <><path d="M10 20h6a3 3 0 0 0 3-3V9"/><rect x="5" y="4" width="10" height="13" rx="2.5"/></>,
   watermark:glyph(Lucide.Type),
   image:glyph(Lucide.Image),
@@ -324,7 +324,7 @@ function Select({ label, value, onChange, options }) {
 function Slider({ label, value, min = 0, max = 100, step = 1, suffix = '%', onChange }) {
   const id = useId();
   return <label className="range-field" htmlFor={id}><span>{label}<output aria-hidden="true">{value}{suffix}</output></span>
-    <input id={id} type="range" aria-valuetext={value + suffix} min={min} max={max} step={step} value={value} onChange={event => onChange(event.target.valueAsNumber)}/>
+    <input id={id} className="ios-range" style={{'--to':(value-min)/(max-min)*100+'%'}} type="range" aria-valuetext={value + suffix} min={min} max={max} step={step} value={value} onChange={event => onChange(event.target.valueAsNumber)}/>
   </label>;
 }
 
@@ -430,8 +430,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   project=ensurePages(project);
   const [panel, setPanel] = useState(null);
   const [timelineSelection,setTimelineSelection]=useState(null),[keyframeId,setKeyframeId]=useState(null),[zoomPeek,setZoomPeek]=useState(false);
-  const sequenceInput=useRef(null),sequenceImport=useRef(null),musicInput=useRef(null),captionTask=useRef(null);
-  const [captionJob,setCaptionJob]=useState(null);
+  const sequenceInput=useRef(null),sequenceImport=useRef(null),musicInput=useRef(null);
   const [fillTarget,setFillTarget]=useState(null),[assetBusy,setAssetBusy]=useState(false);
   const fillInput=useRef(null),fillRequest=useRef(null),assetAlive=useRef(true);
   useEffect(()=>()=>{assetAlive.current=false;},[]);
@@ -471,6 +470,9 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const chatCaptions=timeline?baseSettings.chatCaptions??null:null;
   const selectedTimelineItem=timelineSelection&&(timelineSelection.type==='caption'?captionItems(chatCaptions):timelineSelection.type==='music'?musicClips:{clip:timeline?.main,overlay:timeline?.overlays,gesture:timeline?.gestures,camera:timeline?.cameras}[timelineSelection.type]??[]).find(c=>c.id===timelineSelection.id);
   const effectEditing=!!selectedTimelineItem&&(timelineSelection.type==='gesture'||timelineSelection.type==='camera');
+  // Touches are placed on the plain frame; a chosen zoom shows its real framing at the playhead
+  // (it is anchored on its focus point, so the ring stays put), so Start zoomed in shows at once.
+  const plainFrame=effectEditing&&timelineSelection.type==='gesture';
   const timelineTarget=selectedTimelineItem&&timelineSelection.type!=='clip'?timelineSelection:activeMain?{type:'clip',id:activeMain.id}:null;
   const selectedEntry=timelineTarget&&({clip:timeline?.main,overlay:timeline?.overlays,gesture:timeline?.gestures,camera:timeline?.cameras}[timelineTarget.type]??[]).find(c=>c.id===timelineTarget.id);
   const owner=selectedEntry?timelineOwner(timeline,selectedEntry.clipId??selectedEntry.id):null;
@@ -511,7 +513,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     const main=timeline&&placedClips(timeline).find(c=>c.objectId===id&&current>=c.start&&current<c.end),overlay=timeline?.overlays.find(c=>c.objectId===id&&current>=c.start&&current<c.start+clipSpan(c)),entry=main??overlay;
     if(entry){const type=main?'clip':'overlay';if(timelineSelection?.id!==entry.id)setTimelineSelection({type,id:entry.id});mutateProject(prior=>changePage(selectObject(prior,id),Object.keys(patch).length?{timeline:updateTimeline(timeline,type,entry.id,{pose:{...entry.pose,...patch}})}:{}));}
     else mutateProject(prior=>changePage(selectObject(prior,id),patch));
-  },onFillSpot:id=>fillSpot?.(id),onDuplicate:id=>mutateProject(prior=>duplicateObject(prior,id)),onRemove:id=>{if(timeline&&owner?.objectId===id)deleteTimeline(timeline.main.some(c=>c.id===owner.id)?'clip':'overlay',owner.id);else mutateProject(prior=>removeObject(prior,id));},onFrame:id=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,id)),onShadow:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('shadow');},onEdges:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('edges');}};
+  },onFillSpot:id=>fillSpot?.(id),onDuplicate:id=>mutateProject(prior=>duplicateObject(prior,id)),onRemove:id=>{if(timeline&&owner?.objectId===id)deleteTimeline(timeline.main.some(c=>c.id===owner.id)?'clip':'overlay',owner.id);else mutateProject(prior=>removeObject(prior,id));},onFrame:id=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,id)),onShadow:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('shadow');},onEdges:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('borders');}};
   const recording=recordingInScene(settings,scene.source),video=recording?.source.element??null;
   const videoSettings=settings;
   const duration=sequence.duration,progress=duration?current/duration:0;
@@ -545,39 +547,15 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     }catch(error){notify(error.message||'Could not open audio');}
     finally{if(assetAlive.current)setAssetBusy(false);}
   }
-  // Captions: detected ones are marked auto until edited, so reading the chat again replaces only those.
+  // Captions are typed by hand and timed on the timeline.
   function commitCaptions(next){mutateProject(prior=>changePage(ensurePages(prior),{chatCaptions:captionItems(next).length?next:null}));}
   function changeCaptions(action,id,value){
     const captions=chatCaptions??{style:'bubble',items:[]};
-    if(action==='add'){const next=addCaption(captions,{start:Math.min(value,Math.max(0,duration-.5)),duration}),known=new Set(captionItems(captions).map(item=>item.id)),added=captionItems(next).find(item=>!known.has(item.id));commitCaptions(next);if(added)setTimelineSelection({type:'caption',id:added.id});return;}
+    if(action==='add'){const next=addCaption(captions,{start:Math.min(value,Math.max(0,duration-.5)),duration}),known=new Set(captionItems(captions).map(item=>item.id)),added=captionItems(next).find(item=>!known.has(item.id));commitCaptions(next);if(added){setTimelineSelection({type:'caption',id:added.id});sequence.seek(Math.min(added.start+.35,(added.start+added.end)/2));}return;}
     if(action==='style'){commitCaptions({...captions,style:value});return;}
     if(action==='delete'){commitCaptions(removeCaption(captions,id));setTimelineSelection(null);return;}
-    if(action==='patch')commitCaptions(updateCaption(captions,id,value.text!==undefined?{...value,auto:false}:value));
+    if(action==='patch')commitCaptions(updateCaption(captions,id,value));
   }
-  async function autoCaptions(){
-    if(captionTask.current||!timeline)return;
-    const objects=new Map(baseSettings.pageObjects.map(object=>[object.id,object]));
-    const clips=placedClips(timeline).map(clip=>({...clip,source:scene.source[objects.get(clip.objectId)?.index]})).filter(clip=>clip.source?.kind==='video');
-    if(!clips.length){notify(t('Add a screen recording first'));return;}
-    const task=new AbortController(),pageId=pageFor(project)?.id;captionTask.current=task;setCaptionJob({progress:0,stage:'loading'});
-    let last=0,stage='loading';
-    try{
-      const {detectChatCaptions}=await import('./captions-detect.js');
-      const found=await detectChatCaptions(clips,{duration,signal:task.signal,language:document.documentElement.lang,report:(progress,step)=>{stage=step;const now=performance.now();if(now-last>120||progress>=1){last=now;setCaptionJob({progress,stage:step});}}});
-      if(task.signal.aborted)return;
-      const detected=found.map(item=>({...item,auto:true}));
-      mutateProject(prior=>{
-        const prepared=ensurePages(prior),page=pageFor(prepared);if(page?.id!==pageId)return prior;
-        const captions=page.settings.chatCaptions,kept=captionItems(captions).filter(item=>!item.auto);
-        const items=[...kept,...detected].sort((a,b)=>a.start-b.start);
-        return changePage(prepared,{chatCaptions:items.length?{style:captions?.style??'bubble',items}:null});
-      });
-      if(detected.length){setTimelineSelection({type:'caption',id:detected[0].id});sequence.seek(Math.min(detected[0].start+.4,(detected[0].start+detected[0].end)/2));notify(t(detected.length===1?'1 caption added':'{count} captions added').replace('{count}',detected.length));}
-      else notify(t('No new chat messages found. Add a caption at the playhead instead.'));
-    }catch(error){if(error?.name!=='AbortError')notify(t(stage==='loading'?'Could not load the text reader. Try again.':'Could not read the chat. Try again.'));}
-    finally{if(captionTask.current===task)captionTask.current=null;setCaptionJob(null);}
-  }
-  useEffect(()=>()=>captionTask.current?.abort(),[]);
   function commitTimeline(next){mutateProject(prior=>changePage(ensurePages(prior),{timeline:next,showcase:null}));}
   function patchSequence(type,id,patch){commitTimeline(updateTimeline(timeline,type,id,patch));}
   function selectTimeline(type,id,{settings=false}={}){
@@ -699,7 +677,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     if(sheet){switchPanel(controlStage.current,()=>setSheet(null));return;}
     if(panel==='canvas'||panel==='more'){switchControls('phone');return;}
     if(panel&&panel!=='edges'&&panel!=='phone')switchPanel(controlStage.current,()=>{setPanel(null);setShadowWheel(false);});}
-  function openImageEdges(id=settings.selectedLayerId??'device'){update({selectedLayerId:id});switchPanel(controlStage.current,()=>{setSheet(null);setPanel('edges');});}
+  function openImageEdges(id=settings.selectedLayerId??'device'){update({selectedLayerId:id});switchPanel(controlStage.current,()=>{setSheet(null);setPanel(id==='background'?'edges':'borders');});}
   function dismissSelection(){
     if(settings.selectedLayerId!=null)update({selectedLayerId:null});
     document.activeElement?.blur();
@@ -764,7 +742,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     backHandler.current=dismiss;return()=>{if(backHandler.current===dismiss)backHandler.current=null;};
   });
   function togglePlayback(){sequence.toggle();}
-  const visibleScene=timeline?{...scene,settings:{...sequence.settings,_timelineWaiting:!sequence.ready,_showcaseEditing:effectEditing&&!playing&&!zoomPeek},source:sequence.sources}:scene;
+  const visibleScene=timeline?{...scene,settings:{...sequence.settings,_timelineWaiting:!sequence.ready,_showcaseEditing:plainFrame&&!playing},source:sequence.sources}:scene;
   // Play under the canvas is an explicit request, so it runs even with reduced motion; the panel's automatic loop does not.
   // Effects automation across pages. Both are one undoable step through mutateProject.
   function magicEffects(seconds){const premium=premiumActive(profile);mutateProject(prior=>applyEffectToPages(prior,(pose,index)=>({motion:magicEffect(pose,index,premium),...(seconds?{motionSeconds:seconds}:{})})));notify(t(count>1?'Magic effects added to every page':'Magic effect added'));}
@@ -854,7 +832,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   }
   return <div className="editor page" data-magic={magicOpen?'true':undefined} data-typing={typing?'true':undefined} data-video={video?'true':undefined} data-sheet={sheet ?? undefined} data-panel={activePanel ?? undefined} data-free={settings.device==='flat'?'true':undefined} data-shadow-wheel={activePanel==='shadow'&&shadowWheel?'true':undefined}>
     <div className="preview" style={{'--canvas-ratio':{portrait:.8,story:.5625,wide:16/9,appstore:1320/2868}[visibleScene.settings.ratio]??1,'--canvas-cap':'100dvh'}} data-page-swipe={swipeEnabled?true:undefined} {...pageSwipe}>
-      <Artboard key={currentPage?.id??'single'} magic={settings.pageObjects?.length&&!typing&&timelineSelection?.type!=='caption'?{open:magicOpen,onClose:()=>setMagicOpen(false),onOpen:openMagic,settings,update,video,pages:count,onMagic:video?undefined:magicEffects,onPreview:video&&timeline?()=>{const from=Number.isFinite(settings.motionFrom)?settings.motionFrom:current>=duration-.5?0:current;sequence.play(from);}:undefined,onApplyAll:project.pages?applyEffectToAll:undefined,defaultSeconds:video&&duration?duration:EFFECT_SECONDS,disabled:busy}:null} effectLoop={effectLoop} livePlayback={video&&playing&&timeline?sequence.liveFrame:null} peeking={peek>.001} onEmptyAdd={()=>chooseSource()} touchRecorder={liveTouches?{source:scene.source[targetObject.index],index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),now:()=>currentRef.current,count:recordedCount,onTouch:touch=>{recorded.current.push(touch);setRecordedCount(recorded.current.length);}}:null} scene={artboardScene} mediaError={sequence.error} onRetryMedia={sequence.retry} ready={ready} time={video ? progress : 0} add={{open:addOpen,items:addItems,onOpen:()=>{setMagicOpen(false);setAddOpen(true);},onClose:()=>setAddOpen(false)}} busy={busy||assetBusy} video={video} textEditing={sheet==='text'} onTextTyping={setTyping} typingHost={typingHost} onCrop={()=>switchControls('crop')} pickPhoto={pickPhoto} onBackgroundDuplicate={()=>{if(photo)mutateProject(prior=>appendItems(ensurePages(prior),[{id:itemId(),source:photo,settings:{...defaults,device:'flat',fit:'contain',cleanup:'off'}}],{overlay:true}));}} updateText={update} onSelectCallout={()=>{if(sheet!=='callout')switchControls(null,'callout');}} onSelectText={selectText} textFocus={textFocus} onSelectImage={selectImage} onImageEdges={openImageEdges} blurSession={activePanel==='blur'?blurSession:null} setBlurSession={setBlurSession} changeBlur={changeBlur} blurPreview={blurPreview} setBlurPreview={setBlurPreview} blurAdjusting={blurAdjusting} objectActions={objectActions} cutoutBusy={cutoutBusy} showcaseEditing={!!video&&!playing&&effectEditing&&!zoomPeek} showcasePlaying={!!video&&playing} showcaseEditor={timeline&&effectEditing&&!playing&&!zoomPeek&&placementMoment&&targetObject?{source:scene.source[targetObject.index],media:visibleScene.source,index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),moment:placementMoment,onAdd:point=>addSequenceEffect('tap',point),onPatch:patchPlacement,disabled:false}:null}/>
+      <Artboard key={currentPage?.id??'single'} magic={settings.pageObjects?.length&&!typing&&timelineSelection?.type!=='caption'?{open:magicOpen,onClose:()=>setMagicOpen(false),onOpen:openMagic,settings,update,video,pages:count,onMagic:video?undefined:magicEffects,onPreview:video&&timeline?()=>{const from=Number.isFinite(settings.motionFrom)?settings.motionFrom:current>=duration-.5?0:current;sequence.play(from);}:undefined,onApplyAll:project.pages?applyEffectToAll:undefined,defaultSeconds:video&&duration?duration:EFFECT_SECONDS,disabled:busy}:null} effectLoop={effectLoop} livePlayback={video&&playing&&timeline?sequence.liveFrame:null} peeking={peek>.001} onEmptyAdd={()=>chooseSource()} touchRecorder={liveTouches?{source:scene.source[targetObject.index],index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),now:()=>currentRef.current,count:recordedCount,onTouch:touch=>{recorded.current.push(touch);setRecordedCount(recorded.current.length);}}:null} scene={artboardScene} mediaError={sequence.error} onRetryMedia={sequence.retry} ready={ready} time={video ? progress : 0} add={{open:addOpen,items:addItems,onOpen:()=>{setMagicOpen(false);setAddOpen(true);},onClose:()=>setAddOpen(false)}} busy={busy||assetBusy} video={video} textEditing={sheet==='text'} onTextTyping={setTyping} typingHost={typingHost} onCrop={()=>switchControls('crop')} pickPhoto={pickPhoto} onBackgroundDuplicate={()=>{if(photo)mutateProject(prior=>appendItems(ensurePages(prior),[{id:itemId(),source:photo,settings:{...defaults,device:'flat',fit:'contain',cleanup:'off'}}],{overlay:true}));}} updateText={update} onSelectCallout={()=>{if(sheet!=='callout')switchControls(null,'callout');}} onSelectText={selectText} textFocus={textFocus} onSelectImage={selectImage} onImageEdges={openImageEdges} blurSession={activePanel==='blur'?blurSession:null} setBlurSession={setBlurSession} changeBlur={changeBlur} blurPreview={blurPreview} setBlurPreview={setBlurPreview} blurAdjusting={blurAdjusting} objectActions={objectActions} cutoutBusy={cutoutBusy} showcaseEditing={!!video&&!playing&&plainFrame} showcasePlaying={!!video&&playing} showcaseEditor={timeline&&effectEditing&&!playing&&!zoomPeek&&placementMoment&&targetObject?{source:scene.source[targetObject.index],media:visibleScene.source,index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),moment:placementMoment,onAdd:point=>addSequenceEffect('tap',point),onPatch:patchPlacement,disabled:false}:null}/>
       {video&&!settings.imagePattern&&activePanel==='phone'&&videoSettings.device!=='flat'&&settings.pageObjects?.length>0&&<PreviewZoom settings={videoSettings} update={updateVideo}/>}
       {!video&&settings.pageObjects&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')} ratio={settings.ratio} onRatio={ratio=>update({ratio})} effectPlaying={!!effectLoop} onEffectPlay={stillHasMotion&&activePanel!=='motion'?()=>setEffectPreview(on=>!on):undefined}/>}
       {video&&count>1&&<EditorContextRow disabled={busy||!project.items.length} index={pageIndex} count={count} onPage={goToPage} onManage={()=>setSheet('merge')}/>}
@@ -863,7 +841,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
         effect={hasSelectedObject&&hasMotion(settings)?{id:'motion',label:t(motionEffects.find(item=>item.id===settings.motion)?.label??'Effect'),from:Number.isFinite(settings.motionFrom)?settings.motionFrom:0,to:Number.isFinite(settings.motionTo)?Math.min(duration,settings.motionTo):duration}:null}
         onEffect={patch=>update(patch)} onOpenEffect={settings.pageObjects?.length?openMagic:undefined}
         onPlay={togglePlayback} onSeek={sequence.seek} onSelect={selectTimeline} onPatch={patchSequence} onSplit={splitVideo} onDelete={deleteTimeline} onAdd={addTimeline}
-        captions={chatCaptions} captionJob={captionJob} onCaptions={changeCaptions} onAutoCaptions={autoCaptions} onCancelCaptions={()=>{captionTask.current?.abort();captionTask.current=null;setCaptionJob(null);}}
+        captions={chatCaptions} onCaptions={changeCaptions}
         music={musicClips} onAddMusic={()=>musicInput.current?.click()} onMusic={changeMusic}
         onReorder={(id,index)=>{const main=[...timeline.main],from=main.findIndex(c=>c.id===id);if(from<0)return;const [clip]=main.splice(from,1);main.splice(index,0,clip);commitTimeline({...timeline,main});}}/>}
       </React.Suspense>
@@ -872,7 +850,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       <div className="text-typing-host" ref={typingHost}/>
       <div className="control-stage" ref={controlStage}>
       <React.Suspense fallback={null}>
-      {activePanel==='pattern'&&settings.imagePattern&&hasSelectedObject?<PatternInspector pattern={settings.imagePattern} onChange={imagePattern=>update({imagePattern})} onDone={()=>switchControls(null)}/>:activePanel==='crop'?<CropInspector edges={settings.selectedLayerId==='background'?settings.backgroundPose?.imageEdges:settings.imageEdges} onEdges={imageEdges=>update(settings.selectedLayerId==='background'?{backgroundPose:{...settings.backgroundPose,imageEdges}}:{imageEdges})} value={settings.selectedLayerId==='background'?settings.backgroundPose?.imageCrop:settings.imageCrop} onChange={imageCrop=>update(settings.selectedLayerId==='background'?{backgroundPose:{...settings.backgroundPose,imageCrop}}:{imageCrop})} onDone={()=>switchControls(null)}/>:activePanel==='shadow'&&hasSelectedObject?<ShadowInspector settings={settings} update={update} onDone={()=>switchControls(null)}/>:activePanel==='borders'?<BorderInspector settings={settings} disabled={!hasSelectedObject} onChoose={(choice,width)=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>applyBorderAtCurrentSize(prior,id,choice,width));}} onDone={()=>switchControls(null)}/>:activePanel==='adjust'?<AdjustInspector settings={settings} disabled={!!settings.pageObjects&&!settings.pageObjects.some(item=>item.id===settings.selectedLayerId)} update={update} onDone={()=>switchControls(null)}/>:sheet==='callout'?<CalloutInspector settings={settings} update={update} onDone={()=>{if(sceneLayers(settings).some(layer=>layer.id===settings.selectedLayerId&&layer.type==='callout'))update({selectedLayerId:null});closeInspector();}}/>:sheet==='mark'?<WatermarkSheet ratio={settings.ratio} mark={markOf(settings)} profile={profileMark} onChange={patch=>update({mark:{...markOf(settings),...patch}})} onDone={closeInspector}/>:sheet==='layers'?<Layers settings={settings} update={update} onEdit={kind=>kind==='image'?selectImage():switchControls(null,'text')} onLock={(id,locked)=>{if(settings.pageObjects?.some(item=>item.id===id))mutateProject(prior=>setObjectLock(prior,id,locked));else update({layers:sceneLayers(settings).map(layer=>layer.id===id?{...layer,locked}:layer),textOverlay:null,watermark:'none'});}} onSelectLayer={id=>{if(settings.pageObjects?.some(item=>item.id===id))mutateProject(prior=>selectObject(prior,id));else update({selectedLayerId:id});}} onDone={closeInspector}/>:sheet==='text' ? <TextInspector settings={settings} update={update} onAdd={createText} onProfile={null} profile={profile} onDone={closeInspector}/> : activePanel==='blur'?<BlurInspector settings={settings} source={scene.source} session={blurSession} setSession={setBlurSession} change={changeBlur} undo={undo} canUndo={canUndo} onDone={()=>switchControls(null)} onAdjusting={setBlurAdjusting}/>: activePanel==='phone'||activePanel==='canvas'?<GroupPanel label={activePanel==='phone'?'Phone':'Background'} chips={activePanel==='phone'?phoneChips:canvasChips} active={activePanel==='phone'?phoneTool:canvasTool} onChip={key=>setGroupTool(prior=>({...prior,[activePanel]:key}))} onBack={()=>shadowWheel?setShadowWheel(false):switchControls(null)}><div className="control-options">{controlsFor(activePanel==='phone'?phoneTool:canvasTool)}</div></GroupPanel>:activePanel==='more'?<MorePanel items={moreItems} onBack={()=>switchControls(null)}/>: activePanel ? <>
+      {activePanel==='pattern'&&settings.imagePattern&&hasSelectedObject?<PatternInspector pattern={settings.imagePattern} onChange={imagePattern=>update({imagePattern})} onDone={()=>switchControls(null)}/>:activePanel==='crop'?<CropInspector edges={settings.selectedLayerId==='background'?settings.backgroundPose?.imageEdges:settings.imageEdges} onEdges={imageEdges=>update(settings.selectedLayerId==='background'?{backgroundPose:{...settings.backgroundPose,imageEdges}}:{imageEdges})} value={settings.selectedLayerId==='background'?settings.backgroundPose?.imageCrop:settings.imageCrop} onChange={imageCrop=>update(settings.selectedLayerId==='background'?{backgroundPose:{...settings.backgroundPose,imageCrop}}:{imageCrop})} onDone={()=>switchControls(null)}/>:activePanel==='shadow'&&hasSelectedObject?<ShadowInspector settings={settings} update={update} onDone={()=>switchControls(null)}/>:activePanel==='borders'?<BorderInspector settings={settings} source={source} update={update} disabled={!hasSelectedObject} onChoose={(choice,width)=>{const id=pageFor(project)?.selectedObjectId;if(id)mutateProject(prior=>applyBorderAtCurrentSize(prior,id,choice,width));}} onDone={()=>switchControls(null)}/>:activePanel==='adjust'?<AdjustInspector settings={settings} disabled={!!settings.pageObjects&&!settings.pageObjects.some(item=>item.id===settings.selectedLayerId)} update={update} onDone={()=>switchControls(null)}/>:sheet==='callout'?<CalloutInspector settings={settings} update={update} onDone={()=>{if(sceneLayers(settings).some(layer=>layer.id===settings.selectedLayerId&&layer.type==='callout'))update({selectedLayerId:null});closeInspector();}}/>:sheet==='mark'?<WatermarkSheet ratio={settings.ratio} mark={markOf(settings)} profile={profileMark} onChange={patch=>update({mark:{...markOf(settings),...patch}})} onDone={closeInspector}/>:sheet==='layers'?<Layers settings={settings} update={update} onEdit={kind=>kind==='image'?selectImage():switchControls(null,'text')} onLock={(id,locked)=>{if(settings.pageObjects?.some(item=>item.id===id))mutateProject(prior=>setObjectLock(prior,id,locked));else update({layers:sceneLayers(settings).map(layer=>layer.id===id?{...layer,locked}:layer),textOverlay:null,watermark:'none'});}} onSelectLayer={id=>{if(settings.pageObjects?.some(item=>item.id===id))mutateProject(prior=>selectObject(prior,id));else update({selectedLayerId:id});}} onDone={closeInspector}/>:sheet==='text' ? <TextInspector settings={settings} update={update} onAdd={createText} onProfile={null} profile={profile} onDone={closeInspector}/> : activePanel==='blur'?<BlurInspector settings={settings} source={scene.source} session={blurSession} setSession={setBlurSession} change={changeBlur} undo={undo} canUndo={canUndo} onDone={()=>switchControls(null)} onAdjusting={setBlurAdjusting}/>: activePanel==='phone'||activePanel==='canvas'?<GroupPanel label={activePanel==='phone'?'Phone':'Background'} chips={activePanel==='phone'?phoneChips:canvasChips} active={activePanel==='phone'?phoneTool:canvasTool} onChip={key=>setGroupTool(prior=>({...prior,[activePanel]:key}))} onBack={()=>shadowWheel?setShadowWheel(false):switchControls(null)}><div className="control-options">{controlsFor(activePanel==='phone'?phoneTool:canvasTool)}</div></GroupPanel>:activePanel==='more'?<MorePanel items={moreItems} onBack={()=>switchControls(null)}/>: activePanel ? <>
         
         <div className="controls" key={activePanel + ':' + project.active}>
           <PanelHeader title={{motion:'Effects',edges:'Corners',image:'Image',device:'Phone',screen:'Status bar',shadow:'Shadow',time:'Time',showcase:'Effects'}[activePanel]??'Edit'} backLabel={shadowWheel?'Back to shadow options':'Back to editor controls'} onBack={()=>shadowWheel?setShadowWheel(false):switchControls(null)} onDone={()=>{setShadowWheel(false);switchControls(null);}}/>

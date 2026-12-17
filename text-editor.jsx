@@ -31,8 +31,10 @@ function Glyph({name}) {
   return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }
 
+// Fill for the shared slider: from the start, or from zero when the range spans negative values.
+export function rangeFill(value,min,max){const at=v=>(v-min)/(max-min)*100+'%',zero=min<0&&max>0?0:min;return {'--from':at(Math.min(zero,value)),'--to':at(Math.max(zero,value))};}
 export function Range({label,caption,value,min,max,suffix='',display,onChange}) {
-  return <label className="text-range"><span>{t(caption??label)}</span><input type="range" aria-label={label} min={min} max={max} value={value} aria-valuetext={display??value+suffix} style={{'--text-progress':((value-min)/(max-min)*100)+'%'}} onChange={event=>onChange(event.target.valueAsNumber)}/><output>{display??value+suffix}</output></label>;
+  return <label className="text-range"><span>{t(caption??label)}</span><input className="ios-range" type="range" aria-label={label} min={min} max={max} value={value} aria-valuetext={display??value+suffix} style={rangeFill(value,min,max)} onChange={event=>onChange(event.target.valueAsNumber)}/><output>{display??value+suffix}</output></label>;
 }
 
 export function Switch({label,caption,checked,onChange}) {

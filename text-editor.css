@@ -65,11 +65,6 @@
 .text-position-grid button[aria-pressed="true"] span { background:#66acff; border-color:#66acff; }
 .text-range { display:grid; grid-template-columns:auto minmax(30px,1fr) 38px; align-items:center; gap:10px; min-block-size:48px; padding:3px 12px; background:#1c1c1e; border-radius:12px; }
 .text-range > span,.text-range > output { font-size:14px; font-weight:400; }.text-range > output { color:#9b9ba2; text-align:end; font-variant-numeric:tabular-nums; }
-.text-range input { appearance:none; inline-size:100%; block-size:36px; margin:0; padding:0; border:0; background:none; }
-.text-range input::-webkit-slider-runnable-track { block-size:4px; background:linear-gradient(to right,#66acff var(--text-progress),#5b5b62 var(--text-progress)); border-radius:8px; }
-.text-range input::-webkit-slider-thumb { appearance:none; inline-size:20px; block-size:20px; margin-block-start:-8px; border:0; border-radius:50%; background:#fff; }
-.text-range input::-moz-range-track { block-size:4px; background:#5b5b62; border-radius:8px; }.text-range input::-moz-range-progress { block-size:4px; background:#66acff; }.text-range input::-moz-range-thumb { inline-size:20px; block-size:20px; border:0; border-radius:50%; background:#fff; }
-.text-range input:focus-visible { outline:2px solid #66acff; outline-offset:2px; }
 .text-switch-row { display:flex; align-items:center; justify-content:space-between; min-block-size:46px; padding-inline:14px 8px; background:#1c1c1e; border-radius:12px; font-size:15px; }
 .text-effects-panel > * + * { border-block-start:1px solid #38383a99; border-radius:0; }
 .text-switch-row > button { display:grid; place-items:center; min-inline-size:52px; min-block-size:44px; padding:0; border:0; background:none; }
