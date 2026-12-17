@@ -67,6 +67,8 @@ export default function SettingsPage({onReferral,preferences,update,onBalance,on
         </button>)}
       </div>
     </div>:<>
+      {/* Summary and list wrappers are display:contents on phones; on computers they become two columns. */}
+      <div className="settings-summary">
       <div className="settings-profile">
         <span className="settings-avatar">{profile?.photoUrl?<img src={profile.photoUrl} alt="" referrerPolicy="no-referrer"/>:<Glyph name="person"/>}</span>
         <div className="settings-identity"><strong>{name}</strong><span>{profile?.username?'@'+profile.username:t('Telegram account')}</span></div>
@@ -87,6 +89,8 @@ export default function SettingsPage({onReferral,preferences,update,onBalance,on
         </button>
       </div>
       <ReferBanner onOpen={onReferral}/>
+      </div>
+      <div className="settings-list">
 
       <div className="ios-settings-group settings-group">
         <Row icon="language" className="settings-language-link" label="Language" value={languages.find(([value])=>value===preferences.language)?.[1]} onClick={()=>go('language')}/>
@@ -115,6 +119,7 @@ export default function SettingsPage({onReferral,preferences,update,onBalance,on
         <Row icon="terms" label="Terms & Privacy" onClick={()=>setTerms(true)}/>
       </div>
       {profile?.admin&&<div className="ios-settings-group settings-group"><Row icon="dashboard" label="Owner dashboard" onClick={()=>go('admin')}/></div>}
+      </div>
     </>}
     <TermsSheet open={terms} onClose={()=>setTerms(false)}/>
     {promo&&<PromoSheet telegram={telegram} onAccount={onAccount} onClose={()=>setPromo(false)} onUseDiscount={scope=>{setPromo(false);(scope==='credits'?onBalance:onSubscription)?.();}}/>}
