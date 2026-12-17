@@ -33,7 +33,7 @@ const minimum=.1,effectRow=30,effectRowLimit=4,HOLD_MS=380;
 const kindTitle={clip:'Clip',overlay:'Overlay',tap:'Tap',hold:'Hold',swipe:'Swipe',camera:'Zoom'};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPeekZoom,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder,music=[],onAddMusic,onMusic,captions=null,onCaptions}){
-  const fitted=useRef(false),root=useRef(null),scroll=useRef(null),gesture=useRef(null),points=useRef(new Map()),hold=useRef(null),lastSeek=useRef(0),currentRef=useRef(current),ignoreScroll=useRef(null),dragMoved=useRef(false),lifted=useRef(false);
+  const fitted=useRef(false),root=useRef(null),scroll=useRef(null),gesture=useRef(null),points=useRef(new Map()),hold=useRef(null),lastSeek=useRef(0),currentRef=useRef(current),ignoreScroll=useRef(null),dragMoved=useRef(false),lifted=useRef(false),pan=useRef(null),glide=useRef(0);
   currentRef.current=current;
   const [volumeOpen,setVolumeOpen]=useState(false),[speedOpen,setSpeedOpen]=useState(false),[captionPanel,setCaptionPanel]=useState(null),[scale,setScale]=useState(36),[viewport,setViewport]=useState(300),[menu,setMenu]=useState(null),[draft,setDraft]=useState(null),[cluster,setCluster]=useState(null),[announcement,setAnnouncement]=useState(''),[held,setHeld]=useState(null);
   const full=Math.max(minimum,Number(duration)||0),value=clamp(current,0,full),pad=viewport/2;
@@ -62,7 +62,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   useLayoutEffect(()=>{const node=scroll.current;if(!node)return;const measure=()=>{setViewport(node.clientWidth);if(!fitted.current&&node.clientWidth>0&&duration>0){fitted.current=true;setScale(clamp(Math.max(36,(node.clientWidth-68)/duration),12,240));}};const observer=new ResizeObserver(measure);observer.observe(node);measure();return()=>observer.disconnect();},[]);
   useLayoutEffect(()=>{const node=scroll.current;if(!node||gesture.current||points.current.size)return;const target=value*scale;if(Math.abs(node.scrollLeft-target)>.7){ignoreScroll.current=target;node.scrollLeft=target;}},[value,scale,viewport]);
   useEffect(()=>{if(!menu&&!cluster)return;const close=event=>{if(!event.target.closest('.sequence-menu,.sequence-cluster-menu,.sequence-menu-anchor')){setMenu(null);setCluster(null);}};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close);},[menu,cluster]);
-  useEffect(()=>()=>{clearTimeout(hold.current);cancelAnimationFrame(lastSeek.current);},[]);
+  useEffect(()=>()=>{clearTimeout(hold.current);cancelAnimationFrame(lastSeek.current);cancelAnimationFrame(glide.current);},[]);
   useEffect(()=>{
     // Once something is lifted, the finger drives it: stop the browser from scrolling the lanes.
     const node=scroll.current,block=event=>{if(lifted.current&&event.cancelable)event.preventDefault();};
@@ -178,22 +178,49 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     lifted.current=true;setHeld(item.id);hapticImpact('medium');navigator.vibrate?.(8);
     return true;
   }
+  // Blocks own their touches (touch-action:none), so the webview can never take a finger away
+  // mid-gesture. A swipe that starts on a block scrolls the timeline here, with momentum;
+  // holding still lifts the block instead.
+  function panBy(event){
+    const p=pan.current,node=scroll.current;if(!p||!node||p.pointer!==event.pointerId)return false;
+    const dx=event.clientX-p.x,dy=event.clientY-p.y;
+    if(!p.moved&&Math.hypot(dx,dy)<8)return true;
+    if(!p.moved){p.moved=true;dragMoved.current=true;clearTimeout(hold.current);}
+    node.scrollLeft=p.left-dx;node.scrollTop=p.top-dy;
+    p.samples.push({t:event.timeStamp,x:event.clientX,y:event.clientY});if(p.samples.length>6)p.samples.shift();
+    return true;
+  }
+  function endPan(event,cancel){
+    const p=pan.current;if(!p||p.pointer!==event.pointerId)return;pan.current=null;
+    const node=scroll.current,first=p.samples[0],last=p.samples.at(-1);
+    if(cancel||!p.moved||!node||!first||last.t-first.t<8||event.timeStamp-last.t>80)return;
+    let vx=(last.x-first.x)/(last.t-first.t),vy=(last.y-first.y)/(last.t-first.t),then=performance.now();
+    const step=now=>{const dt=Math.min(32,now-then);then=now;node.scrollLeft-=vx*dt;node.scrollTop-=vy*dt;const decay=Math.pow(.995,dt);vx*=decay;vy*=decay;if(Math.hypot(vx,vy)>.02)glide.current=requestAnimationFrame(step);};
+    glide.current=requestAnimationFrame(step);
+  }
   const pressEvents=(type,item,onHold)=>({
     onPointerDown:event=>{
       if(event.button!==0)return;
       if(event.pointerType==='mouse'){start(event,type,item,'move');return;}
-      dragMoved.current=false;clearTimeout(hold.current);
-      const target=event.currentTarget,{pointerId,clientX,clientY}=event;
+      if(gesture.current)return;
+      dragMoved.current=false;clearTimeout(hold.current);cancelAnimationFrame(glide.current);
+      const target=event.currentTarget,{pointerId}=event,node=scroll.current;
+      target.setPointerCapture?.(pointerId);
+      pan.current={pointer:pointerId,x:event.clientX,y:event.clientY,left:node?.scrollLeft??0,top:node?.scrollTop??0,moved:false,samples:[]};
       hold.current=setTimeout(()=>{
-        const point=points.current.get(pointerId);
-        if(!point||distance(point,{x:clientX,y:clientY})>8)return;
+        if(!pan.current||pan.current.pointer!==pointerId||pan.current.moved||points.current.size>1)return;
+        pan.current=null;
         if(lift(target,pointerId,type,item))onHold?.(target);
       },HOLD_MS);
     },
-    onPointerMove:event=>{if(gesture.current?.pointer===event.pointerId)move(event);},
-    onPointerUp:event=>{clearTimeout(hold.current);finish(event);},
-    onPointerCancel:event=>{clearTimeout(hold.current);finish(event,true);},
-    onLostPointerCapture:event=>finish(event,true),
+    onPointerMove:event=>{
+      if(gesture.current?.pointer===event.pointerId){move(event);return;}
+      if(points.current.size>1){pan.current=null;clearTimeout(hold.current);return;}
+      panBy(event);
+    },
+    onPointerUp:event=>{clearTimeout(hold.current);endPan(event,false);finish(event);},
+    onPointerCancel:event=>{clearTimeout(hold.current);endPan(event,true);finish(event,true);},
+    onLostPointerCapture:event=>{endPan(event,true);finish(event,true);},
   });
   function keyEdit(event,type,item,action){
     if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();if(type==='music'){onMusic?.('delete',item.id);return;}if(type==='caption'){onCaptions?.('delete',item.id);return;}onSelect?.(type,item.id);onDelete?.(type,item.id);return;}
@@ -221,19 +248,17 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   function clipBlock(item,index,type='clip'){
     const active=selected(type,item.id),length=Math.max(minimum,clipSpan(item)),pixels=length*scale,source=sourceFor(item),title=t(type==='clip'?'Clip':'Overlay')+' '+(index+1);
     const menuOpen=typeof menu==='object'&&menu?.id===item.id;
-    const bodyEvents={
+    const bodyEvents=type==='overlay'?pressEvents('overlay',item,target=>openClipMenu(target,'overlay',item)):{
       onPointerDown:event=>{
         if(event.button!==0)return;
         dragMoved.current=false;clearTimeout(hold.current);
         const target=event.currentTarget,{pointerId,clientX,clientY}=event;
-        if(type==='overlay'&&event.pointerType==='mouse'){start(event,type,item);}
-        else if(event.pointerType==='mouse')target.setPointerCapture(pointerId);
+        if(event.pointerType==='mouse')target.setPointerCapture(pointerId);
         hold.current=setTimeout(()=>{
           const point=points.current.get(pointerId);
           if(!point||distance(point,{x:clientX,y:clientY})>5||!target.isConnected)return;
           // Reordering only makes sense with several clips; otherwise a hold just offers Delete.
-          // Touch and hold lifts the block: clips reorder, overlays move in time.
-          if(type==='overlay'||main.length>1)lift(target,pointerId,type,item,type==='clip'?'reorder':'move');
+          if(main.length>1)lift(target,pointerId,type,item,'reorder');
           openClipMenu(target,type,item);
           if(!lifted.current)navigator.vibrate?.(8);
           dragMoved.current=true;
@@ -424,8 +449,8 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     </>;}
     else if(effectItem){const ring=effectItem.ring??'clear';mode='touch';body=<>
       {button('trash','Delete animation',()=>onDelete?.('gesture',effectItem.id),{destructive:true})}
-      <span className="ios-segment sequence-strip-segment" role="radiogroup" aria-label={t('Ring colour')} style={{'--segment':ring==='blue'?1:0}}>
-        {[['clear','Clear'],['blue','Blue']].map(([value,label])=><button key={value} type="button" role="radio" aria-checked={ring===value} onClick={()=>{if(ring!==value)onPatch?.('gesture',effectItem.id,{ring:value});}}>{t(label)}</button>)}
+      <span className="ios-segment sequence-strip-segment" role="radiogroup" aria-label={t('Ring colour')} data-value={ring} style={{'--segment':ring==='blue'?1:0}}>
+        {[['clear','Clear'],['blue','Blue']].map(([value,label])=><button key={value} type="button" role="radio" aria-checked={ring===value} onClick={()=>{if(ring!==value)onPatch?.('gesture',effectItem.id,{ring:value});}}><i className="ring-swatch" data-ring={value} aria-hidden="true"/>{t(label)}</button>)}
       </span>
       {deselect()}
     </>;}
@@ -453,6 +478,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
         if(gesture.current||points.current.size>1)return;
         const time=clamp(position/scale,0,full);if(Math.abs(time-currentRef.current)>.008)seek(time);
       }} onPointerDownCapture={event=>{
+        cancelAnimationFrame(glide.current);
         points.current.set(event.pointerId,{x:event.clientX,y:event.clientY,startX:event.clientX});
         if(points.current.size===2){clearTimeout(hold.current);gesture.current=null;setDraft(null);const [a,b]=[...points.current.values()];points.current.distance=distance(a,b);points.current.scale=scale;event.currentTarget.setPointerCapture(event.pointerId);event.stopPropagation();event.preventDefault();}
       }} onPointerMoveCapture={event=>{
