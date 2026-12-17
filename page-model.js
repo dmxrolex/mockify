@@ -291,6 +291,15 @@ export function duplicateObject(project,id) {
     return {...page,objects,selectedObjectId:copy.id,settings:{...page.settings,layers:layers.toSpliced(layerIndex+1,0,layerFor(copy)),selectedLayerId:copy.id,...(effect?{blurEffects:{...page.settings.blurEffects,[copy.id]:structuredClone(effect)}}:{})}};
   });
 }
+// Pop out: a new frameless card of the same media, placed just above its source and selected.
+export function insertPopOut(project,sourceId,pose) {
+  return updateCurrent(project,page=>{
+    const index=page.objects.findIndex(object=>object.id===sourceId);if(index<0)return page;
+    const {framedPose,...source}=page.objects[index],copy={...source,id:uid(),pose,slot:{x:0,y:0,width:1,height:1}};
+    const objects=page.objects.toSpliced(index+1,0,copy),layers=page.settings.layers??page.objects.map(layerFor),layerIndex=layers.findIndex(layer=>layer.id===sourceId);
+    return {...page,objects,selectedObjectId:copy.id,settings:{...page.settings,layers:layers.toSpliced(layerIndex+1,0,layerFor(copy)),selectedLayerId:copy.id}};
+  });
+}
 // Lock or unlock one object without changing the selection, its position, size or rotation.
 export function setObjectLock(project,id,locked){
   return updateCurrent(project,page=>page.objects.some(object=>object.id===id)?{...page,objects:page.objects.map(object=>object.id===id?{...object,pose:{...object.pose,locked,...(locked?{}:{autoLayout:false})}}:object)}:page);
