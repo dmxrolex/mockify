@@ -319,7 +319,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     else if(!on&&peek.current){const back=peek.current.back;peek.current=null;onPeekZoom?.(false);onSeek?.(back);}
   }
   useEffect(()=>()=>{if(peek.current){peek.current=null;onPeekZoom?.(false);}},[selection?.id]);
-  const button=(icon,label,onClick,{disabled=false,destructive=false,content=null,pressed}={})=><button type="button" className={destructive?'destructive':undefined} aria-label={t(label)} title={t(label)} aria-pressed={pressed} disabled={disabled} onClick={onClick}>{content??<VideoIcon name={icon}/>}</button>;
+  const button=(icon,label,onClick,{disabled=false,destructive=false,content=null,pressed,className}={})=><button type="button" className={destructive?'destructive':className} aria-label={t(label)} title={t(label)} aria-pressed={pressed} disabled={disabled} onClick={onClick}>{content??<VideoIcon name={icon}/>}</button>;
   const done=(onClick,label='Done')=><button type="button" className="sequence-strip-done" aria-label={t(label)} title={t(label)} onClick={onClick}><VideoIcon name="check"/></button>;
   const deselect=()=>done(()=>onSelect?.(null));
   const range=(value,min,max,label,text,onChange,extra={})=><input type="range" min={min} max={max} step={1} value={value} aria-label={t(label)} aria-valuetext={text} style={{'--fill':((value-min)/(max-min)*100)+'%'}} onChange={event=>onChange(event.target.valueAsNumber)} {...extra}/>;
@@ -385,7 +385,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
       {button('trash','Delete zoom',()=>onDelete?.('camera',effectItem.id),{destructive:true})}
       {range(level,110,280,'Zoom',(level/100).toFixed(1)+'×',value=>zoomLevel(value/100),{disabled:!zoomKeys.length,onPointerDown:()=>peekZoom(true),onPointerUp:()=>peekZoom(false),onPointerCancel:()=>peekZoom(false),onLostPointerCapture:()=>peekZoom(false),onBlur:()=>peekZoom(false)})}
       <output>{(level/100).toFixed(1)}×</output>
-      {button('instant','Start zoomed in',toggleInstant,{pressed:instant,disabled:zoomKeys.length<2})}
+      {button('instant','Start zoomed in',toggleInstant,{pressed:instant,disabled:zoomKeys.length<2,className:'sequence-instant'})}
       {deselect()}
     </>;}
     else if(effectItem){const ring=effectItem.ring??'clear';mode='touch';body=<>

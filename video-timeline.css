@@ -259,6 +259,9 @@
 .sequence-strip button:disabled { opacity:.3; }
 .sequence-strip button:not(:disabled):active { scale:.88; background:#ffffff1f; }
 .sequence-strip button[aria-pressed=true],.sequence-strip button[aria-expanded=true] { background:#ffffff26; }
+/* Start zoomed in: on is a filled green bolt, no chip behind it. */
+.sequence-strip .sequence-instant[aria-pressed=true] { background:none; color:#30d158; }
+.sequence-strip .sequence-instant[aria-pressed=true] svg { fill:currentColor; }
 .sequence-strip .destructive { color:#ff453a; }
 .sequence-strip > .sequence-strip-done { flex:0 0 40px; color:#0a84ff; }
 .sequence-strip > .sequence-strip-done svg { inline-size:22px; block-size:22px; stroke-width:2.4; }
