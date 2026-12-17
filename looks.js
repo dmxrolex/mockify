@@ -1,9 +1,10 @@
 // Looks: one tap sets background, phone finish, shadow and status bar together.
 import {backdrops,finishes,paletteColors} from './render.js';
+import {sceneCss} from './backdrop-scenes.js';
 import {changePage,pageFor} from './page-model.js';
 
 // Looks carry the whole style: background, format and watermark as well as the phone.
-const pageKeys=['background','palette','imageColors','color','ratio','mark'];
+const pageKeys=['background','scene','palette','imageColors','color','ratio','mark'];
 const framedKeys=['finish','shadowStyle','shadow','shadowAngle','shadowSoftness','shadowDistance','shadowColor','cleanup','statusTone','statusStyle'];
 const flatKeys=['shadowStyle','shadow','shadowAngle','shadowSoftness','shadowDistance','shadowColor','imageEdges'];
 export const lookKeys=[...new Set([...pageKeys,...framedKeys,...flatKeys])];
@@ -30,11 +31,11 @@ export function captureLook(settings){
 
 export function lookPreview(look){
   const s=look.settings,palette={colors:paletteColors(s)??backdrops.aurora.colors};
-  const background=s.background==='solid'?s.color??'#f2f2f7':s.background==='transparent'?'repeating-conic-gradient(#3a3a3e 0 25%,#2a2a2e 0 50%) 0 0/8px 8px':`linear-gradient(150deg,${palette.colors.join(',')})`;
+  const background=s.background==='solid'?s.color??'#f2f2f7':s.background==='scene'?sceneCss(s.scene):s.background==='transparent'?'repeating-conic-gradient(#3a3a3e 0 25%,#2a2a2e 0 50%) 0 0/8px 8px':`linear-gradient(150deg,${palette.colors.join(',')})`;
   return {background,finish:finishes[s.finish]?.swatch??'#343343',long:s.shadowStyle==='long'};
 }
 
-export const sameLook=(look,settings)=>Boolean(settings)&&['background','palette','finish','shadowStyle'].every(key=>look.settings[key]===undefined||look.settings[key]===settings[key])&&(look.settings.background!=='solid'||look.settings.color===settings.color);
+export const sameLook=(look,settings)=>Boolean(settings)&&['background','scene','palette','finish','shadowStyle'].every(key=>look.settings[key]===undefined||look.settings[key]===settings[key])&&(look.settings.background!=='solid'||look.settings.color===settings.color);
 
 // Every object on the page takes the parts of the look that fit it: framed phones get the
 // finish and status bar, frameless images keep their own corners and media.

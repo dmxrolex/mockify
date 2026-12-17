@@ -2,7 +2,8 @@ import { t } from './i18n.js';
 import React, { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { hapticSelection } from './haptics.js';
-import { backdrops, zoomLevel } from './render.js';
+import { zoomLevel } from './render.js';
+import { scenes, sceneKeys, sceneCss } from './backdrop-scenes.js';
 import { imageColors } from './image-colors.js';
 import { effectOf, isDepthEffect, anglePresets, presetFor, hasAngle, isPremiumAngle } from './motion-effects.js';
 
@@ -183,7 +184,8 @@ export function BackgroundControls({settings,update,pickPhoto,photo,source}) {
     {open&&<Picker anchor={trigger} label={t("Background colour picker")} className="colour-picker" onClose={()=>setOpen(false)}><ColorPicker value={settings.color} onChange={color=>update({background:'solid',palette:'custom',color})} onClose={()=>{setOpen(false);trigger.current.focus({preventScroll:true});}}/></Picker>}
     <button type="button" className="background-option" aria-label={t('Screenshot blur')} aria-pressed={settings.background==='blur'} onClick={()=>update({background:'blur'})}><span className="background-face"><Glyph name="blur"/></span></button>
     {own&&<button type="button" className="background-option" aria-label={t('From photo')} aria-pressed={isOwn} onClick={()=>update({background:'gradient',palette:'image',imageColors:own})}><span className="background-face preset-face" style={{background:'linear-gradient(140deg,'+own.join(',')+')'}}/>{isOwn&&<span className="background-selected"><Glyph name="check"/></span>}</button>}
-    {['dusk','aurora','tide','frost','dawn','moss','ember','lilac','peach','jade','clay'].map(key=><button type="button" key={key} className="background-option" aria-label={backdrops[key].name} aria-pressed={settings.background==='gradient'&&settings.palette===key} onClick={()=>update({background:'gradient',palette:key})}><span className="background-face preset-face" style={{background:'linear-gradient(140deg,'+backdrops[key].colors.join(',')+')'}}/>{settings.background==='gradient'&&settings.palette===key&&<span className="background-selected"><Glyph name="check"/></span>}</button>)}
+    <span className="background-divider" aria-hidden="true"/>
+    {sceneKeys.map(key=><button type="button" key={key} className="background-option" aria-label={t(scenes[key].name)} title={t(scenes[key].name)} aria-pressed={settings.background==='scene'&&settings.scene===key} onClick={()=>update({background:'scene',scene:key})}><span className="background-face preset-face" style={{background:sceneCss(key)}}/>{settings.background==='scene'&&settings.scene===key&&<span className="background-selected"><Glyph name="check"/></span>}</button>)}
   </div>;
 }
 

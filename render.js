@@ -6,6 +6,7 @@ import {keptVideoSegments,containsVideoTime} from './video-edits.js';
 import {cleanStatusProfile,inpaintStatusRows,widenRows,frostSample} from './status-profile.js';
 import {cameraAt,anchoredZoom,orderedMoments,sourceSignature} from './showcase-model.js';
 import {evaluateTimeline,timelineDuration} from './timeline-model.js';
+import {paintScene} from './backdrop-scenes.js';
 import {assetShape,drawAssetFrame,isAssetFrame} from './asset-library.js';
 import {motionAt,movedPose,turnedDirection,effectProgress,poseAngle} from './motion-effects.js';
 import {busyRows,quietRun} from './status-gap.js';
@@ -334,6 +335,7 @@ function drawMedia(ctx, media, x, y, width, height, fit, [top, bottom] = [0, 0],
 function paintBackdrop(ctx, width, height, settings, media, photo, blur) {
   const [light, mid, dark] = paletteColors(settings) ?? [settings.color, settings.color, settings.color];
   if (settings.background === 'transparent') return;
+  if (settings.background === 'scene') { paintScene(ctx, width, height, settings.scene); return; }
   if (settings.background === 'solid') {
     ctx.fillStyle = backdrops[settings.palette] ? mid : settings.color;
     ctx.fillRect(0, 0, width, height);
@@ -753,7 +755,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
   }
   function backdrop(graphics,width,height,settings,source,photo){
     paintBackdrop(graphics,width,height,settings,source,photo,blur);
-    const key=JSON.stringify([width,height,settings.background,settings.palette,settings.imageColors,settings.color,settings.halo,settings.backgroundPose,source?.kind==='video'?source.element.currentTime:0]);
+    const key=JSON.stringify([width,height,settings.background,settings.scene,settings.palette,settings.imageColors,settings.color,settings.halo,settings.backgroundPose,source?.kind==='video'?source.element.currentTime:0]);
     if(backdropKey!==key||backdropSource!==source||backdropPhoto!==photo){backdropRevision++;backdropKey=key;backdropSource=source;backdropPhoto=photo;}
     backgroundBlur(graphics,settings.blurEffects?.background,backdropRevision);
     if(markOf(settings).layer==='behind')drawMark(graphics,settings,width,height);
