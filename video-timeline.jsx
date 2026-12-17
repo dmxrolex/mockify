@@ -449,8 +449,8 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     </>;}
     else if(effectItem){const ring=effectItem.ring??'clear';mode='touch';body=<>
       {button('trash','Delete animation',()=>onDelete?.('gesture',effectItem.id),{destructive:true})}
-      <span className="ios-segment sequence-strip-segment" role="radiogroup" aria-label={t('Ring colour')} style={{'--segment':ring==='blue'?1:0}}>
-        {[['clear','Clear'],['blue','Blue']].map(([value,label])=><button key={value} type="button" role="radio" aria-checked={ring===value} onClick={()=>{if(ring!==value)onPatch?.('gesture',effectItem.id,{ring:value});}}>{t(label)}</button>)}
+      <span className="ios-segment sequence-strip-segment" role="radiogroup" aria-label={t('Ring colour')} data-value={ring} style={{'--segment':ring==='blue'?1:0}}>
+        {[['clear','Clear'],['blue','Blue']].map(([value,label])=><button key={value} type="button" role="radio" aria-checked={ring===value} onClick={()=>{if(ring!==value)onPatch?.('gesture',effectItem.id,{ring:value});}}><i className="ring-swatch" data-ring={value} aria-hidden="true"/>{t(label)}</button>)}
       </span>
       {deselect()}
     </>;}
