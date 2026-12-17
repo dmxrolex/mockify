@@ -92,6 +92,7 @@ import { loadTextFonts } from './text-fonts.js';
 import './styles.css';
 import './navigation.css';
 import './text-editor.css';
+import './desktop.css';
 import {glyph} from './icons.js';
 import * as Lucide from 'lucide';
 
@@ -834,6 +835,22 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     makeProfileBadge(profile,telegram).then(async({text,badge})=>{if(badge.avatar)await loadBadgeAvatar(badge.avatar);if(alive)setProfileMark({name:[profile.firstName,profile.lastName].filter(Boolean).join(' ')||text,handle:text,avatar:badge.avatar??'',initials:badge.initials??''});}).catch(()=>{});
     return()=>{alive=false;};
   },[profile?.id]);
+  const mod=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?'⌘':'Ctrl+';
+  const railTab=sheet==='text'?'watermark':sheet==='tools'?'tools':sheet==='mark'?'more':activePanel==='canvas'||activePanel==='phone'||activePanel==='borders'||activePanel==='shadow'||activePanel==='more'?activePanel:null;
+  function closeAll(){setSheet(null);switchControls(null);}
+  // Desktop keyboard: Delete removes the selection, ⌘/Ctrl+D duplicates it, Esc closes the panel or deselects.
+  const keyActions=useRef(null);
+  keyActions.current={selected:hasSelectedObject?pageFor(project)?.selectedObjectId:null,panel:activePanel||sheet,remove:objectActions.onRemove,duplicate:objectActions.onDuplicate,close:closeAll,deselect:()=>objectActions.onDeselect?.()};
+  useEffect(()=>{
+    const keydown=event=>{
+      const a=keyActions.current,target=event.target;
+      if(event.defaultPrevented||target.closest?.('input,textarea,select,[contenteditable="true"],dialog[open]')||document.querySelector('dialog[open]'))return;
+      if((event.key==='Delete'||event.key==='Backspace')&&a.selected){event.preventDefault();a.remove(a.selected);}
+      else if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='d'&&a.selected){event.preventDefault();a.duplicate(a.selected);}
+      else if(event.key==='Escape'){if(a.panel){event.preventDefault();a.close();}else if(a.selected){event.preventDefault();a.deselect();}}
+    };
+    document.addEventListener('keydown',keydown);return()=>document.removeEventListener('keydown',keydown);
+  },[]);
   function openGroup(key){
     if(key==='watermark')return openText();
     if(key==='tools')return setSheet('tools');
@@ -848,6 +865,8 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       removeSource={removeSource} openTime={() => setSheet('time')} collage={collage} removeFrame={project.pages&&settings.device!=='flat'?()=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,pageFor(prior).selectedObjectId)):undefined} shadowWheel={shadowWheel} onShadowWheel={setShadowWheel}/></fieldset>;
   }
   return <div className="editor page" data-magic={magicOpen?'true':undefined} data-typing={typing?'true':undefined} data-video={video?'true':undefined} data-sheet={sheet ?? undefined} data-panel={activePanel ?? undefined} data-free={settings.device==='flat'?'true':undefined} data-shadow-wheel={activePanel==='shadow'&&shadowWheel?'true':undefined}>
+    {/* Desktop: the tools stay in a rail beside the canvas; CSS hides it on phones. */}
+    <ToolTabs className="editor-rail" tabs={tabs} context={tabContext} active={railTab} onOpen={key=>railTab===key&&key!=='tools'&&key!=='watermark'?closeAll():openGroup(key)}/>
     <div className="preview" style={{'--canvas-ratio':{portrait:.8,story:.5625,wide:16/9,appstore:1320/2868}[visibleScene.settings.ratio]??1,'--canvas-cap':'100dvh'}} data-page-swipe={swipeEnabled?true:undefined} {...pageSwipe}>
       <Artboard key={currentPage?.id??'single'} magic={settings.pageObjects?.length&&!typing&&timelineSelection?.type!=='caption'?{open:magicOpen,onClose:()=>setMagicOpen(false),onOpen:openMagic,settings,update,video,pages:count,onMagic:video?undefined:magicEffects,onPreview:video&&timeline?()=>{const from=Number.isFinite(settings.motionFrom)?settings.motionFrom:current>=duration-.5?0:current;sequence.play(from);}:undefined,onApplyAll:project.pages?applyEffectToAll:undefined,defaultSeconds:video&&duration?duration:EFFECT_SECONDS,disabled:busy}:null} effectLoop={effectLoop} livePlayback={video&&playing&&timeline?sequence.liveFrame:null} peeking={peek>.001} onEmptyAdd={()=>chooseSource()} touchRecorder={liveTouches?{source:scene.source[targetObject.index],index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),now:()=>currentRef.current,count:recordedCount,onTouch:touch=>{recorded.current.push(touch);setRecordedCount(recorded.current.length);}}:null} scene={artboardScene} mediaError={sequence.error} onRetryMedia={sequence.retry} ready={ready} time={video ? progress : 0} add={{open:addOpen,items:addItems,onOpen:()=>{setMagicOpen(false);setAddOpen(true);},onClose:()=>setAddOpen(false)}} busy={busy||assetBusy} video={video} textEditing={sheet==='text'} onTextTyping={setTyping} typingHost={typingHost} onCrop={()=>switchControls('crop')} pickPhoto={pickPhoto} onBackgroundDuplicate={()=>{if(photo)mutateProject(prior=>appendItems(ensurePages(prior),[{id:itemId(),source:photo,settings:{...defaults,device:'flat',fit:'contain',cleanup:'off'}}],{overlay:true}));}} updateText={update} onSelectCallout={()=>{if(sheet!=='callout')switchControls(null,'callout');}} onSelectText={selectText} textFocus={textFocus} onSelectImage={selectImage} onImageEdges={openImageEdges} blurSession={activePanel==='blur'?blurSession:null} setBlurSession={setBlurSession} popSession={activePanel==='popout'?popSession:null} setPopSession={setPopSession} changeBlur={changeBlur} blurPreview={blurPreview} setBlurPreview={setBlurPreview} blurAdjusting={blurAdjusting} objectActions={objectActions} cutoutBusy={cutoutBusy} showcaseEditing={!!video&&!playing&&plainFrame} showcasePlaying={!!video&&playing} showcaseEditor={timeline&&effectEditing&&!playing&&!zoomPeek&&placementMoment&&targetObject?{source:scene.source[targetObject.index],media:visibleScene.source,index:visibleScene.settings.pageObjects.findIndex(o=>o.id===targetObject.id),moment:placementMoment,onAdd:point=>addSequenceEffect('tap',point),onPatch:patchPlacement,disabled:false}:null}/>
       {video&&!settings.imagePattern&&activePanel==='phone'&&videoSettings.device!=='flat'&&settings.pageObjects?.length>0&&<PreviewZoom settings={videoSettings} update={updateVideo}/>}
@@ -880,6 +899,14 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
         {/* The zoom ruler sits where the Looks row was, right above the tools. */}
         {!video&&<div className="editor-zoom-slot">{!settings.imagePattern&&settings.device!=='flat'&&settings.pageObjects?.length>0&&<PreviewZoom settings={settings} update={update}/>}</div>}
         <ToolTabs tabs={tabs} context={tabContext} onOpen={openGroup}/>
+        <div className="editor-desk-hint">
+          <span className="editor-desk-hint-art" aria-hidden="true"><Icon name="tools"/></span>
+          <h2>{t(hasSelectedObject?'Edit the selection':'Pick a tool')}</h2>
+          <p>{t(hasSelectedObject?'Choose Borders, Shadow or Phone on the left, or drag the handles on the canvas.':'Choose a tool on the left, or click something on the canvas to edit it.')}</p>
+          <dl className="editor-shortcuts">
+            {[[mod+'Z','Undo'],['⇧'+mod+'Z','Redo'],[mod+'D','Duplicate'],['⌫','Delete'],['Esc','Close panel']].map(([keys,label])=><div key={label}><dt><kbd>{keys}</kbd></dt><dd>{t(label)}</dd></div>)}
+          </dl>
+        </div>
       </div>}
       </React.Suspense>
       </div>
@@ -1343,7 +1370,7 @@ function App({initialTelegram=null,initialProfile=null}) {
         }}
         fillSpot={id=>pickSource('fill:'+id,'image')} chooseSource={kind => pickSource('add',kind??'any')} replaceSource={() => pickSource('replace')} replaceVideoSource={() => pickSource('replace-video','video')} pickPhoto={() => photoInput.current.click()}/>}
     </main>
-    {!editing && !balancePage && !subscriptionPage && <nav aria-label={t("Main")} className="dock" style={{'--active-tab':Math.max(0,tabs.findIndex(([id])=>id===page))}}>{tabs.map(([id, label]) => <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined} onClick={() => { if (preferences.haptics) telegram?.HapticFeedback?.selectionChanged(); }}><Icon name={'nav'+id}/><span>{t(label)}</span></a>)}</nav>}
+    {!editing && !balancePage && !subscriptionPage && <nav aria-label={t("Main")} className="dock" style={{'--active-tab':Math.max(0,tabs.findIndex(([id])=>id===page))}}><span className="dock-brand" aria-hidden="true">Mockify</span>{tabs.map(([id, label]) => <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined} onClick={() => { if (preferences.haptics) telegram?.HapticFeedback?.selectionChanged(); }}><Icon name={'nav'+id}/><span>{t(label)}</span></a>)}</nav>}
     <input ref={input} type="file" hidden accept="image/*,video/*" multiple onChange={event => { const files = [...event.target.files]; event.target.value = ''; importSource(files, uploadIntent.current); }}/>
     <input ref={photoInput} type="file" hidden accept="image/*" onChange={event => { const file = event.target.files[0]; event.target.value = ''; importPhoto(file); }}/>
     <div className="toast" role="status">{message}</div>
