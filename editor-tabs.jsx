@@ -39,9 +39,10 @@ export function LooksRow({settings,onApply,onSave,templates=[],onUseTemplate,onM
 }
 
 // The bottom tab bar: few, stable entries. `context` marks the tab for what was last tapped.
-export function ToolTabs({tabs,context,onOpen}){
-  return <div className="toolstrip tool-tabs" role="toolbar" aria-label={t('Editor tools')}>
-    {tabs.map(tab=><button key={tab.key} data-tool={tab.key} type="button" disabled={tab.disabled} data-context={context===tab.key||undefined} onClick={()=>{hapticSelection();onOpen(tab.key);}}>
+// `active` marks the open tool, for the desktop rail where the tools stay visible beside the panel.
+export function ToolTabs({tabs,context,onOpen,active,className=''}){
+  return <div className={'toolstrip tool-tabs '+className} role="toolbar" aria-label={t('Editor tools')}>
+    {tabs.map(tab=><button key={tab.key} data-tool={tab.key} type="button" disabled={tab.disabled} data-context={context===tab.key||undefined} aria-pressed={active===undefined?undefined:active===tab.key} title={active===undefined?undefined:t(tab.label)} onClick={()=>{hapticSelection();onOpen(tab.key);}}>
       <span>{tab.icon}</span>{t(tab.label)}
     </button>)}
   </div>;

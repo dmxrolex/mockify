@@ -1,0 +1,124 @@
+/* Computers and laptops (≥1024px wide). Phones and the default Telegram window keep the mobile
+   layout untouched: everything here lives inside this one media query.
+   Editor: tools in a left rail, the canvas in the middle, and a fixed inspector on the right that is
+   phone-width, so every existing panel renders exactly as designed for mobile.
+   Elsewhere: a left sidebar replaces the bottom tab bar, grids get wider, sheets become dialogs.
+   Panels set the sheet's rows, padding and background with long panel-specific selectors (and some
+   load later with their own chunks), so the few layout properties that must win are marked !important. */
+.editor-rail,.editor-desk-hint,.dock-brand { display:none; }
+
+@media (min-width:1024px) and (min-height:560px) {
+  :root { --desk-rail:92px; --desk-inspector:388px; --desk-sidebar:232px; }
+
+  /* ——— App frame ——— */
+  .app-shell:not(.is-editor):has(> .dock) { padding-inline-start:var(--desk-sidebar); }
+  .app-shell .content { padding-block-end:32px; }
+  .app-shell .header { padding-inline:28px; }
+
+  /* Sidebar navigation: the same three destinations, as a vertical list with icon and label. */
+  .app-shell .dock {
+    position:fixed; inset:0 auto 0 0; z-index:4; inline-size:var(--desk-sidebar); margin:0;
+    display:flex; flex-direction:column; gap:4px; padding:22px 14px; border-radius:0;
+    background:#0b0b0c; box-shadow:inset -1px 0 0 #ffffff14;
+  }
+  .app-shell .dock::before { display:none; }
+  .dock-brand { display:block; margin:4px 12px 22px; color:#f5f5f7; font:700 21px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; letter-spacing:-.02em; }
+  .app-shell .dock a { display:flex; justify-items:start; align-items:center; gap:12px; min-block-size:44px; padding:0 12px; border-radius:12px; color:#c7c7cc; }
+  .app-shell .dock a span { font-size:15px; font-weight:600; }
+  .app-shell .dock a svg { inline-size:22px; block-size:22px; }
+  .app-shell .dock a[aria-current="page"] { background:#0a84ff24; color:#4aa3ff; }
+  .app-shell .dock a:focus-visible { outline:2px solid #0a84ff; outline-offset:2px; }
+  @media (hover:hover) { .app-shell .dock a:not([aria-current="page"]):hover { background:#ffffff0d; color:#fff; } }
+
+  /* ——— Home and Files ——— */
+  .app-shell .home-screen { inline-size:min(100%,1180px); padding:24px 40px 40px; }
+  .app-shell .create-dock { inline-size:min(100%,440px); margin-inline:auto; }
+  .app-shell .home-look-grid { columns:4 210px; column-gap:16px; }
+  .app-shell .home-look-card { margin-block-end:16px; }
+  .app-shell .page.files-grid { inline-size:min(100%,1180px); margin-inline:auto; padding:24px 40px 40px; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:16px; }
+
+  /* ——— Settings, Credits, Premium, Referral: a centred reading column ——— */
+  .app-shell .app-settings { inline-size:min(100%,620px); padding-block:16px 40px; }
+  .app-shell .purchase-page,.app-shell .referral-page { inline-size:min(100%,620px); max-inline-size:620px; margin-inline:auto; }
+
+  /* Bottom sheets open as centred dialogs. */
+  .app-shell .bottom-sheet { margin:auto; inline-size:min(calc(100% - 64px),440px); max-block-size:min(86dvh,780px); border-radius:28px; }
+
+  /* ——— Editor ——— */
+  .app-shell.is-editor .header { padding-inline:20px; }
+  .app-shell .editor.page {
+    grid-template-columns:var(--desk-rail) minmax(0,1fr) var(--desk-inspector) !important;
+    grid-template-rows:minmax(0,1fr) !important; column-gap:0;
+  }
+  .app-shell .editor > .preview { grid-column:2; grid-row:1; padding:4px 28px 18px; }
+  .app-shell .editor > .control-sheet {
+    grid-column:3; grid-row:1; align-self:stretch; min-block-size:0;
+    max-block-size:none !important; overflow:auto !important; overscroll-behavior:contain;
+    margin:0 16px 16px 0 !important; padding:8px 4px 12px !important; border:0 !important; border-radius:22px !important;
+    background:#0f0f10 !important; box-shadow:inset 0 0 0 1px #ffffff14 !important;
+  }
+  .app-shell .editor .control-stage { block-size:auto !important; overflow:visible !important; }
+
+  /* Tool rail: icon tile over a label, the open tool lit in blue. */
+  .app-shell .editor > .editor-rail {
+    grid-column:1; grid-row:1; display:flex; flex-direction:column; justify-content:flex-start; gap:6px;
+    margin:0; padding:4px 8px 16px; overflow-y:auto; overflow-x:hidden; scrollbar-width:none;
+  }
+  .app-shell .editor > .editor-rail button { flex:none; inline-size:100%; max-inline-size:none; min-block-size:70px; font-size:11px; white-space:normal; }
+  .app-shell .editor > .editor-rail button[aria-pressed="true"] { color:#fff; }
+  .app-shell .editor > .editor-rail button[aria-pressed="true"] > span { background:#0a84ff; box-shadow:0 4px 14px #0a84ff55; color:#fff; }
+  @media (hover:hover) { .app-shell .editor > .editor-rail button:not(:disabled):not([aria-pressed="true"]):hover > span { filter:brightness(1.25); } }
+
+  /* The inspector's resting state: tools live in the rail, so the panel explains what to do. */
+  .app-shell .editor-root .tool-tabs:not(.editor-rail) { display:none; }
+  .app-shell .editor-root { display:grid; align-content:start; gap:14px; block-size:auto !important; padding:8px 12px !important; }
+  .editor-desk-hint { display:grid; justify-items:center; gap:8px; padding:28px 14px 8px; text-align:center; color:#f5f5f7; font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+  .editor-desk-hint h2 { margin:6px 0 0; font-size:17px; font-weight:650; }
+  .editor-desk-hint p { margin:0; max-inline-size:28ch; color:#8e8e93; font-size:13.5px; line-height:1.45; text-wrap:balance; }
+  .editor-desk-hint-art { display:grid; place-items:center; inline-size:52px; block-size:52px; border-radius:14px; background:#1c1c1e; color:#0a84ff; }
+  .editor-desk-hint-art svg { inline-size:26px; block-size:26px; }
+  .editor-shortcuts { inline-size:100%; margin:18px 0 0; padding:4px 0; border-radius:14px; background:#1c1c1e; }
+  .editor-shortcuts div { display:flex; align-items:center; justify-content:space-between; min-block-size:40px; padding:0 14px; }
+  .editor-shortcuts div + div { box-shadow:inset 0 .5px 0 #ffffff1f; }
+  .editor-shortcuts dt { order:2; }
+  .editor-shortcuts dd { margin:0; color:#e5e5ea; font-size:14px; }
+  .editor-shortcuts kbd { padding:2px 7px; border-radius:6px; background:#2c2c2e; color:#c7c7cc; font:500 12px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; box-shadow:inset 0 -1px 0 #0006; }
+  .editor-desk-hint:not(:only-child) { padding-block-start:12px; }
+
+  /* Pointer comfort: hover feedback on canvas pills and panel rows. */
+  @media (hover:hover) {
+    .app-shell :is(.round-action,.editor-context-row button,.tune-chip,.background-option,.shade-looks button):not(:disabled):hover { filter:brightness(1.15); }
+  }
+}
+@media (min-width:1440px) and (min-height:560px) {
+  :root { --desk-inspector:404px; }
+  .app-shell .home-look-grid { columns:5 210px; }
+}
+@media (prefers-reduced-motion:reduce) { .app-shell .dock a { transition:none; } }
+@media (min-width:1024px) and (min-height:560px) {
+  /* With room to spare, option rows wrap into a grid instead of scrolling sideways. */
+  .app-shell .editor .control-sheet .choice-row.polished-background { flex-wrap:wrap; overflow:visible; row-gap:12px; }
+  .app-shell .editor .control-sheet .polished-background .background-divider { flex-basis:100%; inline-size:auto; block-size:1px; margin:2px 4px; }
+}
+@media (min-width:1024px) and (min-height:560px) {
+  :root { --desk-head:58px; }
+  .app-shell .shadow-panel .shade-looks { flex-wrap:wrap; overflow:visible; row-gap:10px; }
+  /* Assets slide in over the inspector instead of rising from the bottom of the canvas. */
+  .app-shell .tools-sheet.bottom-sheet {
+    inset:var(--desk-head) 16px 16px auto; inline-size:var(--desk-inspector); max-inline-size:none;
+    block-size:auto; max-block-size:none; margin:0; border-radius:22px; overflow:auto;
+  }
+  .app-shell .tools-sheet .merge-grabber { display:none; }
+  /* The page organiser is a centred dialog. */
+  .app-shell .pages-sheet.bottom-sheet { inset:0; margin:auto; inline-size:min(calc(100% - 64px),600px); max-block-size:min(80dvh,720px); border-radius:28px; padding-block-end:20px; }
+  .app-shell .pages-sheet .merge-grabber { display:none; }
+}
+@media (min-width:1024px) and (min-height:560px) {
+  /* Export opens as a centred dialog. */
+  .app-shell dialog.download-sheet { inset:0; margin:auto; inline-size:min(calc(100% - 64px),440px); block-size:fit-content; border-radius:28px; border-block-end:1px solid #ffffff0b; padding-block-end:20px; translate:0 24px; }
+}
+@media (min-width:1024px) and (min-height:560px) {
+  .app-shell .download-grabber { display:none; }
+  /* The timeline uses the canvas column's width for finer trimming. */
+  .app-shell .editor .video-timeline { max-inline-size:980px; }
+}
