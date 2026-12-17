@@ -14,6 +14,7 @@ export function SelectionIcon({name}){
     front:glyph(Lucide.BringToFront),
     back:glyph(Lucide.SendToBack),
     crop:glyph(Lucide.Crop),
+    popout:glyph(Lucide.PictureInPicture2),
     frame:glyph(Lucide.Smartphone),
     frameoff:<><path d="M6 7V5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v8m0 4v2a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-8M10 5h4M3 3l18 18"/></>,
     flip:glyph(Lucide.FlipHorizontal2),
