@@ -1,4 +1,5 @@
-// Native Telegram haptics replace the old synthesized sounds; the preference lives in Settings.
+// Native Telegram haptics; the preference lives in Settings. UI sounds live in sounds.js.
+import {audioContext} from './sounds.js';
 let enabled=true,last=0;
 const feedback=()=>globalThis.Telegram?.WebApp?.HapticFeedback;
 export function setHapticsEnabled(value){enabled=value!==false;}
@@ -13,8 +14,7 @@ let audio,click,lastClick=0;
 export function unlockClick(){
   if(!enabled)return;
   try{
-    audio??=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
-    if(audio.state!=='running')audio.resume?.();
+    audio=audioContext();if(!audio)return;
     if(!click){const length=Math.round(audio.sampleRate*.006);click=audio.createBuffer(1,length,audio.sampleRate);const data=click.getChannelData(0);
       for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/length,4);}
   }catch{audio=null;}

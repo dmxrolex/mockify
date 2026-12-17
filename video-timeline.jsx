@@ -5,6 +5,7 @@ import {MIN_CAPTION,CAPTION_STYLES,CAPTION_LOOKS,bubbleStyle} from './captions-m
 import {MIN_MUSIC,MUSIC_SPEEDS,musicEnd,musicLength,musicSpeed} from './music-model.js';
 import {VideoIcon} from './video-icons.jsx';
 import {hapticImpact} from './haptics.js';
+import {playSound} from './sounds.js';
 import {clamp} from './showcase-model.js';
 import {CLIP_SPEEDS,cameraFrames,clipSpan,clipSpeed,effectDuration,effectTiming,toProjectTime,toSourceTime} from './timeline-model.js';
 import './video-timeline.css';
@@ -155,7 +156,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     g.preview=previewFrame(g,patch);seek(g.preview);
   }
   function finish(event,cancel=false){
-    const g=gesture.current;if(!g||g.pointer!==event.pointerId)return;gesture.current=null;lifted.current=false;setDraft(null);setHeld(null);
+    const g=gesture.current;if(!g||g.pointer!==event.pointerId)return;gesture.current=null;if(lifted.current)playSound('drop');lifted.current=false;setDraft(null);setHeld(null);
     if(!cancel&&g.moved&&g.action!=='scrub'){
       if(g.action==='reorder'){if(g.target!==undefined)onReorder?.(g.item.id,g.target);}
       else if(g.patch){
@@ -175,7 +176,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     if(!point||!target.isConnected||gesture.current)return false;
     start({button:0,pointerId,clientX:point.x,clientY:point.y,currentTarget:target,stopPropagation(){}},type,item,action);
     if(!gesture.current)return false;
-    lifted.current=true;setHeld(item.id);hapticImpact('medium');navigator.vibrate?.(8);
+    lifted.current=true;setHeld(item.id);hapticImpact('medium');navigator.vibrate?.(8);playSound('lift');
     return true;
   }
   // Blocks own their touches (touch-action:none), so the webview can never take a finger away

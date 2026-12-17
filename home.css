@@ -5,7 +5,7 @@
 .create-dock {
  position:relative; display:grid; grid-template-columns:1fr 92px 1fr; align-items:center;
  min-block-size:72px; margin-inline:18px; margin-block-end:16px; border:0; border-radius:40px;
- background:var(--glass-fill),var(--glass-base); box-shadow:var(--glass-edge),0 14px 36px #0009;
+ background:var(--glass-fill),var(--glass-float); box-shadow:var(--glass-edge),0 14px 36px #0009;
  -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur);
 }
 .create-dock.is-dragging { outline:2px solid var(--accent); outline-offset:5px; }

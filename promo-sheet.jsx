@@ -1,5 +1,6 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {t} from './i18n.js';
+import {playSound} from './sounds.js';
 import {redeemCode} from './promo-client.js';
 import {dismissBackdrop} from './dialog-dismiss.js';
 import {subscriptionDate} from './subscription-model.js';
@@ -7,7 +8,7 @@ import {telegramStar} from './brand-icons.jsx';
 import AnimatedSticker from './animated-sticker.jsx';
 import './promo-sheet.css';
 
-const haptic=type=>{try{window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.(type);}catch{}};
+const haptic=type=>{try{window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.(type);}catch{}playSound(type);};
 const icons={
   gift:<><rect x="3.5" y="8" width="17" height="4.5" rx="1.2"/><path d="M5 12.5v6.5a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5M12 8v12.5M12 8C10.7 5 6.5 4 6.5 6.4 6.5 8 9.6 8 12 8Zm0 0c1.3-3 5.5-4 5.5-1.6C17.5 8 14.4 8 12 8Z"/></>,
   check:<path d="m6 12.5 4 4 8-9"/>,

@@ -3,11 +3,12 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {t} from './i18n.js';
+import {playSound} from './sounds.js';
 import {connectWallet,disconnectWallet} from './ton-wallet.js';
 import AnimatedSticker from './animated-sticker.jsx';
 import './referral-page.css';
 
-const haptic=type=>{try{const h=window.Telegram?.WebApp?.HapticFeedback;type==='success'||type==='error'?h?.notificationOccurred?.(type):h?.impactOccurred?.('light');}catch{}};
+const haptic=type=>{try{const h=window.Telegram?.WebApp?.HapticFeedback;type==='success'||type==='error'?h?.notificationOccurred?.(type):h?.impactOccurred?.('light');}catch{}if(type)playSound(type);};
 // Outside Telegram (the dev server) the page shows sample numbers so it can be designed.
 const demo={code:'demo123',share:.25,holdDays:21,minWithdraw:1,starUsd:.013,tonUsd:2.6,available:150,pending:325,total:1475,nextUnlock:Date.now()+6*86400000,friendCount:0,wallet:null,
   friends:[],
