@@ -50,7 +50,7 @@
 .sequence-trim { position:absolute; z-index:5; inset-block:0; inline-size:44px; padding:0; border:0; background:transparent; color:var(--select-ring); touch-action:none; cursor:ew-resize; }
 .sequence-trim.in { inset-inline-start:-22px; }.sequence-trim.out { inset-inline-end:-22px; }
 .sequence-clip.is-overlay { inset-block-start:2px; block-size:40px; background:#26262a; }
-.sequence-clip.is-overlay .sequence-clip-body { touch-action:pan-x pan-y; -webkit-touch-callout:none; user-select:none; }
+.sequence-clip.is-overlay .sequence-clip-body { touch-action:none; -webkit-touch-callout:none; user-select:none; }
 .sequence-clip.is-reordering { z-index:9; scale:1.04; box-shadow:0 10px 22px #000c; }
 .sequence-clip.is-lifted { z-index:9; scale:1.04; box-shadow:0 10px 24px #000d; }
 .sequence-timeline:has(.is-lifted) .sequence-clip:not(.is-lifted) { opacity:.4; }
@@ -67,7 +67,7 @@
 .sequence-effect { position:absolute; inset-block:0; pointer-events:none; }
 .sequence-timeline[data-effects=true] .sequence-effect { pointer-events:auto; }
 .sequence-effect.selected,.sequence-effect.is-moving { z-index:3; }
-.sequence-effect-body { position:absolute; inset:0; min-inline-size:6px; padding:0; border:0; background:none; color:var(--ink); touch-action:pan-x pan-y; -webkit-touch-callout:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; }
+.sequence-effect-body { position:absolute; inset:0; min-inline-size:6px; padding:0; border:0; background:none; color:var(--ink); touch-action:none; -webkit-touch-callout:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; }
 .sequence-effect-body:active { cursor:grabbing; }
 .sequence-effect-capsule { position:absolute; inset-inline-start:0; inset-block-start:50%; inline-size:max(4px,var(--effect-length)); block-size:4px; translate:0 -50%; border-radius:2px; background:#ffffffc7; }
 .sequence-effect-capsule svg { display:none; }
@@ -193,7 +193,7 @@
 .sequence-timeline[data-fx][data-layers] .sequence-track-window { --track-height:202px; }
 .sequence-fx-row { block-size:38px; }
 .sequence-fx { position:absolute; inset-block:4px; }
-.sequence-fx-body { position:absolute; inset:0; display:flex; align-items:center; gap:6px; min-inline-size:2px; padding:0 22px; overflow:hidden; border:0; border-radius:10px; background:linear-gradient(90deg,#5e5ce6,#8e5cf0); box-shadow:inset 0 0 0 2px #fff; color:#fff; font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; white-space:nowrap; touch-action:pan-x pan-y; -webkit-touch-callout:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; transition:box-shadow .18s,scale .22s var(--spring); }
+.sequence-fx-body { position:absolute; inset:0; display:flex; align-items:center; gap:6px; min-inline-size:2px; padding:0 22px; overflow:hidden; border:0; border-radius:10px; background:linear-gradient(90deg,#5e5ce6,#8e5cf0); box-shadow:inset 0 0 0 2px #fff; color:#fff; font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; white-space:nowrap; touch-action:none; -webkit-touch-callout:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; transition:box-shadow .18s,scale .22s var(--spring); }
 .sequence-fx-body:active { cursor:grabbing; }
 .sequence-fx-body:focus-visible,.sequence-fx-add:focus-visible { outline:2px solid var(--accent,#0a84ff); outline-offset:2px; }
 .sequence-fx.is-moving .sequence-fx-body { scale:1 1.08; box-shadow:inset 0 0 0 2px #fff,0 8px 20px #000c; }
@@ -218,7 +218,7 @@
 .sequence-music::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px #30d15840; pointer-events:none; }
 .sequence-music.selected { z-index:3; box-shadow:0 0 0 2px var(--select-ring); }
 .sequence-music.is-moving { z-index:9; box-shadow:0 8px 20px #000c; }
-.sequence-music-body { position:absolute; inset:0; display:flex; align-items:center; gap:5px; inline-size:100%; overflow:hidden; padding:0 8px; border:0; border-radius:inherit; background:repeating-linear-gradient(90deg,#30d15826 0 2px,transparent 2px 5px) 0 50%/100% 40% no-repeat; color:inherit; font:600 11px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:start; touch-action:pan-x pan-y; -webkit-touch-callout:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; }
+.sequence-music-body { position:absolute; inset:0; display:flex; align-items:center; gap:5px; inline-size:100%; overflow:hidden; padding:0 8px; border:0; border-radius:inherit; background:repeating-linear-gradient(90deg,#30d15826 0 2px,transparent 2px 5px) 0 50%/100% 40% no-repeat; color:inherit; font:600 11px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:start; touch-action:none; -webkit-touch-callout:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; }
 .sequence-music-body svg { inline-size:13px; block-size:13px; flex:none; }
 .sequence-music-body span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sequence-music-body b { margin-inline-start:auto; padding:2px 5px; border-radius:6px; background:#0006; font-weight:700; }
@@ -237,7 +237,7 @@
 .sequence-caption[data-side=in] { background:#26323d; }
 .sequence-caption.selected { z-index:3; box-shadow:0 0 0 2px var(--select-ring); }
 .sequence-caption.is-moving { z-index:9; box-shadow:0 8px 20px #000c; }
-.sequence-caption-body { position:absolute; inset:0; display:flex; align-items:center; inline-size:100%; overflow:hidden; padding:0 8px; border:0; border-radius:inherit; background:none; color:inherit; font:500 11px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:start; touch-action:pan-x pan-y; -webkit-touch-callout:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; }
+.sequence-caption-body { position:absolute; inset:0; display:flex; align-items:center; inline-size:100%; overflow:hidden; padding:0 8px; border:0; border-radius:inherit; background:none; color:inherit; font:500 11px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; text-align:start; touch-action:none; -webkit-touch-callout:none; user-select:none; cursor:grab; -webkit-tap-highlight-color:transparent; }
 .sequence-caption-body span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sequence-caption-body:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 .sequence-caption .sequence-trim span { inline-size:12px; }
