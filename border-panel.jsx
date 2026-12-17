@@ -52,7 +52,7 @@ export default function BorderInspector({settings,source,disabled,onChoose,onDon
     {/* Thickness only means something for the plain borders; it stays in place, disabled, otherwise. */}
     <label className="tune-slider border-width" data-disabled={!isPlain||disabled||undefined} style={{'--from':'0%','--to':(width-.5)/(MAX_WIDTH-.5)*100+'%','--tint':'#f5f5f7'}}>
       <span className="tune-slider-label">{t('Thickness')}<output>{width}</output></span>
-      <input type="range" min=".5" max={MAX_WIDTH} step=".5" value={width} disabled={!isPlain||disabled} aria-label={t('Border thickness')}
+      <input className="ios-range" type="range" min=".5" max={MAX_WIDTH} step=".5" value={width} disabled={!isPlain||disabled} aria-label={t('Border thickness')}
         onChange={event=>{const value=Number(event.target.value);setWidth(value);onChoose(current,value);}}/>
     </label>
     </div>

@@ -21,10 +21,6 @@
 .tune-slider { display:grid; gap:8px; padding:10px 14px 12px; border-radius:20px; background:#1c1c1e; }
 .tune-slider-label { display:flex; justify-content:space-between; font-size:14px; font-weight:550; }
 .tune-slider-label output { color:#8e8e93; font-size:13px; font-variant-numeric:tabular-nums; }
-.tune-slider input { appearance:none; inline-size:100%; block-size:28px; margin:0; background:linear-gradient(90deg,transparent var(--from),var(--tint) var(--from),var(--tint) var(--to),transparent var(--to)) center/100% 6px no-repeat,linear-gradient(#3a3a3c,#3a3a3c) center/100% 6px no-repeat; border-radius:3px; touch-action:pan-y; }
-.tune-slider input::-webkit-slider-thumb { appearance:none; inline-size:26px; block-size:26px; border-radius:50%; background:#fff; box-shadow:0 2px 8px #0006; }
-.tune-slider input::-moz-range-thumb { inline-size:26px; block-size:26px; border:0; border-radius:50%; background:#fff; box-shadow:0 2px 8px #0006; }
-.tune-slider input:focus-visible { outline:2px solid #fff; outline-offset:4px; }
 .tune-slider:has(input:disabled) { opacity:.4; }
 /* These panels need the room: hide the zoom ruler and size pills while they are open. */
 .editor[data-panel="adjust"] .preview-zoom,.editor[data-panel="adjust"] .editor-context-row,

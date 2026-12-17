@@ -322,7 +322,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   const button=(icon,label,onClick,{disabled=false,destructive=false,content=null,pressed,className}={})=><button type="button" className={destructive?'destructive':className} aria-label={t(label)} title={t(label)} aria-pressed={pressed} disabled={disabled} onClick={onClick}>{content??<VideoIcon name={icon}/>}</button>;
   const done=(onClick,label='Done')=><button type="button" className="sequence-strip-done" aria-label={t(label)} title={t(label)} onClick={onClick}><VideoIcon name="check"/></button>;
   const deselect=()=>done(()=>onSelect?.(null));
-  const range=(value,min,max,label,text,onChange,extra={})=><input type="range" min={min} max={max} step={1} value={value} aria-label={t(label)} aria-valuetext={text} style={{'--fill':((value-min)/(max-min)*100)+'%'}} onChange={event=>onChange(event.target.valueAsNumber)} {...extra}/>;
+  const range=(value,min,max,label,text,onChange,extra={})=><input className="ios-range" type="range" min={min} max={max} step={1} value={value} aria-label={t(label)} aria-valuetext={text} style={{'--to':((value-min)/(max-min)*100)+'%'}} onChange={event=>onChange(event.target.valueAsNumber)} {...extra}/>;
   const chips=(label,options,current,onPick,format=value=>value+'×')=>options.map(option=><button key={option} type="button" role="radio" className="sequence-strip-chip" aria-checked={current===option} onClick={()=>onPick(option)}>{format(option)}</button>);
   function strip(){
     let mode,body;

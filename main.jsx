@@ -324,7 +324,7 @@ function Select({ label, value, onChange, options }) {
 function Slider({ label, value, min = 0, max = 100, step = 1, suffix = '%', onChange }) {
   const id = useId();
   return <label className="range-field" htmlFor={id}><span>{label}<output aria-hidden="true">{value}{suffix}</output></span>
-    <input id={id} type="range" aria-valuetext={value + suffix} min={min} max={max} step={step} value={value} onChange={event => onChange(event.target.valueAsNumber)}/>
+    <input id={id} className="ios-range" style={{'--to':(value-min)/(max-min)*100+'%'}} type="range" aria-valuetext={value + suffix} min={min} max={max} step={step} value={value} onChange={event => onChange(event.target.valueAsNumber)}/>
   </label>;
 }
 

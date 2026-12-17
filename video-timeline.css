@@ -265,12 +265,7 @@
 .sequence-strip-icon { display:grid; flex:none; place-items:center; inline-size:30px; color:var(--muted); }
 .sequence-strip-icon svg { inline-size:19px; block-size:19px; }
 .sequence-strip > output { flex:none; min-inline-size:38px; color:#aeaeb2; font:600 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; font-variant-numeric:tabular-nums; text-align:center; }
-.sequence-strip input[type=range] { flex:1 1 0; min-inline-size:0; block-size:38px; margin:0 6px; background:transparent; -webkit-appearance:none; appearance:none; }
-.sequence-strip input[type=range]::-webkit-slider-runnable-track { block-size:4px; border-radius:2px; background:linear-gradient(90deg,#fff var(--fill),#ffffff33 var(--fill)); }
-.sequence-strip input[type=range]::-moz-range-track { block-size:4px; border-radius:2px; background:linear-gradient(90deg,#fff var(--fill),#ffffff33 var(--fill)); }
-.sequence-strip input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; inline-size:22px; block-size:22px; margin-block-start:-9px; border-radius:50%; background:#fff; box-shadow:0 2px 6px #0006; }
-.sequence-strip input[type=range]::-moz-range-thumb { inline-size:22px; block-size:22px; border:0; border-radius:50%; background:#fff; box-shadow:0 2px 6px #0006; }
-.sequence-strip input[type=range]:disabled { opacity:.35; }
+.sequence-strip input[type=range] { flex:1 1 0; inline-size:auto; margin:0 6px; }
 .sequence-strip input[type=text] { flex:1; min-inline-size:0; block-size:36px; padding:0 12px; border:0; border-radius:18px; background:#ffffff14; color:#f5f5f7; font:400 16px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
 .sequence-strip input[type=text]::placeholder { color:#8e8e93; }
 .sequence-strip input:focus-visible { outline:2px solid #0a84ff; outline-offset:1px; }
@@ -292,3 +287,10 @@
 .sequence-effects-row { block-size:60px; }
 .sequence-effects-row .sequence-lane-icon { position:sticky; block-size:30px; }
 .sequence-effects-row .sequence-lane-hint { inset-block-start:0; inset-inline-start:calc(var(--timeline-pad) + 14px); }
+/* Bars with a slider: icon buttons keep a fixed width so the slider takes the spare room, and the
+   pill thumb is a little smaller to suit the 44px bar. */
+.sequence-strip:has(> input[type=range]) > button { flex:0 0 40px; }
+.sequence-strip .ios-range::-webkit-slider-runnable-track { block-size:8px; }
+.sequence-strip .ios-range::-moz-range-track { block-size:8px; }
+.sequence-strip .ios-range::-webkit-slider-thumb { inline-size:32px; block-size:20px; margin-block-start:-6px; border-radius:10px; }
+.sequence-strip .ios-range::-moz-range-thumb { inline-size:32px; block-size:20px; border-radius:10px; }

@@ -33,7 +33,7 @@ export default function TunePanel({title,items,active,onActive,onReset,onDone,on
     </div>
     <label className="tune-slider" style={{'--from':fill.from*100+'%','--to':fill.to*100+'%','--tint':item.tint??'#f5f5f7'}}>
       <span className="tune-slider-label">{t(item.label)}<output>{item.display??((item.value>0&&item.min<0?'+':'')+item.value+(item.suffix??''))}</output></span>
-      <input type="range" min={item.min} max={item.max} step={item.step??1} value={item.value} disabled={item.disabled} aria-label={t(item.label)} onChange={event=>item.onChange(event.target.valueAsNumber)}/>
+      <input className="ios-range" type="range" min={item.min} max={item.max} step={item.step??1} value={item.value} disabled={item.disabled} aria-label={t(item.label)} onChange={event=>item.onChange(event.target.valueAsNumber)}/>
     </label>
   </section>;
 }
