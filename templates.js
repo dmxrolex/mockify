@@ -5,7 +5,7 @@ import {pageFor,ensurePages,fillAssetFrame,appendItems} from './page-model.js';
 
 export const LOOK_LIMITS={free:1,premium:10};
 export const lookLimit=premium=>premium?LOOK_LIMITS.premium:LOOK_LIMITS.free;
-const pageKeys=['background','scene','palette','color','ratio','mark','halo','caption'];
+const pageKeys=['background','scene','atmosphere','palette','color','ratio','mark','halo','caption'];
 // Per-screenshot data that must not travel into other screenshots.
 const mediaKeys=['imageCrop','imageCropBasis','imagePattern','trimStart','trimEnd','videoCuts','videoCutPoints','assetEmpty','hideDevice','autoLayout'];
 const uid=()=>globalThis.crypto?.randomUUID?.()??'id-'+Date.now().toString(36)+Math.random().toString(36).slice(2);

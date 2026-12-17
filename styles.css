@@ -785,3 +785,19 @@ a,button,canvas,svg { -webkit-touch-callout:none; -webkit-user-drag:none; }
 .ios-range:focus-visible { outline:2px solid #0a84ff; outline-offset:3px; border-radius:12px; }
 .ios-range:disabled { opacity:.4; cursor:default; }
 @media(prefers-reduced-motion:reduce) { .ios-range::-webkit-slider-thumb,.ios-range::-moz-range-thumb { transition:none; } }
+/* Atmosphere: preset tiles, then one tools line (amount, colour, in front). */
+.atmosphere-controls { display:grid; gap:2px; }
+.atmosphere-row .background-option { display:grid; grid-template-rows:var(--control-size,48px) auto; gap:4px; min-block-size:auto; }
+.atmosphere-tools { display:flex; align-items:center; gap:10px; margin:0; padding:0 14px 6px; border:0; min-inline-size:0; }
+.atmosphere-tools:disabled { opacity:.4; }
+.atmosphere-amount { flex:1; display:flex; align-items:center; gap:10px; min-inline-size:0; font-size:13px; color:#b1b1ba; }
+.atmosphere-amount .ios-range { flex:1; min-inline-size:0; }
+.atmosphere-tool { flex:0 0 44px; block-size:44px; display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:#2c2c2e; color:#f5f5f7; }
+.atmosphere-tool svg { inline-size:20px; block-size:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.atmosphere-tool[aria-pressed="true"] { background:#0a84ff; color:#fff; }
+.atmosphere-tool:focus-visible { outline:2px solid #0a84ff; outline-offset:2px; }
+.atmosphere-colour { inline-size:22px; block-size:22px; border-radius:50%; box-shadow:inset 0 0 0 1px #ffffff40; }
+/* Like Adjust and Shadow, the Atmosphere tab takes its full height and the canvas shrinks above. */
+.editor.page.page:not([data-video=true]):not([data-typing=true]):not(.x):not(.y):has(.atmosphere-controls),
+.editor.page.page[data-video=true]:not([data-typing=true]):has(.atmosphere-controls) { grid-template-rows:minmax(120px,1fr) auto; }
+.editor:has(.atmosphere-controls) .control-stage { block-size:auto; overflow:visible; }

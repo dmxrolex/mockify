@@ -61,7 +61,7 @@ import { sceneHasMotion, sceneUsesDepthEffect, EFFECT_SECONDS, effectLength, mag
 import { setLanguage, t } from './i18n.js';
 import { setHapticsEnabled } from './haptics.js';
 import { changeScene, itemId, loadProject, newProject, ownedMedia, saveProject, sceneFor } from './project.js';
-import { Picker, AngleControls, EdgesControls, ImageControls, PreviewZoom, SizeControls, BackgroundControls, ShadowControls, StatusControls, TimeControls } from './editor-controls.jsx';
+import { Picker, AngleControls, EdgesControls, ImageControls, PreviewZoom, SizeControls, BackgroundControls, AtmosphereControls, ShadowControls, StatusControls, TimeControls } from './editor-controls.jsx';
 import HomeScreen from './home.jsx';
 import DraftGrid from './draft-tiles.jsx';
 import ToolScroller from './tool-scroller.jsx';
@@ -350,6 +350,7 @@ function EditorControls({ videoTime=0, videoLength=0, premium=false, onPremium, 
     case 'image': return <ImageControls update={update} replaceSource={replaceSource} isVideo={source?.kind==='video'} onFit={fitObject}/>;
     case 'size': return <SizeControls settings={settings} update={update} collage={collage}/>;
     case 'background': return <BackgroundControls settings={settings} update={update} pickPhoto={pickPhoto} photo={photo} source={source}/>;
+    case 'atmosphere': return <AtmosphereControls settings={settings} update={update}/>;
     case 'device':
       return <>
         <div className="choice-row">
@@ -780,7 +781,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   const framed=settings.device!=='flat',selectedText=!!baseSettings.layers?.some(l=>l.id===baseSettings.selectedLayerId&&l.type==='text');
   const tabContext=sheet==='mark'?'more':sheet==='tools'?'tools':sheet==='text'||selectedText?'watermark':activePanel==='shadow'?'shadow':activePanel==='motion'?'more':hasSelectedObject?'phone':null;
   const phoneChips=[{key:framed?'device':'image',label:framed?'Phone':source?.kind==='video'?'Video':'Image'},{key:'screen',label:'Status bar',disabled:!framed}];
-  const canvasChips=[{key:'background',label:'Background'}];
+  const canvasChips=[{key:'background',label:'Background'},{key:'atmosphere',label:'Atmosphere'}];
   const firstPhoneTool=phoneChips[0].key,phoneTool=phoneChips.find(chip=>chip.key===groupTool.phone&&!chip.disabled)?.key??(groupTool.phone==='device'||groupTool.phone==='image'?firstPhoneTool:firstPhoneTool),canvasTool=canvasChips.some(chip=>chip.key===groupTool.canvas)?groupTool.canvas:'background';
   // While the Phone panel is open, dragging the selected phone turns it in 3D instead of moving it.
   objectActions.orbit=activePanel==='phone'&&phoneTool==='device'&&!video;
