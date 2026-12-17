@@ -242,12 +242,6 @@
 .sequence-caption-body:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 .sequence-caption .sequence-trim span { inline-size:12px; }
 .sequence-add-captions { color:#2aabee; }
-.sequence-caption-menu > button svg { inline-size:20px; block-size:20px; flex:none; color:#2aabee; }
-.sequence-caption-menu > button span { display:grid; gap:3px; text-align:start; }
-.sequence-caption-menu small { color:var(--muted); font-size:12px; font-weight:400; }
-.sequence-job-bar { position:absolute; inset:0; inline-size:var(--progress); background:#2aabee2e; transition:inline-size .3s; pointer-events:none; }
-.sequence-job-label { position:relative; flex:1; }
-@media (prefers-reduced-motion:reduce){ .sequence-job-bar { transition:none; } }
 
 /* The strip above the ruler: tools by default, the chosen item's icon actions otherwise.
    One rounded glass pill, 44px tall in every state; Done is always the blue check on the right. */
@@ -287,17 +281,12 @@
 .sequence-strip-segment { flex:1; min-inline-size:0; padding:2px; border-radius:18px; background:#ffffff12; }
 .sequence-strip-segment::before { border-radius:16px; }
 .sequence-strip-segment button { min-block-size:34px; }
-.sequence-strip[data-mode=job] { padding-inline-start:14px; font:500 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; font-variant-numeric:tabular-nums; }
-.sequence-strip[data-mode=job] > button { flex:0 0 40px; }
-.sequence-job-bar { position:absolute; inset:0; inline-size:var(--progress); background:#2aabee2e; transition:inline-size .3s; pointer-events:none; }
-.sequence-job-label { position:relative; flex:1; min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:400px) { .sequence-strip-time span { display:none; } }
 @media(prefers-reduced-motion:no-preference) {
   .sequence-strip > * { animation:sequence-strip-in .26s var(--spring) both; }
   .sequence-strip > :nth-child(2) { animation-delay:.02s; } .sequence-strip > :nth-child(3) { animation-delay:.04s; } .sequence-strip > :nth-child(4) { animation-delay:.06s; } .sequence-strip > :nth-child(n+5) { animation-delay:.08s; }
   @keyframes sequence-strip-in { from { opacity:0; scale:.7; } }
 }
-@media(prefers-reduced-motion:reduce) { .sequence-job-bar { transition:none; } }
 
 /* One effects lane: touches and zooms share rows; drag one down to stack it below. */
 .sequence-effects-row { block-size:60px; }

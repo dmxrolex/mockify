@@ -430,8 +430,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
   project=ensurePages(project);
   const [panel, setPanel] = useState(null);
   const [timelineSelection,setTimelineSelection]=useState(null),[keyframeId,setKeyframeId]=useState(null),[zoomPeek,setZoomPeek]=useState(false);
-  const sequenceInput=useRef(null),sequenceImport=useRef(null),musicInput=useRef(null),captionTask=useRef(null);
-  const [captionJob,setCaptionJob]=useState(null);
+  const sequenceInput=useRef(null),sequenceImport=useRef(null),musicInput=useRef(null);
   const [fillTarget,setFillTarget]=useState(null),[assetBusy,setAssetBusy]=useState(false);
   const fillInput=useRef(null),fillRequest=useRef(null),assetAlive=useRef(true);
   useEffect(()=>()=>{assetAlive.current=false;},[]);
@@ -548,39 +547,15 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     }catch(error){notify(error.message||'Could not open audio');}
     finally{if(assetAlive.current)setAssetBusy(false);}
   }
-  // Captions: detected ones are marked auto until edited, so reading the chat again replaces only those.
+  // Captions are typed by hand and timed on the timeline.
   function commitCaptions(next){mutateProject(prior=>changePage(ensurePages(prior),{chatCaptions:captionItems(next).length?next:null}));}
   function changeCaptions(action,id,value){
     const captions=chatCaptions??{style:'bubble',items:[]};
-    if(action==='add'){const next=addCaption(captions,{start:Math.min(value,Math.max(0,duration-.5)),duration}),known=new Set(captionItems(captions).map(item=>item.id)),added=captionItems(next).find(item=>!known.has(item.id));commitCaptions(next);if(added)setTimelineSelection({type:'caption',id:added.id});return;}
+    if(action==='add'){const next=addCaption(captions,{start:Math.min(value,Math.max(0,duration-.5)),duration}),known=new Set(captionItems(captions).map(item=>item.id)),added=captionItems(next).find(item=>!known.has(item.id));commitCaptions(next);if(added){setTimelineSelection({type:'caption',id:added.id});sequence.seek(Math.min(added.start+.35,(added.start+added.end)/2));}return;}
     if(action==='style'){commitCaptions({...captions,style:value});return;}
     if(action==='delete'){commitCaptions(removeCaption(captions,id));setTimelineSelection(null);return;}
-    if(action==='patch')commitCaptions(updateCaption(captions,id,value.text!==undefined?{...value,auto:false}:value));
+    if(action==='patch')commitCaptions(updateCaption(captions,id,value));
   }
-  async function autoCaptions(){
-    if(captionTask.current||!timeline)return;
-    const objects=new Map(baseSettings.pageObjects.map(object=>[object.id,object]));
-    const clips=placedClips(timeline).map(clip=>({...clip,source:scene.source[objects.get(clip.objectId)?.index]})).filter(clip=>clip.source?.kind==='video');
-    if(!clips.length){notify(t('Add a screen recording first'));return;}
-    const task=new AbortController(),pageId=pageFor(project)?.id;captionTask.current=task;setCaptionJob({progress:0,stage:'loading'});
-    let last=0,stage='loading';
-    try{
-      const {detectChatCaptions}=await import('./captions-detect.js');
-      const found=await detectChatCaptions(clips,{duration,signal:task.signal,language:document.documentElement.lang,report:(progress,step)=>{stage=step;const now=performance.now();if(now-last>120||progress>=1){last=now;setCaptionJob({progress,stage:step});}}});
-      if(task.signal.aborted)return;
-      const detected=found.map(item=>({...item,auto:true}));
-      mutateProject(prior=>{
-        const prepared=ensurePages(prior),page=pageFor(prepared);if(page?.id!==pageId)return prior;
-        const captions=page.settings.chatCaptions,kept=captionItems(captions).filter(item=>!item.auto);
-        const items=[...kept,...detected].sort((a,b)=>a.start-b.start);
-        return changePage(prepared,{chatCaptions:items.length?{style:captions?.style??'bubble',items}:null});
-      });
-      if(detected.length){setTimelineSelection({type:'caption',id:detected[0].id});sequence.seek(Math.min(detected[0].start+.4,(detected[0].start+detected[0].end)/2));notify(t(detected.length===1?'1 caption added':'{count} captions added').replace('{count}',detected.length));}
-      else notify(t('No new chat messages found. Add a caption at the playhead instead.'));
-    }catch(error){if(error?.name!=='AbortError')notify(t(stage==='loading'?'Could not load the text reader. Try again.':'Could not read the chat. Try again.'));}
-    finally{if(captionTask.current===task)captionTask.current=null;setCaptionJob(null);}
-  }
-  useEffect(()=>()=>captionTask.current?.abort(),[]);
   function commitTimeline(next){mutateProject(prior=>changePage(ensurePages(prior),{timeline:next,showcase:null}));}
   function patchSequence(type,id,patch){commitTimeline(updateTimeline(timeline,type,id,patch));}
   function selectTimeline(type,id,{settings=false}={}){
@@ -866,7 +841,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
         effect={hasSelectedObject&&hasMotion(settings)?{id:'motion',label:t(motionEffects.find(item=>item.id===settings.motion)?.label??'Effect'),from:Number.isFinite(settings.motionFrom)?settings.motionFrom:0,to:Number.isFinite(settings.motionTo)?Math.min(duration,settings.motionTo):duration}:null}
         onEffect={patch=>update(patch)} onOpenEffect={settings.pageObjects?.length?openMagic:undefined}
         onPlay={togglePlayback} onSeek={sequence.seek} onSelect={selectTimeline} onPatch={patchSequence} onSplit={splitVideo} onDelete={deleteTimeline} onAdd={addTimeline}
-        captions={chatCaptions} captionJob={captionJob} onCaptions={changeCaptions} onAutoCaptions={autoCaptions} onCancelCaptions={()=>{captionTask.current?.abort();captionTask.current=null;setCaptionJob(null);}}
+        captions={chatCaptions} onCaptions={changeCaptions}
         music={musicClips} onAddMusic={()=>musicInput.current?.click()} onMusic={changeMusic}
         onReorder={(id,index)=>{const main=[...timeline.main],from=main.findIndex(c=>c.id===id);if(from<0)return;const [clip]=main.splice(from,1);main.splice(index,0,clip);commitTimeline({...timeline,main});}}/>}
       </React.Suspense>

@@ -27,21 +27,21 @@ function wrap(ctx,text,maxWidth,maxLines=5){
   return lines;
 }
 
+// Chat bubble: evenly rounded corners and a curved tail at the bottom on the sender's side.
+// X() measures from the tail edge outward, so one path serves both sides.
 function bubblePath(ctx,x,y,w,h,r,side){
-  // Telegram-style bubble: round corners, a tighter corner and a small tail at the bottom on the sender's side.
-  const small=r*.35,tail=r*.55;
+  const dir=side==='out'?1:-1,edge=side==='out'?x+w:x,X=e=>edge+dir*e,k=r*.8,b=y+h;
   ctx.beginPath();
-  if(side==='out'){
-    ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);ctx.lineTo(x+w,y+h-small);
-    ctx.quadraticCurveTo(x+w,y+h,x+w+tail,y+h);ctx.quadraticCurveTo(x+w-tail*.2,y+h,x+w-tail*1.1,y+h-tail*.25);
-    ctx.quadraticCurveTo(x+w-tail*1.6,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.arcTo(x,y+h,x,y+h-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);
-  }else{
-    ctx.moveTo(x+w-r,y);ctx.lineTo(x+r,y);ctx.arcTo(x,y,x,y+r,r);ctx.lineTo(x,y+h-small);
-    ctx.quadraticCurveTo(x,y+h,x-tail,y+h);ctx.quadraticCurveTo(x+tail*.2,y+h,x+tail*1.1,y+h-tail*.25);
-    ctx.quadraticCurveTo(x+tail*1.6,y+h,x+r,y+h);ctx.lineTo(x+w-r,y+h);ctx.arcTo(x+w,y+h,x+w,y+h-r,r);ctx.lineTo(x+w,y+r);ctx.arcTo(x+w,y,x+w-r,y,r);
-  }
+  ctx.moveTo(X(-(w-r)),y);ctx.lineTo(X(-r),y);ctx.arcTo(X(0),y,X(0),y+r,r);
+  ctx.lineTo(X(0),b-r);
+  ctx.bezierCurveTo(X(0),b-r*.35,X(k*.2),b-k*.08,X(k*.62),b);
+  ctx.bezierCurveTo(X(k*.05),b+k*.04,X(-k*.38),b-k*.12,X(-k*.62),b-k*.3);
+  ctx.quadraticCurveTo(X(-k*.95),b,X(-r*1.35),b);
+  ctx.lineTo(X(-(w-r)),b);ctx.arcTo(X(-w),b,X(-w),b-r,r);ctx.lineTo(X(-w),y+r);ctx.arcTo(X(-w),y,X(-(w-r)),y,r);
   ctx.closePath();
 }
+// Sent and received colours of each bubble look: [fill, text].
+const BUBBLES={bubble:{out:['#effedd','#000'],in:['#ffffff','#000']},blue:{out:['#0a84ff','#fff'],in:['#e9e9eb','#000']}};
 
 export function drawChatCaption(ctx,captions,time,width,height){
   const item=captionAt(captions,time),text=item?.text?.trim();if(!text)return;
@@ -64,16 +64,17 @@ export function drawChatCaption(ctx,captions,time,width,height){
     ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,Math.min(h/2,size*1.1));ctx.fillStyle='rgba(0,0,0,.66)';ctx.fill();
     ctx.fillStyle='#fff';lines.forEach((line,index)=>ctx.fillText(line,0,-h/2+padY+size*.98+index*lineHeight));
   }else{
-    const size=clamp(unit*.042,14,72);ctx.font=`400 ${size}px ${FONT}`;ctx.textAlign='left';
-    const out=item.side!=='in',lines=wrap(ctx,text,width*.66,5),lineHeight=size*1.28,padX=size*.72,padY=size*.5;
-    const w=Math.max(...lines.map(line=>ctx.measureText(line).width))+padX*2,h=lines.length*lineHeight+padY*2,r=Math.min(size*1.05,h/2);
-    const margin=width*.07,bottom=height*(width>height?.9:.9),x=out?width-margin-w:margin,y=bottom-h;
+    const size=clamp(unit*.044,15,76);ctx.font=`400 ${size}px ${FONT}`;ctx.textAlign='left';
+    const out=item.side!=='in',colors=(BUBBLES[style]??BUBBLES.bubble)[out?'out':'in'];
+    const lines=wrap(ctx,text,width*.64,5),lineHeight=size*1.3,padX=size*.78,padY=size*.48,r=size*1.02;
+    const h=lines.length*lineHeight+padY*2-(lineHeight-size)*.5,w=Math.max(r*2.7,Math.max(...lines.map(line=>ctx.measureText(line).width))+padX*2);
+    const margin=width*.06+r*.6,bottom=height*.88,x=out?width-margin-w:margin,y=bottom-h;
     // Scale from the tail, like a sent message popping in.
     const originX=out?x+w:x,originY=y+h;ctx.translate(originX,originY);ctx.scale(scale,scale);ctx.translate(-originX,-originY);
-    ctx.shadowColor='rgba(0,0,0,.22)';ctx.shadowBlur=size*.5;ctx.shadowOffsetY=size*.12;
-    bubblePath(ctx,x,y,w,h,r,out?'out':'in');ctx.fillStyle=out?'#e2ffc7':'#ffffff';ctx.fill();
-    ctx.shadowColor='transparent';ctx.fillStyle='#000';
-    lines.forEach((line,index)=>ctx.fillText(line,x+padX,y+padY+size*.98+index*lineHeight));
+    ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=size*.6;ctx.shadowOffsetY=size*.1;
+    bubblePath(ctx,x,y,w,h,Math.min(r,h/2),out?'out':'in');ctx.fillStyle=colors[0];ctx.fill();
+    ctx.shadowColor='transparent';ctx.fillStyle=colors[1];
+    lines.forEach((line,index)=>ctx.fillText(line,x+padX,y+padY+size*.92+index*lineHeight));
   }
   ctx.restore();
 }

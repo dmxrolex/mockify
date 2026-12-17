@@ -1,7 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {t} from './i18n.js';
 import {loadMedia,mediaInfo,releaseMedia} from './media.js';
-import {MIN_CAPTION} from './captions-model.js';
+import {MIN_CAPTION,CAPTION_STYLES,CAPTION_LOOKS,bubbleStyle} from './captions-model.js';
 import {MIN_MUSIC,MUSIC_SPEEDS,musicEnd,musicLength,musicSpeed} from './music-model.js';
 import {VideoIcon} from './video-icons.jsx';
 import {clamp} from './showcase-model.js';
@@ -31,7 +31,7 @@ function ThumbStrip({source,inPoint=0,outPoint=1,pixels=100}){
 const minimum=.1,effectRow=30,effectRowLimit=4;
 const kindTitle={clip:'Clip',overlay:'Overlay',tap:'Tap',hold:'Hold',swipe:'Swipe',camera:'Zoom'};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPeekZoom,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder,music=[],onAddMusic,onMusic,captions=null,captionJob=null,onCaptions,onAutoCaptions,onCancelCaptions}){
+export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPeekZoom,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder,music=[],onAddMusic,onMusic,captions=null,onCaptions}){
   const fitted=useRef(false),root=useRef(null),scroll=useRef(null),gesture=useRef(null),points=useRef(new Map()),hold=useRef(null),lastSeek=useRef(0),currentRef=useRef(current),ignoreScroll=useRef(null),dragMoved=useRef(false);
   currentRef.current=current;
   const [volumeOpen,setVolumeOpen]=useState(false),[speedOpen,setSpeedOpen]=useState(false),[captionPanel,setCaptionPanel]=useState(null),[scale,setScale]=useState(36),[viewport,setViewport]=useState(300),[menu,setMenu]=useState(null),[draft,setDraft]=useState(null),[cluster,setCluster]=useState(null),[announcement,setAnnouncement]=useState('');
@@ -326,23 +326,18 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
   const chips=(label,options,current,onPick,format=value=>value+'×')=>options.map(option=><button key={option} type="button" role="radio" className="sequence-strip-chip" aria-checked={current===option} onClick={()=>onPick(option)}>{format(option)}</button>);
   function strip(){
     let mode,body;
-    if(captionJob){mode='job';body=<>
-      <span className="sequence-job-bar" style={{'--progress':Math.round(captionJob.progress*100)+'%'}}/>
-      <span className="sequence-job-label" role="status" aria-live="polite">{t(captionJob.stage==='loading'?'Preparing text reader…':'Reading the chat…')} {Math.round(captionJob.progress*100)}%</span>
-      {button('close','Cancel',onCancelCaptions)}
-    </>;}
-    else if(captionItem&&captionPanel==='text'){mode='caption-text';body=<>
+    if(captionItem&&captionPanel==='text'){mode='caption-text';body=<>
       <input type="text" value={captionItem.text} autoFocus maxLength={280} enterKeyHint="done" aria-label={t('Caption text')} placeholder={t('Type a caption')} onChange={event=>onCaptions?.('patch',captionItem.id,{text:event.target.value})} onKeyDown={event=>{if(event.key==='Enter'||event.key==='Escape'){event.preventDefault();setCaptionPanel(null);}}}/>
       {done(()=>setCaptionPanel(null))}
     </>;}
     else if(captionItem&&captionPanel==='look'){mode='caption-look';body=<>
-      <span className="sequence-strip-chips" role="radiogroup" aria-label={t('Caption look')}>{chips('Caption look',['bubble','subtitle','minimal'],captionStyle,style=>onCaptions?.('style',null,style),style=>t({bubble:'Bubble',subtitle:'Subtitle',minimal:'Minimal'}[style]))}</span>
+      <span className="sequence-strip-chips" role="radiogroup" aria-label={t('Caption look')}>{chips('Caption look',CAPTION_STYLES,captionStyle,style=>onCaptions?.('style',null,style),style=>t(CAPTION_LOOKS[style]))}</span>
       {done(()=>setCaptionPanel(null))}
     </>;}
     else if(captionItem){mode='caption';body=<>
       {button('edit','Edit text',()=>setCaptionPanel('text'))}
       {button('text','Caption look',()=>setCaptionPanel('look'))}
-      {button('swap',captionItem.side==='in'?'Received · switch to sent':'Sent · switch to received',()=>onCaptions?.('patch',captionItem.id,{side:captionItem.side==='in'?'out':'in'}),{disabled:captionStyle!=='bubble'})}
+      {button('swap',captionItem.side==='in'?'Received · switch to sent':'Sent · switch to received',()=>onCaptions?.('patch',captionItem.id,{side:captionItem.side==='in'?'out':'in'}),{disabled:!bubbleStyle(captionStyle)})}
       {button('trash','Delete',()=>onCaptions?.('delete',captionItem.id),{destructive:true})}
       {deselect()}
     </>;}
@@ -399,7 +394,7 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
       <output className="sequence-strip-time">{videoTime(value)}<span> / {shortTime(duration)}</span></output>
       {[['tap','Add tap'],['hold','Add hold'],['swipe','Add swipe'],['zoom','Add zoom']].map(([kind,label])=><button key={kind} type="button" data-kind={kind} aria-label={t(label)} title={t(label)} disabled={!underPlayhead} onClick={()=>{setMenu(null);onAdd?.(kind);}}><VideoIcon name={kind}/></button>)}
       {(onCaptions||onAddMusic)&&<span className="sequence-strip-divider" aria-hidden="true"/>}
-      {onCaptions&&<span className="sequence-menu-anchor"><button type="button" className="sequence-add-captions" aria-label={t('Captions')} title={t('Captions')} aria-expanded={menu==='captions'} onClick={()=>setMenu(menu==='captions'?null:'captions')}><VideoIcon name="captions"/></button></span>}
+      {onCaptions&&<button type="button" className="sequence-add-captions" aria-label={t('Add caption')} title={t('Add caption')} onClick={()=>{setMenu(null);editNext.current=true;onCaptions('add',null,value);}}><VideoIcon name="captions"/></button>}
       {onAddMusic&&<button type="button" className="sequence-add-music" aria-label={t('Add music')} title={t('Add music')} onClick={()=>{setMenu(null);onAddMusic();}}><VideoIcon name="music"/></button>}
     </>;}
     return <div key={mode} className="sequence-strip" data-mode={mode} role="group" aria-label={t({tools:'Add at playhead',clip:'Clip actions',music:'Music actions',caption:'Caption actions',zoom:'Zoom',touch:'Touch'}[mode]??'Edit')}>{body}</div>;
@@ -444,10 +439,6 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
     <input className="sequence-seek" type="range" aria-label={t('Video position')} aria-valuetext={videoTime(value)} min={0} max={full} step="any" value={value} onChange={event=>onSeek?.(event.target.valueAsNumber)}/>
     {typeof menu==='object'&&menu&&<div className="sequence-menu sequence-clip-menu" style={{left:menu.x,top:menu.y}} role="group" aria-label={t('Clip actions')}>
       <TimelineAction icon="trash" label="Delete clip" destructive disabled={menu.type==='clip'&&main.length<2} onClick={()=>{onDelete?.(menu.type,menu.id);setMenu(null);}}/>
-    </div>}
-    {menu==='captions'&&<div className="sequence-menu sequence-caption-menu" style={menuStyle} role="group" aria-label={t('Captions')}>
-      <button type="button" onClick={()=>{setMenu(null);onAutoCaptions?.();}}><VideoIcon name="sparkles"/><span>{t(captionList.length?'Read the chat again':'Captions from the chat')}<small>{t('Reads new messages as they appear')}</small></span></button>
-      <button type="button" onClick={()=>{setMenu(null);editNext.current=true;onCaptions?.('add',null,value);}}><VideoIcon name="caption-add"/><span>{t('Add caption here')}</span></button>
     </div>}
     {cluster&&<div className="sequence-cluster-menu" style={menuStyle} role="group" aria-label={t('Choose animation')}>{cluster.items.map(({item,from})=><button key={item.id} type="button" onClick={()=>select(cluster.type,item,from)}><VideoIcon name={cluster.type==='camera'?'zoom':item.gesture??'tap'}/><span>{t(kindTitle[cluster.type==='camera'?'camera':item.gesture??'tap'])}</span><time>{videoTime(from)}</time></button>)}</div>}
     <span className="visually-hidden" role="status">{announcement}</span>
