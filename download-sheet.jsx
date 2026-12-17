@@ -1,5 +1,6 @@
 import {videoPlan,effectPlan,recordingInScene,MAX_VIDEO_BYTES,motionFps,setMotionFps} from './video-plan.js';
 import {hapticSelection} from './haptics.js';
+import {playSound} from './sounds.js';
 import {sceneHasMotion,sceneUsesPremiumAngle} from './motion-effects.js';
 import {watchExportLifecycle,keepScreenOn} from './export-lifecycle.js';
 import {exportPageIndices} from './page-model.js';
@@ -63,8 +64,8 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
         else {const url=URL.createObjectURL(file);urls.current.push(url);saveBrowserFile({file,url});}
         if(controller.signal.aborted)return;plan.confirmed=index+1;plan.file=null;setProgress(Math.floor((index+1)/total*100));
       }
-      await go('done');
-    }catch(failure){if(failure.account)onAccount(failure.account);if(!controller.signal.aborted){setError(failure?.name==='NotReadableError'||failure?.name==='NotFoundError'?t('A photo in this design can no longer be read. Add it again and retry.'):t(failure.message)||'Download could not be prepared.');await go('choose');}}
+      await go('done');playSound('success');
+    }catch(failure){if(failure.account)onAccount(failure.account);if(!controller.signal.aborted){playSound('error');setError(failure?.name==='NotReadableError'||failure?.name==='NotFoundError'?t('A photo in this design can no longer be read. Add it again and retry.'):t(failure.message)||'Download could not be prepared.');await go('choose');}}
     finally{if(task.current===controller)task.current=null;if(audio&&audio.context.state!=='closed')audio.context.close().catch(()=>{});}
   }
 

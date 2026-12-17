@@ -42,6 +42,7 @@ button.settings-row:not(:disabled):active,a.settings-row:not([aria-disabled]):ac
 .settings-row:active .ios-setting-icon { scale:.9; }
 .app-settings .setting-language { background:#0a84ff; }
 .app-settings .setting-haptics { background:#ff375f; }
+.app-settings .setting-sounds { background:#ff453a; }
 .app-settings .setting-statusbar { background:#5e5ce6; }
 .app-settings .setting-costs { background:#ff9f0a; }
 .app-settings .setting-support { background:#30d158; }

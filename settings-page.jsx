@@ -16,6 +16,7 @@ const paths={
   language:'M3 5h12M9 3v2M5 5c0 5 4 9 9 11M13 5c0 5-4 9-9 11m10 5 4-10 4 10m-6.5-3h5',
   haptics:'M8 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 9v6M21 9v6',
   statusbar:'M4 4h16v16H4ZM4 9h16M7 6.5h3m6 0h1.5',
+  sounds:'M11 5 6.5 8.5H3v7h3.5L11 19ZM15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12',
   look:'M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8ZM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
   support:'M4 14v-3a8 8 0 0 1 16 0v3M4 11H2v7h5v-7Zm16 0h2v7h-5v-7Zm0 7v1a2 2 0 0 1-2 2h-5',
   share:'M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
@@ -95,6 +96,7 @@ export default function SettingsPage({onReferral,preferences,update,onBalance,on
       <div className="ios-settings-group settings-group">
         <Row icon="language" className="settings-language-link" label="Language" value={languages.find(([value])=>value===preferences.language)?.[1]} onClick={()=>go('language')}/>
         <Toggle icon="haptics" label="Haptic feedback" checked={preferences.haptics!==false} onChange={haptics=>update({haptics})}/>
+        <Toggle icon="sounds" label="Sounds" checked={preferences.sounds!==false} onChange={sounds=>update({sounds})}/>
         <Toggle icon="statusbar" label="Clean status bar" checked={preferences.cleanup!=='off'} onChange={on=>update({cleanup:on?'auto':'off'})}/>
       </div>
 

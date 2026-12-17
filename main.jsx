@@ -68,6 +68,9 @@ import { HeaderCoin } from './coin-motion.jsx';
 import { sceneHasMotion, sceneUsesDepthEffect, EFFECT_SECONDS, effectLength, magicEffect, hasMotion, motionEffects } from './motion-effects.js';
 import { setLanguage, t } from './i18n.js';
 import { setHapticsEnabled } from './haptics.js';
+import { setSoundsEnabled, playSound } from './sounds.js';
+import { installPressLight } from './glass-press.js';
+installPressLight();
 import { changeScene, itemId, loadProject, newProject, ownedMedia, saveProject, sceneFor } from './project.js';
 import { Picker, AngleControls, EdgesControls, ImageControls, PreviewZoom, SizeControls, BackgroundControls, AtmosphereControls, ShadowControls, StatusControls, TimeControls } from './editor-controls.jsx';
 import HomeScreen from './home.jsx';
@@ -185,8 +188,8 @@ function readPage() {
 
 function restorePreferences() {
   let stored;try{stored=JSON.parse(localStorage.getItem('styleit.preferences'));}catch{}
-  const result={haptics:true,...stored,cleanup:stored?.cleanup==='off'?'off':'auto',language:stored?.language==='ru'?'ru':'en'};
-  setLanguage(result.language);setHapticsEnabled(result.haptics);return result;
+  const result={haptics:true,sounds:true,...stored,cleanup:stored?.cleanup==='off'?'off':'auto',language:stored?.language==='ru'?'ru':'en'};
+  setLanguage(result.language);setHapticsEnabled(result.haptics);setSoundsEnabled(result.sounds);return result;
 }
 
 function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false, time = 0, interactive=false, loop = 0, live = null }) {
@@ -1284,7 +1287,7 @@ function App({initialTelegram=null,initialProfile=null}) {
           const saved = { ...project, id };
           setProject(saved);
           setSavedRevision(saved);
-          setSaveBurst(value=>value+1);
+          setSaveBurst(value=>value+1);playSound('success');
         } else setProject(prior => ({ ...prior, id }));
       }
       return id;
@@ -1323,7 +1326,7 @@ function App({initialTelegram=null,initialProfile=null}) {
 
   function updatePreferences(patch) {
     const result = { ...preferences, ...patch };
-    setLanguage(result.language);setHapticsEnabled(result.haptics);
+    setLanguage(result.language);setHapticsEnabled(result.haptics);setSoundsEnabled(result.sounds);
     setPreferences(result);
     try { localStorage.setItem('styleit.preferences', JSON.stringify(result)); }
     catch { notify('Could not store settings'); }
