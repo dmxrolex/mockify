@@ -1,6 +1,7 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {t} from './i18n.js';
 import {backdrops,finishes,paletteColors} from './render.js';
+import {sceneCss} from './backdrop-scenes.js';
 import {hapticImpact,hapticSelection} from './haptics.js';
 import {dismissBackdrop} from './dialog-dismiss.js';
 import {lookSpots} from './templates.js';
@@ -13,7 +14,7 @@ export function LookThumb({look}){
   const image=look.thumb||look.preview;
   if(image)return <span className="look-thumb" style={{'--thumb-ratio':ratioValue[look.settings?.ratio]??1}}><img src={image} alt="" draggable={false} decoding="async"/></span>;
   const s=look.settings??{},r=ratioValue[s.ratio]??1,palette={colors:paletteColors(s)??backdrops.aurora.colors};
-  const background=s.background==='solid'?s.color??'#f2f2f7':`linear-gradient(150deg,${palette.colors.join(',')})`;
+  const background=s.background==='solid'?s.color??'#f2f2f7':s.background==='scene'?sceneCss(s.scene):`linear-gradient(150deg,${palette.colors.join(',')})`;
   return <span className="look-thumb is-drawn" style={{'--thumb-ratio':r,background}}>
     {look.objects.map(object=>{
       const slot=object.slot??{x:0,y:0,width:1,height:1},sw=slot.width*r,sh=slot.height,scale=(object.pose?.scale??89)/100,aspect=object.aspect??1;

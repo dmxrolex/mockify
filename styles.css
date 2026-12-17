@@ -466,6 +466,7 @@ body { padding:0; background:#000000; }
 .background-face svg { inline-size:23px; block-size:23px; stroke-width:1.5; }
 .background-face img { inline-size:100%; block-size:100%; object-fit:cover; }
 .background-option[aria-pressed="true"] { color:white; }
+.background-divider { flex:none; align-self:center; inline-size:1px; block-size:28px; margin:0 2px; background:#ffffff1f; }
 .editor-picker {
  position:fixed; inset:auto; margin:0; padding:7px; z-index:10000; max-inline-size:calc(100vw - 20px);
  max-block-size:calc(100dvh - 24px); overflow:auto; scrollbar-width:none;
