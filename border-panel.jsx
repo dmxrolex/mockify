@@ -16,6 +16,8 @@ import {EdgesControls} from './editor-controls.jsx';
 const DEFAULT_WIDTH=1.5,MAX_WIDTH=10;
 // Corner radius as a share of the shortest side, like imageEdges itself.
 const cornerPresets=[['sharp','Sharp',0],['curved','Curved',7],['round','Round',20]];
+// One corner drawn as a single line: square, gently curved, deeply curved.
+const cornerIcons={sharp:'M6 19V6h13',curved:'M6 19v-7a6 6 0 0 1 6-6h7',round:'M6 19A13 13 0 0 1 19 6'};
 const plain=[['white','White'],['black','Black'],['glass','Glass'],['aurora','Aurora'],['gold','Gold'],['neon','Neon']];
 
 function Swatch({style}){
@@ -33,9 +35,16 @@ export default function BorderInspector({settings,source,disabled,onChoose,onDon
   // Phone mockups keep their own screen corners; the corner controls stay in place, disabled.
   const flat=settings.device==='flat',cornersOff=disabled||!flat,edges=Number.isFinite(settings.imageEdges)?settings.imageEdges:4;
   const preset=cornerPresets.find(([, ,value])=>Math.abs(edges-value)<.05)?.[0];
+  // Border and Corners share one slot: a segmented control swaps them, so the panel stays short
+  // and keeps the same height on either tab.
+  const [tab,setTab]=useState('border');
   return <section className="border-panel" aria-label={t('Borders')}>
     <PanelHeader title="Borders" onBack={onDone} onDone={onDone}/>
-    <h3 className="border-group-title">{t('Border')}</h3>
+    <div className="ios-segment border-tabs" role="tablist" aria-label={t('Borders')} style={{'--segment':tab==='corners'?1:0}}>
+      {[['border','Border'],['corners','Corners']].map(([key,label])=><button key={key} type="button" role="tab" id={'border-tab-'+key} aria-controls={'border-pane-'+key} aria-selected={tab===key} aria-checked={tab===key} onClick={()=>{if(tab!==key){hapticSelection();setTab(key);}}}>{t(label)}</button>)}
+    </div>
+    <div className="border-panes">
+    <div className="border-pane" id="border-pane-border" role="tabpanel" aria-labelledby="border-tab-border" data-off={tab!=='border'||undefined} inert={tab!=='border'?'':undefined} aria-hidden={tab!=='border'||undefined}>
     <fieldset className="border-choices" disabled={disabled} role="radiogroup" aria-label={t('Borders')}>
       {option('none','None',<span className="border-face is-none"><svg viewBox="0 0 24 24" aria-hidden="true">{glyph(Lucide.Ban)}</svg></span>)}
       {plain.map(([key,label])=>option(key,label,<Swatch style={key}/>))}
@@ -46,10 +55,13 @@ export default function BorderInspector({settings,source,disabled,onChoose,onDon
       <input type="range" min=".5" max={MAX_WIDTH} step=".5" value={width} disabled={!isPlain||disabled} aria-label={t('Border thickness')}
         onChange={event=>{const value=Number(event.target.value);setWidth(value);onChoose(current,value);}}/>
     </label>
-    <h3 className="border-group-title">{t('Corners')}</h3>
+    </div>
+    <div className="border-pane" id="border-pane-corners" role="tabpanel" aria-labelledby="border-tab-corners" data-off={tab!=='corners'||undefined} inert={tab!=='corners'?'':undefined} aria-hidden={tab!=='corners'||undefined}>
     <fieldset className="corner-presets" disabled={cornersOff} role="radiogroup" aria-label={t('Corner shape')}>
-      {cornerPresets.map(([key,label,value])=><button key={key} type="button" role="radio" className="corner-preset" data-shape={key} aria-checked={!cornersOff&&preset===key} onClick={()=>{if(preset!==key){hapticSelection();update({imageEdges:value});}}}><i aria-hidden="true"/>{t(label)}</button>)}
+      {cornerPresets.map(([key,label,value])=><button key={key} type="button" role="radio" className="corner-preset" data-shape={key} aria-checked={!cornersOff&&preset===key} onClick={()=>{if(preset!==key){hapticSelection();update({imageEdges:value});}}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cornerIcons[key]}/></svg>{t(label)}</button>)}
     </fieldset>
     <fieldset className="corner-exact" disabled={cornersOff}><EdgesControls settings={settings} update={update} source={source} label="Radius"/></fieldset>
+    </div>
+    </div>
   </section>;
 }
