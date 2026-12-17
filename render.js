@@ -7,6 +7,7 @@ import {cleanStatusProfile,inpaintStatusRows,widenRows,frostSample} from './stat
 import {cameraAt,anchoredZoom,orderedMoments,sourceSignature} from './showcase-model.js';
 import {evaluateTimeline,timelineDuration} from './timeline-model.js';
 import {paintScene} from './backdrop-scenes.js';
+import {paintAtmosphere} from './atmosphere.js';
 import {assetShape,drawAssetFrame,isAssetFrame} from './asset-library.js';
 import {motionAt,movedPose,turnedDirection,effectProgress,poseAngle} from './motion-effects.js';
 import {busyRows,quietRun} from './status-gap.js';
@@ -753,11 +754,15 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     }
     caption(ctx, settings.caption, width, height, settings.background);
   }
-  function backdrop(graphics,width,height,settings,source,photo){
+  // Atmosphere particles move with the frame's time: timeline time, the video clock, or the effect's progress.
+  let frameTime=0;
+  const air=(graphics,width,height,settings,pass)=>paintAtmosphere(graphics,width,height,settings.atmosphere,frameTime,pass);
+  function backdrop(graphics,width,height,settings,source,photo,particles=true){
     paintBackdrop(graphics,width,height,settings,source,photo,blur);
     const key=JSON.stringify([width,height,settings.background,settings.scene,settings.palette,settings.imageColors,settings.color,settings.halo,settings.backgroundPose,source?.kind==='video'?source.element.currentTime:0]);
     if(backdropKey!==key||backdropSource!==source||backdropPhoto!==photo){backdropRevision++;backdropKey=key;backdropSource=source;backdropPhoto=photo;}
     backgroundBlur(graphics,settings.blurEffects?.background,backdropRevision);
+    if(particles)air(graphics,width,height,settings,'back');
     if(markOf(settings).layer==='behind')drawMark(graphics,settings,width,height);
   }
   function objectMapping(settings,sources,id) {
@@ -802,6 +807,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
         else if(layer.type==='callout')drawCallout(ctx,layer,width,height);
         else {const item=byId.get(layer.id);if(!item||item.pose.hideDevice||!sources[item.index]||(!cacheScene&&item.pose.lookSlot&&item.pose.assetEmpty))continue;const {pose,bounds}=pageObjectPlacement(settings,item,width,height);pose._timelineScale=objectCamera(settings,sources,item.id)?.zoom??1;drawObject(settings,sources,item.id,()=>drawDevice(pose,sources[item.index],bounds,progress,false,item.id,true));}
       }
+      air(ctx,width,height,settings,'front');
       caption(ctx,settings.caption,width,height,settings.background);return;
     }
     if(settings.device==='flat'&&sources.length===1&&Array.isArray(settings.layers)){
@@ -810,12 +816,13 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
         if(layer.type==='text')drawTextOverlay(ctx,{textOverlay:layer},width,height);
         else if(layer.type==='image'||(layer.type==='device'&&!settings.hideDevice))drawDevice(imageSettings(settings,layer.id),sources[0],{x:0,y:0,width,height},progress,false,layer.id);
       }
+      air(ctx,width,height,settings,'front');
       caption(ctx,settings.caption,width,height,settings.background);return;
     }
     if(!cacheScene){
       ctx.clearRect(0,0,width,height);backdrop(ctx,width,height,settings,sources[0],photo);
       drawTextOverlay(ctx,settings,width,height,'behind');paintItems(settings,sources,progress,width,height);
-      drawWatermark(ctx,settings,width,height);return;
+      air(ctx,width,height,settings,'front');drawWatermark(ctx,settings,width,height);return;
     }
     // Text transforms reuse the expensive phone projection and status blur.
     const {layers,textOverlay,selectedLayerId,...deviceSettings}=settings;
@@ -826,12 +833,12 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     paintItems(settings,sources,progress,width,height);
     resize(deviceCache,width,height);deviceCache.getContext('2d').clearRect(0,0,width,height);deviceCache.getContext('2d').drawImage(canvas,0,0);
     resize(backdropCache,width,height);const backdropContext=backdropCache.getContext('2d');backdropContext.clearRect(0,0,width,height);
-    backdrop(backdropContext,width,height,settings,sources[0],photo);
+    backdrop(backdropContext,width,height,settings,sources[0],photo,false);
     sceneKey=key;sceneSources=[...sources];scenePhoto=photo;
     }
-    ctx.clearRect(0,0,width,height);ctx.drawImage(backdropCache,0,0);
+    ctx.clearRect(0,0,width,height);ctx.drawImage(backdropCache,0,0);air(ctx,width,height,settings,'back');
     drawTextOverlay(ctx,settings,width,height,'behind');
-    ctx.drawImage(deviceCache,0,0);
+    ctx.drawImage(deviceCache,0,0);air(ctx,width,height,settings,'front');
     drawWatermark(ctx, settings, width, height);
   };
   let showcaseCanvas,showcaseRenderer;
@@ -865,6 +872,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
   const paint=(settings,...rest)=>{paintFrame(settings,...rest);if(markOf(settings).layer!=='behind')drawMark(ctx,settings,canvas.width,canvas.height);};
   const paintFrame=(settings,media,photo,progress=0,interactive=false)=>{
     interactivePreview=cacheScene&&interactive;
+    {const first=Array.isArray(media)?media[0]:media;frameTime=settings._timelineTime??(settings.timeline?.version===2?progress*timelineDuration(settings.timeline):first?.kind==='video'?first.element.currentTime:progress*(settings.motionSeconds||4));}
     if(settings.timeline?.version===2&&!settings._timelineEvaluated){
       const time=settings._timelineTime??progress*timelineDuration(settings.timeline);
       settings=evaluateTimeline(settings,media,time).settings;

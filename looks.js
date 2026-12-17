@@ -4,7 +4,7 @@ import {sceneCss} from './backdrop-scenes.js';
 import {changePage,pageFor} from './page-model.js';
 
 // Looks carry the whole style: background, format and watermark as well as the phone.
-const pageKeys=['background','scene','palette','imageColors','color','ratio','mark'];
+const pageKeys=['background','scene','atmosphere','palette','imageColors','color','ratio','mark'];
 const framedKeys=['finish','shadowStyle','shadow','shadowAngle','shadowSoftness','shadowDistance','shadowColor','cleanup','statusTone','statusStyle'];
 const flatKeys=['shadowStyle','shadow','shadowAngle','shadowSoftness','shadowDistance','shadowColor','imageEdges'];
 export const lookKeys=[...new Set([...pageKeys,...framedKeys,...flatKeys])];

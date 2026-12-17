@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { hapticSelection } from './haptics.js';
 import { zoomLevel } from './render.js';
 import { scenes, sceneKeys, sceneCss } from './backdrop-scenes.js';
+import { atmospheres, atmosphereKeys, atmosphereOf, atmospherePreview, sceneAtmosphere } from './atmosphere.js';
 import { imageColors } from './image-colors.js';
 import { effectOf, isDepthEffect, anglePresets, presetFor, hasAngle, isPremiumAngle } from './motion-effects.js';
 
@@ -185,7 +186,26 @@ export function BackgroundControls({settings,update,pickPhoto,photo,source}) {
     <button type="button" className="background-option" aria-label={t('Screenshot blur')} aria-pressed={settings.background==='blur'} onClick={()=>update({background:'blur'})}><span className="background-face"><Glyph name="blur"/></span></button>
     {own&&<button type="button" className="background-option" aria-label={t('From photo')} aria-pressed={isOwn} onClick={()=>update({background:'gradient',palette:'image',imageColors:own})}><span className="background-face preset-face" style={{background:'linear-gradient(140deg,'+own.join(',')+')'}}/>{isOwn&&<span className="background-selected"><Glyph name="check"/></span>}</button>}
     <span className="background-divider" aria-hidden="true"/>
-    {sceneKeys.map(key=><button type="button" key={key} className="background-option" aria-label={t(scenes[key].name)} title={t(scenes[key].name)} aria-pressed={settings.background==='scene'&&settings.scene===key} onClick={()=>update({background:'scene',scene:key})}><span className="background-face preset-face" style={{background:sceneCss(key)}}/>{settings.background==='scene'&&settings.scene===key&&<span className="background-selected"><Glyph name="check"/></span>}</button>)}
+    {sceneKeys.map(key=><button type="button" key={key} className="background-option" aria-label={t(scenes[key].name)} title={t(scenes[key].name)} aria-pressed={settings.background==='scene'&&settings.scene===key} onClick={()=>update({background:'scene',scene:key,...(!settings.atmosphere||settings.atmosphere.auto?{atmosphere:sceneAtmosphere[key]?{kind:sceneAtmosphere[key],auto:true}:undefined}:{})})}><span className="background-face preset-face" style={{background:sceneCss(key)}}/>{settings.background==='scene'&&settings.scene===key&&<span className="background-selected"><Glyph name="check"/></span>}</button>)}
+  </div>;
+}
+
+// Particles over the background. A scene's suggested atmosphere stays "auto" until the user edits it.
+export function AtmosphereControls({settings,update}) {
+  const look=atmosphereOf(settings.atmosphere),[open,setOpen]=useState(false),trigger=useRef(null),off=look.kind==='none';
+  const set=patch=>update({atmosphere:{kind:look.kind,amount:look.amount,color:look.color,front:look.front,...patch}});
+  // A default colour follows the preset; a chosen colour carries over.
+  const choose=key=>{if(key===look.kind)return;hapticSelection();set({kind:key,color:look.color===atmospheres[look.kind].color?atmospheres[key].color:look.color});};
+  return <div className="atmosphere-controls">
+    <div className="choice-row polished-background atmosphere-row" role="radiogroup" aria-label={t('Atmosphere')}>{atmosphereKeys.map(key=><button type="button" key={key} role="radio" className="background-option" aria-label={t(atmospheres[key].name)} aria-checked={look.kind===key} aria-pressed={look.kind===key} onClick={()=>choose(key)}>
+      <span className="background-face preset-face" style={key==='none'?undefined:{backgroundImage:'url('+atmospherePreview(key,atmospheres[key].color)+')',backgroundSize:'cover'}}>{key==='none'&&<Glyph name="none"/>}</span>
+      <small>{t(atmospheres[key].name)}</small></button>)}</div>
+    <fieldset className="atmosphere-tools" disabled={off}>
+      <label className="atmosphere-amount"><span>{t('Amount')}</span><input className="ios-range" type="range" min="0" max="100" step="1" value={look.amount} style={{'--to':look.amount+'%'}} aria-label={t('Amount')} aria-valuetext={look.amount+'%'} onChange={event=>set({amount:event.target.valueAsNumber})}/></label>
+      <button ref={trigger} type="button" className="atmosphere-tool" aria-label={t('Particle colour')} title={t('Particle colour')} aria-expanded={open} onClick={()=>setOpen(!open)}><i className="atmosphere-colour" style={{background:look.color}}/></button>
+      {open&&!off&&<Picker anchor={trigger} label={t('Particle colour')} className="colour-picker" onClose={()=>setOpen(false)}><ColorPicker value={look.color} onChange={color=>set({color})} onClose={()=>{setOpen(false);trigger.current?.focus({preventScroll:true});}}/></Picker>}
+      <button type="button" className="atmosphere-tool" aria-label={t('In front of mockup')} title={t('In front of mockup')} aria-pressed={look.front} onClick={()=>{hapticSelection();set({front:!look.front});}}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="8" height="8" rx="2"/><path d="M4 10a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2"/><path d="M14 20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2"/></svg></button>
+    </fieldset>
   </div>;
 }
 
