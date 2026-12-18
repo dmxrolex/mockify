@@ -18,7 +18,7 @@ import { imageGeometry, imageSettings, cropRect, backgroundGeometry } from './im
 import { sceneLayers,textGeometry,textModel } from './text-model.js';
 import { createBlurProcessor } from './blur-model.js';
 import {createLongShadow} from './shadows.js';
-import {shadowParams,applyShadow,longShadowReach,drawReflection} from './shadow-look.js';
+import {shadowParams,applyShadow,drawShadowSprite,longShadowReach,drawReflection} from './shadow-look.js';
 import {hasDepth,projectArtPoint,projectedBounds,unprojectViewPoint,VIEW_WIDTH,VIEW_HEIGHT} from './phone-depth.js';
 
 // The 3D phone model (three.js) loads only when a 3D effect first needs it; until then the turn is
@@ -725,7 +725,9 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     ctx.scale(size, size);
     const look=shadowParams(settings);
     if(look.strength&&look.style==='long')castShadow(ctx,projection,{width:projection.width,height:projection.height,reach:longShadowReach(look,Math.min(width,height))/size,angle:(look.angle+90)*Math.PI/180-roll*Math.PI/180,strength:look.strength,softness:look.softness,color:look.color,mirror:settings.imageFlip});
-    else applyShadow(ctx,look,{width:projection.width,height:projection.height});
+    else if(!(cacheScene&&original.kind==='video'&&drawShadowSprite(ctx,look,projection,{width:projection.width,height:projection.height,flip:settings.imageFlip,
+      key:JSON.stringify([shape.width,shape.height,settings.device,!!art,flat,direction,solid?[Math.round(yaw*10),Math.round(pitch*10)]:0,frameArt?.naturalWidth,media.width,media.height])})))
+      applyShadow(ctx,look,{width:projection.width,height:projection.height});
     if(settings.imageFlip)ctx.scale(-1,1);
     ctx.drawImage(projection, -projection.width / 2, -projection.height / 2);
     if(look.strength&&look.style==='reflection'){
