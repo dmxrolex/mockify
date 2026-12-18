@@ -48,6 +48,35 @@ export function applyShadow(ctx,params,{width,height}){
   ctx.shadowColor=shadowRgba(color,alpha*.8);ctx.shadowBlur=unit*scale*softness/100*.24;
   ctx.shadowOffsetX=Math.cos(direction)*offset;ctx.shadowOffsetY=Math.sin(direction)*offset;
 }
+// Preview of a playing video: the drop or glow shadow of a picture whose outline stays the same
+// (a phone frame around a playing recording) is blurred once into a small sprite and reused each
+// frame. A large canvas shadow blur redrawn every frame is one of the costliest draws on phones.
+// Same geometry as applyShadow: blur and offset are device pixels, so they are converted to local
+// units through the current transform. Exports keep the exact live shadow.
+let sprite=null;
+export function drawShadowSprite(ctx,params,image,{width,height,key,flip=false}){
+  const {style,strength,angle,softness,distance,color}=params;
+  if(!strength||!['soft','hard','lift','glow'].includes(style)||!image?.width)return false;
+  const m=ctx.getTransform(),det=m.a*m.d-m.b*m.c;if(!det)return false;
+  const unit=Math.sqrt(width*height),alpha=Math.min(1,strength/100),glow=style==='glow';
+  const blur=unit*(glow?.03+softness/100*.22:softness/100*.24),pad=blur*1.6;
+  const k=Math.min(1,512/Math.max(width,height)),id=[key,width,height,style,softness,color,strength].join('|');
+  if(sprite?.id!==id){
+    const canvas=sprite?.canvas??document.createElement('canvas');
+    canvas.width=Math.ceil((width+pad*2)*k);canvas.height=Math.ceil((height+pad*2)*k);
+    const g=canvas.getContext('2d'),far=(canvas.width+canvas.height)*2;g.clearRect(0,0,canvas.width,canvas.height);
+    // Draw the picture off-canvas and keep only its blurred shadow.
+    g.shadowColor=shadowRgba(color,glow?alpha:alpha*.8);g.shadowBlur=blur*k;g.shadowOffsetX=far;
+    g.drawImage(image,pad*k-far,pad*k,width*k,height*k);
+    sprite={id,canvas};
+  }
+  // The device-space offset of applyShadow, mapped back into local units.
+  const scale=Math.hypot(m.a,m.b)||1,direction=(angle+90)*Math.PI/180,offset=glow?0:unit*scale*distance/100*.25;
+  const dx=Math.cos(direction)*offset,dy=Math.sin(direction)*offset,lx=(m.d*dx-m.c*dy)/det,ly=(m.a*dy-m.b*dx)/det;
+  ctx.save();ctx.translate(lx,ly);if(flip)ctx.scale(-1,1);
+  ctx.drawImage(sprite.canvas,-width/2-pad,-height/2-pad,width+pad*2,height+pad*2);ctx.restore();
+  return true;
+}
 // Vertical radius of the contact shadow: it widens as the light moves away from overhead.
 export const contactDepth=(width,height,distance)=>Math.max(height*.035,width*.045)*(.6+distance/100*1.6);
 // The long cast shadow's reach and edge, from the same distance and softness controls.

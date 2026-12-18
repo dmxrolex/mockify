@@ -776,6 +776,8 @@ a,button,canvas,svg { -webkit-touch-callout:none; -webkit-user-drag:none; }
 
 /* Low-power phones (perf-mode.js) and Reduce Transparency: no live blur, solid fills. */
 :root[data-power="low"] { --glass-blur: none; --glass-float: #2c2c2e; }
+/* While a video plays (main.jsx), floating glass keeps its look without re-blurring each frame. */
+:root[data-playing] { --glass-blur: none; --glass-float: #2c2c30ee; }
 @media (prefers-reduced-transparency: reduce) { :root { --glass-blur: none; --glass-float: #2c2c2e; } }
 @media (prefers-contrast: more) { :root { --glass-edge: inset 0 0 0 1px #ffffff5c; } }
 /* Press light (glass-press.js): a specular glow at the finger inside the pressed glass control. */

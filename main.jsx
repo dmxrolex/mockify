@@ -216,6 +216,8 @@ function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false
   useEffect(()=>{
     if(!live)return;
     playingLive.current=true;let id=0,last=0;
+    // Live glass blur over a canvas that repaints every frame is GPU work on each frame: pause it.
+    document.documentElement.dataset.playing='';
     const tick=now=>{
       id=requestAnimationFrame(tick);
       if(lowPower&&now-last<30)return;
@@ -225,7 +227,7 @@ function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false
       paint();
     };
     id=requestAnimationFrame(tick);
-    return()=>{cancelAnimationFrame(id);playingLive.current=false;queuePaint();};
+    return()=>{cancelAnimationFrame(id);playingLive.current=false;delete document.documentElement.dataset.playing;queuePaint();};
   },[live]);
   useEffect(()=>()=>{render.current?.dispose();render.current=null;},[]);
   useEffect(() => {
