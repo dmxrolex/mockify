@@ -7,11 +7,71 @@ import {loadMarkAssets} from './watermark.js';
 import {recordingsInScene,recordingInScene,videoPlan,effectPlan,clipTime,MAX_VIDEO_BYTES,timelineMediaSchedule,exportFps} from './video-plan.js';
 import {evaluateTimeline,timelineFor} from './timeline-model.js';
 import {releaseScrubCaches} from './scrub-frames.js';
+import {isAndroid} from './perf-mode.js';
 
 const OPFS_PREFIX='mockify-export-';
+const BLOB_BLOCK=1024*1024;
 
-// Stream encoded MP4 chunks to OPFS with reserved Fast-Start space when supported so long
-// exports never hold 2-3 copies of a 40-48 MB MP4 in JS heap RAM on low-memory phones.
+// Android MediaCodec (especially MediaTek Helio / Mali drivers in Android WebView) stalls or
+// crashes with Aw, Snap! under latencyMode:'quality' + CBR. Use single-pass VBR on Android.
+function videoSourceOptions(bitrate){
+  return isAndroid
+    ? {codec:'avc',quality:new Quality({bitrate}),latencyMode:'realtime',bitrateMode:'variable',keyFrameInterval:2}
+    : {codec:'avc',quality:new Quality({bitrate}),latencyMode:'quality',bitrateMode:'variable',keyFrameInterval:2,contentHint:'detail'};
+}
+
+// Random-access chunked Blob sink for StreamTarget + fastStart:'reserve'. Works in Android
+// WebView and iOS WebView (where OPFS createWritable() is unsupported) while keeping at most
+// ~2 MB of raw Uint8Array in JS heap at once as completed 1 MB blocks move into Blob storage.
+export function createChunkedBlobSink(){
+  const blocks=[];
+  let totalLength=0,sealedUpTo=-1;
+  const stream=new WritableStream({
+    async write(chunk){
+      const data=chunk.data;
+      let pos=chunk.position,offset=0;
+      const end=pos+data.byteLength;
+      if(end>totalLength)totalLength=end;
+      while(offset<data.byteLength){
+        const idx=Math.floor(pos/BLOB_BLOCK),inBlock=pos%BLOB_BLOCK;
+        const take=Math.min(BLOB_BLOCK-inBlock,data.byteLength-offset);
+        let block=blocks[idx];
+        if(!block)block=blocks[idx]=new Uint8Array(BLOB_BLOCK);
+        else if(block instanceof Blob)block=blocks[idx]=new Uint8Array(await block.arrayBuffer());
+        block.set(data.subarray(offset,offset+take),inBlock);
+        pos+=take;offset+=take;
+        // Freeze completed blocks before the active write position into Blob storage.
+        const sealLimit=idx-1;
+        while(sealedUpTo<sealLimit){
+          sealedUpTo++;
+          if(blocks[sealedUpTo] instanceof Uint8Array)blocks[sealedUpTo]=new Blob([blocks[sealedUpTo]]);
+        }
+      }
+    },
+  });
+  return {
+    reserve:true,
+    format:new Mp4OutputFormat({fastStart:'reserve'}),
+    target:new StreamTarget(stream,{chunked:true,chunkSize:BLOB_BLOCK}),
+    async toBlob(){
+      if(!totalLength)return new Blob([],{type:'video/mp4'});
+      const count=Math.ceil(totalLength/BLOB_BLOCK),parts=[];
+      for(let i=0;i<count;i++){
+        const expected=i===count-1?totalLength-i*BLOB_BLOCK:BLOB_BLOCK;
+        const block=blocks[i];
+        if(!block)parts.push(new Uint8Array(expected));
+        else if(block instanceof Blob)parts.push(expected<BLOB_BLOCK?block.slice(0,expected):block);
+        else parts.push(expected<BLOB_BLOCK?block.subarray(0,expected):block);
+      }
+      blocks.length=0;
+      return new Blob(parts,{type:'video/mp4'});
+    },
+    async discard(){blocks.length=0;totalLength=0;},
+  };
+}
+
+// Stream encoded MP4 chunks to OPFS when supported, or to the chunked Blob sink (which works
+// in Android WebView & iOS WebView where createWritable() is unavailable).
 async function createMp4Sink(){
   try{
     const root=await navigator.storage?.getDirectory?.();
@@ -46,14 +106,7 @@ async function createMp4Sink(){
       await root.removeEntry(name).catch(()=>{});
     }
   }catch{}
-  const target=new BufferTarget();
-  return {
-    reserve:false,
-    format:new Mp4OutputFormat({fastStart:'in-memory'}),
-    target,
-    async toBlob(){return new Blob([target.buffer],{type:'video/mp4'});},
-    async discard(){},
-  };
+  return createChunkedBlobSink();
 }
 
 // Cap the per-clip decode canvas to what the export resolution (plus any camera zoom) needs.
@@ -96,7 +149,7 @@ export async function offlineVideo(settings,sources,photo,quality,signal,report)
     // Export never uses the interactive low-resolution texture path.
     paint=createRenderer(canvas,{cacheScene:false});await Promise.all([loadTextFonts(settings),loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark)]);
     sink=await createMp4Sink();output=new Output({format:sink.format,target:sink.target});
-    videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});
+    videoSource=new CanvasSource(canvas,videoSourceOptions(plan.videoBitsPerSecond));
     output.addVideoTrack(videoSource,{frameRate:fps,...(sink.reserve?{maximumPacketCount:count+32}:{})});
     const audioStates=states.filter(state=>state.audio);
     if(audioStates.length){audioSource=new AudioBufferSource({codec:'aac',quality:new Quality({bitrate:128000})});output.addAudioTrack(audioSource,sink.reserve?{maximumPacketCount:Math.ceil(plan.seconds*48000/1024)+128}:undefined);}
@@ -235,7 +288,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
     await Promise.all([loadTextFonts(settings),loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark)]);
     sink=await createMp4Sink();
     output=new Output({format:sink.format,target:sink.target});
-    videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});
+    videoSource=new CanvasSource(canvas,videoSourceOptions(plan.videoBitsPerSecond));
     output.addVideoTrack(videoSource,{frameRate:fps,...(sink.reserve?{maximumPacketCount:count+32}:{})});
     if(audioStates.length||music.length){audioSource=new AudioBufferSource({codec:'aac',quality:new Quality({bitrate:plan.audioBitsPerSecond||128000})});output.addAudioTrack(audioSource,sink.reserve?{maximumPacketCount:Math.ceil(plan.seconds*48000/1024)+128}:undefined);}
     const maxZoom=Math.max(1,...(settings.timeline?.cameras??[]).flatMap(c=>[c.zoom||1,...(c.keyframes??[]).map(k=>k.zoom||1)]));
@@ -348,7 +401,7 @@ export async function effectVideo(settings,sources,photo,quality,signal,report){
     const fps=plan.fps,count=Math.round(plan.seconds*fps);canvas=document.createElement('canvas');canvas.width=plan.width;canvas.height=plan.height;
     paint=createRenderer(canvas,{cacheScene:false});await Promise.all([loadTextFonts(settings),loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark)]);
     sink=await createMp4Sink();output=new Output({format:sink.format,target:sink.target});
-    videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});output.addVideoTrack(videoSource,{frameRate:fps,...(sink.reserve?{maximumPacketCount:count+32}:{})});
+    videoSource=new CanvasSource(canvas,videoSourceOptions(plan.videoBitsPerSecond));output.addVideoTrack(videoSource,{frameRate:fps,...(sink.reserve?{maximumPacketCount:count+32}:{})});
     await output.start();let lastYield=performance.now();
     for(let i=0;i<count;i++){
       check();paint(settings,sources,photo,i/count);
