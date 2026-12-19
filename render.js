@@ -224,7 +224,7 @@ const statusBlurKernel = Array.from({length:statusBlurRadius*2+1},(_,index)=>Mat
 const statusBlurWeight = statusBlurKernel.reduce((sum,value)=>sum+value,0);
 
 const statusMask = document.createElement('canvas');
-function softenStatusBar(ctx, bounds, media, settings, sample, blend, cleanSource) {
+function softenStatusBar(ctx, bounds, media, settings, sample, blend, cleanSource, minInterval=.2) {
   if (!drawable(media)) return;
   const [x,y,width,height] = bounds;
   const fraction = Math.max(.02,Math.min(.08,(detectPhone(media.width,media.height)?.crop ?? settings.top ?? 5)/100));
@@ -235,11 +235,10 @@ function softenStatusBar(ctx, bounds, media, settings, sample, blend, cleanSourc
   // 1206 screen units); the clean band covers it fully, so app content can't sit half under it.
   const unit = width/1206, island = 151*unit, reach = 48*unit;
   const stripHeight = Math.ceil(Math.max(band,island+reach)+feather*3);
-  // While a video plays, the cleaned strip changes little between frames: reuse it for up to
-  // 0.2 s of video time instead of reading pixels back every frame. Paused frames, seeks and
-  // exports-in-progress at new sizes always recompute.
+  // While a video plays or exports, the cleaned strip changes little between frames: reuse it
+  // instead of reading pixels back every frame. Paused frames and seeks always recompute.
   const video=media.kind==='video'&&media.element&&!media.element.paused?media.element:null,key=[width,height,stripHeight,settings.fit,settings.top].join(':');
-  if(video&&blend._key===key&&Math.abs(video.currentTime-blend._at)<.2){ctx.drawImage(blend,x,y);return;}
+  if(video&&blend._key===key&&Math.abs(video.currentTime-blend._at)<minInterval){ctx.drawImage(blend,x,y);return;}
   blend._key=key;blend._at=video?video.currentTime:-1;
   const sampleWidth = 240;
   const sampleHeight = Math.max(1,Math.ceil(stripHeight*sampleWidth/width));
@@ -484,7 +483,7 @@ function drawFrame(ctx, shape, settings, media) {
   ctx.restore();
 }
 
-function drawDeviceArt(ctx, art, settings, media, statusSample, statusBlend, statusCache, cleanSource) {
+function drawDeviceArt(ctx, art, settings, media, statusSample, statusBlend, statusCache, cleanSource, minInterval=.2) {
   const [x, y, width, height, radius] = art.screen;
   const rebuildStatus = !media?.blank && !media?.example && ['auto', 'replace', 'crop'].includes(settings.cleanup);
   const crop = cropFor(settings, media);
@@ -497,10 +496,10 @@ function drawDeviceArt(ctx, art, settings, media, statusSample, statusBlend, sta
   drawMedia(ctx, media, x, y, width, height, settings.fit, crop, true);
   if (media?.example) sampleOverlay(ctx, x, y, width, height);
   if (rebuildStatus) {
-    if(statusCache?.canvas)ctx.drawImage(statusCache.canvas,x,y);
+    if(statusCache?.valid&&statusCache.canvas)ctx.drawImage(statusCache.canvas,x,y);
     else {
-      softenStatusBar(ctx,art.screen,media,settings,statusSample,statusBlend,cleanSource);
-      if(statusCache){statusCache.canvas=document.createElement('canvas');resize(statusCache.canvas,statusBlend.width,statusBlend.height);statusCache.canvas.getContext('2d').drawImage(statusBlend,0,0);statusCache.tone=statusBlend.statusTone;}
+      softenStatusBar(ctx,art.screen,media,settings,statusSample,statusBlend,cleanSource,minInterval);
+      if(statusCache){statusCache.canvas??=document.createElement('canvas');resize(statusCache.canvas,statusBlend.width,statusBlend.height);const g=statusCache.canvas.getContext('2d');g.clearRect(0,0,statusBlend.width,statusBlend.height);g.drawImage(statusBlend,0,0);statusCache.tone=statusBlend.statusTone;statusCache.valid=true;}
     }
     statusOverlay(ctx, x, y, width, height, 'pro', settings, statusCache?.tone??statusBlend.statusTone);
   }
@@ -706,10 +705,16 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     textureContext.clearRect(0,0,texture.width,texture.height);
     textureContext.save();textureContext.scale(textureScale,textureScale);
     if (art) {
-      const key=JSON.stringify([adjustmentKey(settings),settings.fit,settings.top,settings.cleanup,original.kind==='video'?original.element.currentTime:0]);
       let cachedStatus=statusCaches.get(target);
-      if(!cachedStatus||cachedStatus.source!==original||cachedStatus.key!==key){cachedStatus?.canvas&&(cachedStatus.canvas.width=cachedStatus.canvas.height=1);cachedStatus={source:original,key};statusCaches.set(target,cachedStatus);}
-      drawDeviceArt(textureContext, art, settings, media, statusSample, statusBlend,cachedStatus,adjusted);
+      if(original.kind==='video'){
+        // Keep one persistent blend canvas per video target so video frames never allocate canvases.
+        if(!cachedStatus||!cachedStatus.blend){cachedStatus?.canvas&&(cachedStatus.canvas.width=cachedStatus.canvas.height=1);cachedStatus={blend:document.createElement('canvas')};statusCaches.set(target,cachedStatus);}
+        drawDeviceArt(textureContext, art, settings, media, statusSample, cachedStatus.blend, null, adjusted, cacheScene?.2:.5);
+      }else{
+        const key=JSON.stringify([adjustmentKey(settings),settings.fit,settings.top,settings.cleanup]);
+        if(!cachedStatus||cachedStatus.source!==original||cachedStatus.key!==key){if(cachedStatus?.blend)cachedStatus.blend.width=cachedStatus.blend.height=1;cachedStatus={canvas:cachedStatus?.canvas,source:original,key,valid:false};statusCaches.set(target,cachedStatus);}
+        drawDeviceArt(textureContext, art, settings, media, statusSample, statusBlend, cachedStatus, adjusted);
+      }
     }
     else drawFrame(textureContext, shape, settings, media);
     textureContext.restore();
@@ -763,13 +768,30 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
   // Atmosphere particles move with the frame's time: timeline time, the video clock, or the effect's progress.
   let frameTime=0;
   const air=(graphics,width,height,settings,pass)=>paintAtmosphere(graphics,width,height,settings.atmosphere,frameTime,pass);
+  let backdropStaticKey='',backdropStaticSource,backdropStaticPhoto;
   function backdrop(graphics,width,height,settings,source,photo,particles=true){
+    const markBehind=markOf(settings).layer==='behind';
+    const liveBlur=settings.background==='blur'&&source?.kind==='video';
+    if(settings.background!=='transparent'&&!liveBlur&&graphics!==backdropCache.getContext('2d')){
+      const staticKey=JSON.stringify([width,height,settings.background,settings.scene,settings.palette,settings.imageColors,settings.color,settings.halo,settings.backgroundPose,settings.blurEffects?.background,markBehind?markOf(settings):null,markBehind?settings.watermarkBadge:null]);
+      const photoRef=settings.background==='photo'?photo:null,srcRef=settings.background==='blur'?source:null;
+      if(backdropStaticKey!==staticKey||backdropStaticPhoto!==photoRef||backdropStaticSource!==srcRef){
+        resize(backdropCache,width,height);const bg=backdropCache.getContext('2d');bg.clearRect(0,0,width,height);
+        paintBackdrop(bg,width,height,settings,source,photo,blur);
+        backdropRevision++;backgroundBlur(bg,settings.blurEffects?.background,backdropRevision);
+        if(markBehind)drawMark(bg,settings,width,height);
+        backdropStaticKey=staticKey;backdropStaticPhoto=photoRef;backdropStaticSource=srcRef;
+      }
+      graphics.drawImage(backdropCache,0,0);
+      if(particles)air(graphics,width,height,settings,'back');
+      return;
+    }
     paintBackdrop(graphics,width,height,settings,source,photo,blur);
     const key=JSON.stringify([width,height,settings.background,settings.scene,settings.palette,settings.imageColors,settings.color,settings.halo,settings.backgroundPose,source?.kind==='video'?source.element.currentTime:0]);
     if(backdropKey!==key||backdropSource!==source||backdropPhoto!==photo){backdropRevision++;backdropKey=key;backdropSource=source;backdropPhoto=photo;}
     backgroundBlur(graphics,settings.blurEffects?.background,backdropRevision);
     if(particles)air(graphics,width,height,settings,'back');
-    if(markOf(settings).layer==='behind')drawMark(graphics,settings,width,height);
+    if(markBehind)drawMark(graphics,settings,width,height);
   }
   function objectMapping(settings,sources,id) {
     const index=settings.pageObjects?.findIndex(item=>item.id===id)??-1;
@@ -805,7 +827,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
       const active=new Set(settings.pageObjects.filter(item=>item.pose.device!=='flat'&&!item.pose.hideDevice).map(item=>item.id));
       for(const id of projections.keys())if(!active.has(id))dropProjection(id);
       const mediaIds=new Set(settings.pageObjects.map(item=>item.id));
-      for(const entries of [mediaCache,statusCaches])for(const [id,entry]of entries)if(!mediaIds.has(id)){if(entry.canvas)entry.canvas.width=entry.canvas.height=1;entries.delete(id);}
+      for(const entries of [mediaCache,statusCaches])for(const [id,entry]of entries)if(!mediaIds.has(id)){if(entry.canvas)entry.canvas.width=entry.canvas.height=1;if(entry.blend)entry.blend.width=entry.blend.height=1;entries.delete(id);}
       ctx.clearRect(0,0,width,height);backdrop(ctx,width,height,settings,sources[0],photo);
       const byId=new Map(settings.pageObjects.map(item=>[item.id,item]));
       for(const layer of sceneLayers(settings)){
@@ -913,7 +935,7 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     }
     if(!showcase(settings,media,photo,progress)){paintScene(settings,media,photo,progress);designBlur(ctx,settings.blurEffects?.design,++blurRevision);}
   };
-  paint.dispose=()=>{showcaseRenderer?.dispose();if(showcaseCanvas)showcaseCanvas.width=showcaseCanvas.height=1;adjustMedia.dispose();for(const id of projections.keys())dropProjection(id);for(const target of [texture,face,body,blur,statusSample,statusBlend,deviceCache,backdropCache,...[...mediaCache.values(),...[...statusCaches.values()].filter(entry=>entry.canvas)].map(entry=>entry.canvas)]){target.width=target.height=1;}mediaCache.clear();statusCaches.clear();castShadow.dispose();sourceBlur.dispose();backgroundBlur.dispose();designBlur.dispose();};
+  paint.dispose=()=>{showcaseRenderer?.dispose();if(showcaseCanvas)showcaseCanvas.width=showcaseCanvas.height=1;adjustMedia.dispose();for(const id of projections.keys())dropProjection(id);for(const target of [texture,face,body,blur,statusSample,statusBlend,deviceCache,backdropCache,...[...mediaCache.values(),...[...statusCaches.values()].flatMap(entry=>[entry.canvas,entry.blend]).filter(Boolean)].map(entry=>entry.canvas??entry)]){target.width=target.height=1;}mediaCache.clear();statusCaches.clear();castShadow.dispose();sourceBlur.dispose();backgroundBlur.dispose();designBlur.dispose();};
   return paint;
 }
 
