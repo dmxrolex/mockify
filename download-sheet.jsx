@@ -15,6 +15,7 @@ import {exportCreditCost,premiumActive} from './credit-model.js';
 import {accountRequest} from './account-client.js';
 import {CreditAmount} from './credits-ui.jsx';
 import {HeaderCoin} from './coin-motion.jsx';
+import {releaseScrubCaches} from './scrub-frames.js';
 
 
 
@@ -50,7 +51,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
   async function download(){
     if(task.current)return;
     if(!totalPages){setError(t('Add content before exporting.'));return;}
-    const audio=null;for(const item of project.items)if(item.source.kind==='video')item.source.element.pause();
+    const audio=null;releaseScrubCaches();for(const item of project.items)if(item.source.kind==='video')item.source.element.pause();
     const controller=new AbortController();task.current=controller;setError('');setProgress(0);
     try {
       if(telegram){const owner=await accountRequest(telegram);onAccount(owner);if(owner.credits<price(quality,owner,remaining))throw new Error('Not enough stars.');await ensureBotAccess(telegram);}

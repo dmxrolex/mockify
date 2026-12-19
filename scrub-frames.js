@@ -6,15 +6,22 @@
 import {Input,ALL_FORMATS,BlobSource,CanvasSink} from 'mediabunny';
 
 const STEP=1/8,WIDTH=360,MAX_FRAMES=1200,KEEP_BITMAPS=16;
+const activeScrubs=new Set();
+
+// Free all scrub preview bitmaps, JPEGs and background decoders before a heavy video export
+// so weak mobile devices don't run two VideoDecoders or hold hundreds of JPEGs in RAM at once.
+export function releaseScrubCaches(){
+  for(const scrub of activeScrubs)scrub.clear();
+}
 
 export function scrubFrames(media){
   const blobs=new Map(),bitmaps=new Map(),pending=new Set(),stand=new WeakMap();
-  let stopped=false,started=false,listeners=new Set();
-  async function build(from){
+  let stopped=false,started=false,generation=0,listeners=new Set();
+  async function build(from,gen){
     started=true;
     const input=new Input({formats:ALL_FORMATS,source:new BlobSource(media.blob)});
     try{
-      const track=await input.getPrimaryVideoTrack();if(!track||stopped)return;
+      const track=await input.getPrimaryVideoTrack();if(!track||stopped||gen!==generation)return;
       const start=await track.getFirstTimestamp(),end=await track.computeDuration();
       const count=Math.min(MAX_FRAMES,Math.floor((end-start)/STEP)+1),first=Math.max(0,Math.min(count-1,Math.round(from/STEP)));
       // From where the user is scrubbing to the end, then the beginning.
@@ -23,9 +30,10 @@ export function scrubFrames(media){
       const sink=new CanvasSink(track,{width:Math.max(2,Math.round(track.displayWidth*scale)),height:Math.max(2,Math.round(track.displayHeight*scale)),fit:'fill',poolSize:1});
       let index=0;
       for await(const wrapped of sink.canvasesAtTimestamps(order.map(i=>start+i*STEP))){
-        if(stopped)break;const slot=order[index++];
+        if(stopped||gen!==generation)break;const slot=order[index++];
         if(!wrapped)continue;
         const canvas=wrapped.canvas,blob=canvas.convertToBlob?await canvas.convertToBlob({type:'image/jpeg',quality:.72}):await new Promise(done=>canvas.toBlob(done,'image/jpeg',.72));
+        if(stopped||gen!==generation)break;
         if(blob)blobs.set(slot,blob);
         if(index%4===0)for(const listener of listeners)listener();
         await new Promise(done=>setTimeout(done,0));
@@ -47,9 +55,9 @@ export function scrubFrames(media){
       onReady?.();
     },()=>pending.delete(slot));
   }
-  return {
+  const api={
     // Start decoding (once) from the scrub position.
-    warm(time){if(!started&&!stopped&&media.blob)void build(time);},
+    warm(time){if(!started&&!stopped&&media.blob)void build(time,generation);},
     onProgress(listener){listeners.add(listener);return()=>listeners.delete(listener);},
     // A stand-in media for the frame nearest `time`, or null. Calls onReady when a closer one is decoded.
     frameAt(time,onReady){
@@ -60,6 +68,9 @@ export function scrubFrames(media){
       if(!stand.has(bitmap))stand.set(bitmap,{...media,kind:'image',element:bitmap,scrubbing:true});
       return stand.get(bitmap);
     },
-    dispose(){stopped=true;listeners.clear();for(const image of bitmaps.values())image.close();bitmaps.clear();blobs.clear();},
+    clear(){generation++;started=false;for(const image of bitmaps.values())image.close();bitmaps.clear();blobs.clear();},
+    dispose(){stopped=true;generation++;activeScrubs.delete(api);listeners.clear();for(const image of bitmaps.values())image.close();bitmaps.clear();blobs.clear();},
   };
+  activeScrubs.add(api);
+  return api;
 }

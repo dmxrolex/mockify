@@ -1,19 +1,80 @@
 import {keptVideoSegments} from './video-edits.js';
 import {musicEnd,musicGain,musicSpeed} from './music-model.js';
-import {Input,ALL_FORMATS,BlobSource,Output,Mp4OutputFormat,BufferTarget,CanvasSource,VideoSampleSink,AudioBufferSink,AudioBufferSource,Quality,canEncodeVideo,canEncodeAudio} from 'mediabunny';
+import {Input,ALL_FORMATS,BlobSource,Output,Mp4OutputFormat,BufferTarget,StreamTarget,CanvasSource,VideoSampleSink,AudioBufferSink,AudioBufferSource,Quality,canEncodeVideo,canEncodeAudio} from 'mediabunny';
 import {createRenderer,loadWatermarkBadge} from './render.js';
 import {loadTextFonts} from './text-fonts.js';
 import {loadMarkAssets} from './watermark.js';
 import {recordingsInScene,recordingInScene,videoPlan,effectPlan,clipTime,MAX_VIDEO_BYTES,timelineMediaSchedule,exportFps} from './video-plan.js';
 import {evaluateTimeline,timelineFor} from './timeline-model.js';
+import {releaseScrubCaches} from './scrub-frames.js';
+
+const OPFS_PREFIX='mockify-export-';
+
+// Stream encoded MP4 chunks to OPFS with reserved Fast-Start space when supported so long
+// exports never hold 2-3 copies of a 40-48 MB MP4 in JS heap RAM on low-memory phones.
+async function createMp4Sink(){
+  try{
+    const root=await navigator.storage?.getDirectory?.();
+    if(root&&typeof root.getFileHandle==='function'){
+      // Prune previous temp files from earlier exports before creating a new one.
+      if(typeof root.keys==='function'){
+        for await(const key of root.keys()){
+          if(key.startsWith(OPFS_PREFIX))await root.removeEntry(key).catch(()=>{});
+        }
+      }
+      const name=`${OPFS_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`;
+      const handle=await root.getFileHandle(name,{create:true});
+      if(typeof handle.createWritable==='function'){
+        const writable=await handle.createWritable();
+        let closed=false;
+        const stream=new WritableStream({
+          async write(chunk){await writable.write({type:'write',position:chunk.position,data:chunk.data});},
+          async close(){if(!closed){closed=true;await writable.close();}},
+          async abort(reason){if(!closed){closed=true;await writable.abort(reason).catch(()=>{});}},
+        });
+        return {
+          reserve:true,
+          format:new Mp4OutputFormat({fastStart:'reserve'}),
+          target:new StreamTarget(stream,{chunked:true,chunkSize:2*1024*1024}),
+          async toBlob(){return new Blob([await handle.getFile()],{type:'video/mp4'});},
+          async discard(){
+            if(!closed){closed=true;await writable.abort().catch(()=>{});}
+            await root.removeEntry(name).catch(()=>{});
+          },
+        };
+      }
+      await root.removeEntry(name).catch(()=>{});
+    }
+  }catch{}
+  const target=new BufferTarget();
+  return {
+    reserve:false,
+    format:new Mp4OutputFormat({fastStart:'in-memory'}),
+    target,
+    async toBlob(){return new Blob([target.buffer],{type:'video/mp4'});},
+    async discard(){},
+  };
+}
+
+// Cap the per-clip decode canvas to what the export resolution (plus any camera zoom) needs.
+// render.js:frameScale() maps logical source coordinates to the actual canvas dimensions.
+function decodeSurfaceSize(source,plan,maxZoom=1){
+  const maxDim=Math.round(Math.max(plan.width,plan.height)*Math.max(1.25,Math.min(2.8,maxZoom)));
+  const scale=Math.min(1,maxDim/Math.max(1,source.width,source.height));
+  return {
+    width:Math.max(2,Math.round(source.width*scale/2)*2),
+    height:Math.max(2,Math.round(source.height*scale/2)*2),
+  };
+}
 
 export async function offlineVideo(settings,sources,photo,quality,signal,report){
+  releaseScrubCaches();
   const timeline=timelineFor(settings,sources);
   if(timeline)return offlineTimelineVideo({...settings,timeline},sources,photo,quality,signal,report);
   const primary=recordingInScene(settings,sources),plan=videoPlan(primary.settings,primary.source,quality);
   settings={...settings,renderSeconds:plan.seconds};
   if(!await canEncodeVideo('avc',{width:plan.width,height:plan.height}))return null;
-  const inputs=[],states=[];let output,paint,videoSource,audioSource;
+  const inputs=[],states=[];let output,paint,videoSource,audioSource,canvas,sink;
   let disposed=false;
   const disposeInputs=()=>{if(disposed)return;disposed=true;for(const input of inputs)input.dispose();};
   const abort=()=>{if(output&&output.state!=='finalized')void output.cancel().catch(()=>{});disposeInputs();};
@@ -31,18 +92,21 @@ export async function offlineVideo(settings,sources,photo,quality,signal,report)
       states.push({clip,input,track,audio});
     }
     if(states.some(state=>state.audio)&&!await canEncodeAudio('aac',{sampleRate:48000,numberOfChannels:2}))return null;
-    const count=Math.ceil(plan.seconds*fps-1e-7),canvas=document.createElement('canvas');canvas.width=plan.width;canvas.height=plan.height;
+    const count=Math.ceil(plan.seconds*fps-1e-7);canvas=document.createElement('canvas');canvas.width=plan.width;canvas.height=plan.height;
     // Export never uses the interactive low-resolution texture path.
     paint=createRenderer(canvas,{cacheScene:false});await Promise.all([loadTextFonts(settings),loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark)]);
-    const target=new BufferTarget();output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target});
-    videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});output.addVideoTrack(videoSource,{frameRate:fps});
+    sink=await createMp4Sink();output=new Output({format:sink.format,target:sink.target});
+    videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});
+    output.addVideoTrack(videoSource,{frameRate:fps,...(sink.reserve?{maximumPacketCount:count+32}:{})});
     const audioStates=states.filter(state=>state.audio);
-    if(audioStates.length){audioSource=new AudioBufferSource({codec:'aac',quality:new Quality({bitrate:128000})});output.addAudioTrack(audioSource);}
+    if(audioStates.length){audioSource=new AudioBufferSource({codec:'aac',quality:new Quality({bitrate:128000})});output.addAudioTrack(audioSource,sink.reserve?{maximumPacketCount:Math.ceil(plan.seconds*48000/1024)+128}:undefined);}
+    const maxZoom=Math.max(1,...(settings.showcase?.moments??[]).filter(m=>m.focus).map(m=>Math.min(2.8,m.zoom||1)));
     for(const state of states){
       state.segments=keptVideoSegments(state.clip.settings,state.clip.source.element.duration);
       function* times(){for(let i=0;i<count;i++)yield clipTime(state.clip,i/fps,state.segments);}
       state.frames=new VideoSampleSink(state.track).samplesAtTimestamps(times());
-      state.canvas=document.createElement('canvas');state.canvas.width=state.clip.source.width;state.canvas.height=state.clip.source.height;
+      const surface=decodeSurfaceSize(state.clip.source,plan,maxZoom);
+      state.canvas=document.createElement('canvas');state.canvas.width=surface.width;state.canvas.height=surface.height;
       state.context=state.canvas.getContext('2d');state.canvas.readyState=4;state.canvas.currentTime=0;state.canvas.duration=state.clip.source.element.duration;state.media={...state.clip.source,element:state.canvas};
       if(state.audio){
         const sink=new AudioBufferSink(state.audio);
@@ -105,12 +169,12 @@ export async function offlineVideo(settings,sources,photo,quality,signal,report)
       await videoSource.add(i/fps,Math.min(1/fps,plan.seconds-i/fps));await writeAudio(Math.min(plan.seconds,(i+1)/fps));report(.95*(i+1)/count);
       if(performance.now()-lastYield>25){await(globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0)));lastYield=performance.now();}
     }
-    videoSource.close();audioSource?.close();check();await output.finalize();check();const blob=new Blob([target.buffer],{type:'video/mp4'});if(blob.size>MAX_VIDEO_BYTES)throw new Error('This file is too large. Choose HD 720p.');report(1);return blob;
-  }catch(error){if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}finally{
+    videoSource.close();audioSource?.close();check();await output.finalize();check();const blob=await sink.toBlob();if(blob.size>MAX_VIDEO_BYTES){await sink.discard();throw new Error('This file is too large. Choose HD 720p.');}report(1);return blob;
+  }catch(error){await sink?.discard();if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}finally{
     signal.removeEventListener('abort',abort);
     if(output&&output.state!=='finalized')await output.cancel().catch(()=>{});
     for(const state of states){await state.frames?.return().catch(()=>{});await state.buffers?.return().catch(()=>{});if(state.canvas)state.canvas.width=state.canvas.height=1;}
-    disposeInputs();paint?.dispose();
+    disposeInputs();paint?.dispose();if(canvas)canvas.width=canvas.height=1;
   }
 }
 
@@ -124,7 +188,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
   settings={...settings,renderSeconds:plan.seconds};
   if(!await canEncodeVideo('avc',{width:plan.width,height:plan.height}))return null;
   const schedule=timelineMediaSchedule(settings,sources),inputs=[],states=[];
-  let output,paint,videoSource,audioSource,canvas,disposed=false;
+  let output,paint,videoSource,audioSource,canvas,sink,disposed=false;
   const disposeInputs=()=>{if(disposed)return;disposed=true;for(const input of inputs)input.dispose();};
   const abort=()=>{if(output&&output.state!=='finalized')void output.cancel().catch(()=>{});disposeInputs();};
   const check=()=>{if(signal.aborted)throw new DOMException('Export canceled','AbortError');};
@@ -169,18 +233,20 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
     canvas=document.createElement('canvas');canvas.width=plan.width;canvas.height=plan.height;
     paint=createRenderer(canvas,{cacheScene:false});
     await Promise.all([loadTextFonts(settings),loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark)]);
-    const target=new BufferTarget();
-    output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target});
+    sink=await createMp4Sink();
+    output=new Output({format:sink.format,target:sink.target});
     videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});
-    output.addVideoTrack(videoSource,{frameRate:fps});
-    if(audioStates.length||music.length){audioSource=new AudioBufferSource({codec:'aac',quality:new Quality({bitrate:plan.audioBitsPerSecond||128000})});output.addAudioTrack(audioSource);}
+    output.addVideoTrack(videoSource,{frameRate:fps,...(sink.reserve?{maximumPacketCount:count+32}:{})});
+    if(audioStates.length||music.length){audioSource=new AudioBufferSource({codec:'aac',quality:new Quality({bitrate:plan.audioBitsPerSecond||128000})});output.addAudioTrack(audioSource,sink.reserve?{maximumPacketCount:Math.ceil(plan.seconds*48000/1024)+128}:undefined);}
+    const maxZoom=Math.max(1,...(settings.timeline?.cameras??[]).flatMap(c=>[c.zoom||1,...(c.keyframes??[]).map(k=>k.zoom||1)]));
     for(const state of states){
       function* times(){
         const first=Math.max(0,Math.ceil(state.start*fps-1e-7)),last=Math.min(count,Math.ceil(state.end*fps-1e-7));
         for(let frame=first;frame<last;frame++)yield Math.min(state.out-.000001,state.in+(frame/fps-state.start)*state.speed);
       }
       state.frames=new VideoSampleSink(state.track).samplesAtTimestamps(times());
-      state.canvas=document.createElement('canvas');state.canvas.width=state.source.width;state.canvas.height=state.source.height;
+      const surface=decodeSurfaceSize(state.source,plan,maxZoom);
+      state.canvas=document.createElement('canvas');state.canvas.width=surface.width;state.canvas.height=surface.height;
       state.context=state.canvas.getContext('2d');state.canvas.readyState=4;state.canvas.currentTime=state.in;
       state.canvas.duration=state.source.element?.duration??state.source.duration??state.out;
       state.media={...state.source,element:state.canvas};
@@ -257,8 +323,8 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
       if(performance.now()-lastYield>25){await(globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0)));lastYield=performance.now();}
     }
     videoSource.close();audioSource?.close();check();await output.finalize();check();
-    const blob=new Blob([target.buffer],{type:'video/mp4'});if(blob.size>MAX_VIDEO_BYTES)throw new Error('This file is too large. Choose HD 720p.');report(1);return blob;
-  }catch(error){if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}
+    const blob=await sink.toBlob();if(blob.size>MAX_VIDEO_BYTES){await sink.discard();throw new Error('This file is too large. Choose HD 720p.');}report(1);return blob;
+  }catch(error){await sink?.discard();if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}
   finally{
     signal.removeEventListener('abort',abort);
     if(output&&output.state!=='finalized')await output.cancel().catch(()=>{});
@@ -273,16 +339,16 @@ export async function effectVideo(settings,sources,photo,quality,signal,report){
   const plan=effectPlan(settings,quality);
   settings={...settings,renderSeconds:plan.seconds};
   if(!await canEncodeVideo('avc',{width:plan.width,height:plan.height}))return null;
-  let output,paint,videoSource;
+  let output,paint,videoSource,canvas,sink;
   const abort=()=>{if(output&&output.state!=='finalized')void output.cancel().catch(()=>{});};
   signal.addEventListener('abort',abort,{once:true});
   const check=()=>{if(signal.aborted)throw new DOMException('Export canceled','AbortError');};
   try{
     check();
-    const fps=plan.fps,count=Math.round(plan.seconds*fps),canvas=document.createElement('canvas');canvas.width=plan.width;canvas.height=plan.height;
+    const fps=plan.fps,count=Math.round(plan.seconds*fps);canvas=document.createElement('canvas');canvas.width=plan.width;canvas.height=plan.height;
     paint=createRenderer(canvas,{cacheScene:false});await Promise.all([loadTextFonts(settings),loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark)]);
-    const target=new BufferTarget();output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target});
-    videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});output.addVideoTrack(videoSource,{frameRate:fps});
+    sink=await createMp4Sink();output=new Output({format:sink.format,target:sink.target});
+    videoSource=new CanvasSource(canvas,{codec:'avc',quality:new Quality({bitrate:plan.videoBitsPerSecond}),latencyMode:'quality',bitrateMode:'constant',keyFrameInterval:2,contentHint:'detail'});output.addVideoTrack(videoSource,{frameRate:fps,...(sink.reserve?{maximumPacketCount:count+32}:{})});
     await output.start();let lastYield=performance.now();
     for(let i=0;i<count;i++){
       check();paint(settings,sources,photo,i/count);
@@ -291,11 +357,11 @@ export async function effectVideo(settings,sources,photo,quality,signal,report){
       if(performance.now()-lastYield>25){await(globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0)));lastYield=performance.now();}
     }
     videoSource.close();check();await output.finalize();check();
-    const blob=new Blob([target.buffer],{type:'video/mp4'});if(blob.size>MAX_VIDEO_BYTES)throw new Error('This file is too large. Choose HD 720p.');report(1);return blob;
-  }catch(error){if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}finally{
+    const blob=await sink.toBlob();if(blob.size>MAX_VIDEO_BYTES){await sink.discard();throw new Error('This file is too large. Choose HD 720p.');}report(1);return blob;
+  }catch(error){await sink?.discard();if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}finally{
     signal.removeEventListener('abort',abort);
     if(output&&output.state!=='finalized')await output.cancel().catch(()=>{});
-    paint?.dispose();
+    paint?.dispose();if(canvas)canvas.width=canvas.height=1;
   }
 }
 
