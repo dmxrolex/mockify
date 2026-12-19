@@ -1,4 +1,4 @@
-import {videoPlan,effectPlan,recordingInScene,MAX_VIDEO_BYTES,motionFps,setMotionFps} from './video-plan.js';
+import {maxVideoSeconds,videoPlan,effectPlan,recordingInScene,MAX_VIDEO_BYTES,motionFps,setMotionFps} from './video-plan.js';
 import {hapticSelection} from './haptics.js';
 import {playSound} from './sounds.js';
 import {sceneHasMotion,sceneUsesPremiumAngle} from './motion-effects.js';
@@ -28,7 +28,7 @@ export default function DownloadSheet({project,telegram,onClose,onAbandon,accoun
   const megabytes=value=>Math.max(1,Math.round(planFor(value).estimatedBytes/1024/1024));
   // Telegram bots can send up to ~50 MB: rule out sizes that cannot be delivered before the tap.
   const tooLarge=value=>moving&&planFor(value).estimatedBytes>MAX_VIDEO_BYTES;
-  const maxClip=value=>{const plan=planFor(value),seconds=Math.floor(plan.seconds*MAX_VIDEO_BYTES/plan.estimatedBytes);return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');};
+  const maxClip=value=>{const seconds=maxVideoSeconds(value);return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');};
   const nothingFits=tooLarge('standard')&&tooLarge('high');
   const pageIndices=exportPageIndices(project),totalPages=pageIndices.length;
   const bundle=totalPages>1;

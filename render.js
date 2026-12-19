@@ -677,12 +677,16 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
       width: Math.round(availableHeight * Math.min(3, Math.max(.2, media.width / media.height))),
       height: availableHeight, radius: 18, bezel: 0,
     };
-    // Preview only (exports draw at full size): a little above on-screen pixels, times any camera
+    // Preview: a little above on-screen pixels, times any camera
     // zoom, keeps video sharp while drawing ~4x fewer pixels per frame than the old 2.5x margin.
     const previewHeight=Math.max(width,height)*Math.max(settings._timelineScale??1,1)*(original.kind==='video'?Math.max(1.25,1+Math.abs(zoomLevel(settings.zoom))*.018):interactivePreview?1:2);
-    const textureScale=cacheScene?Math.min(1,previewHeight/shape.height):1;
-    const textureHeight=Math.round(shape.height*textureScale);
     const motionProgress=effectProgress(settings,progress,settings.renderSeconds),motion=motionProgress===null?motionAt({},0):motionAt(settings,motionProgress);
+    // Exports draw the phone at 1.25x its final size (times zoom and motion), not at the 2760 px
+    // artwork size: several times fewer pixels per frame, which keeps long videos within the
+    // memory and time budget of mid-range phones without visible softening.
+    const exportHeight=Math.max(width,height)*Math.max(settings._timelineScale??1,1)*Math.max(1.25,1+Math.abs(zoomLevel(settings.zoom))*.018)*Math.max(1,motion.scale);
+    const textureScale=Math.min(1,(cacheScene?previewHeight:exportHeight)/shape.height);
+    const textureHeight=Math.round(shape.height*textureScale);
     let size = (!flat&&settings.screenTurn?Math.min(width * .86 / shape.height, height * .79 / shape.width):Math.min(height * .86 / shape.height, width * .79 / shape.width)) * settings.scale / 100 * motion.scale;
     const still=flat?{yaw:0,pitch:0}:poseAngle(settings),yaw=still.yaw+(motion.yaw??0),pitch=still.pitch+(motion.pitch??0),solid=!flat&&art&&hasDepth(yaw,pitch);
     if(solid&&!phone3d)loadPhone3d().catch(()=>{});
@@ -725,8 +729,8 @@ export function createRenderer(canvas,{cacheScene=true}={}) {
     ctx.scale(size, size);
     const look=shadowParams(settings);
     if(look.strength&&look.style==='long')castShadow(ctx,projection,{width:projection.width,height:projection.height,reach:longShadowReach(look,Math.min(width,height))/size,angle:(look.angle+90)*Math.PI/180-roll*Math.PI/180,strength:look.strength,softness:look.softness,color:look.color,mirror:settings.imageFlip});
-    else if(!(cacheScene&&original.kind==='video'&&drawShadowSprite(ctx,look,projection,{width:projection.width,height:projection.height,flip:settings.imageFlip,
-      key:JSON.stringify([shape.width,shape.height,settings.device,!!art,flat,direction,solid?[Math.round(yaw*10),Math.round(pitch*10)]:0,frameArt?.naturalWidth,media.width,media.height])})))
+    else if(!(original.kind==='video'&&drawShadowSprite(ctx,look,projection,{width:projection.width,height:projection.height,flip:settings.imageFlip,
+      key:JSON.stringify([shape.width,shape.height,settings.device,!!art,flat,direction,solid?[Math.round(yaw*10),Math.round(pitch*10)]:0,frameArt?.naturalWidth,media.width,media.height,settings.fit])})))
       applyShadow(ctx,look,{width:projection.width,height:projection.height});
     if(settings.imageFlip)ctx.scale(-1,1);
     ctx.drawImage(projection, -projection.width / 2, -projection.height / 2);

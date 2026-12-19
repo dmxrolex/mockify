@@ -4,7 +4,7 @@ import {Input,ALL_FORMATS,BlobSource,Output,Mp4OutputFormat,BufferTarget,CanvasS
 import {createRenderer,loadWatermarkBadge} from './render.js';
 import {loadTextFonts} from './text-fonts.js';
 import {loadMarkAssets} from './watermark.js';
-import {recordingsInScene,recordingInScene,videoPlan,effectPlan,clipTime,MAX_VIDEO_BYTES,timelineMediaSchedule} from './video-plan.js';
+import {recordingsInScene,recordingInScene,videoPlan,effectPlan,clipTime,MAX_VIDEO_BYTES,timelineMediaSchedule,exportFps} from './video-plan.js';
 import {evaluateTimeline,timelineFor} from './timeline-model.js';
 
 export async function offlineVideo(settings,sources,photo,quality,signal,report){
@@ -26,7 +26,7 @@ export async function offlineVideo(settings,sources,photo,quality,signal,report)
       const input=new Input({formats:ALL_FORMATS,source:new BlobSource(clip.source.blob)});inputs.push(input);
       const track=await input.getPrimaryVideoTrack();if(!track||!await track.canDecode())return null;
       check();const metrics=await track.computeFrameRateMetrics({targetPacketCount:100});
-      if(clip.source===primary.source)fps=Number.isFinite(metrics.bestGuessFrameRate)&&metrics.bestGuessFrameRate>0?metrics.bestGuessFrameRate:30;
+      if(clip.source===primary.source)fps=exportFps(metrics.bestGuessFrameRate);
       const audio=await input.getPrimaryAudioTrack();if(audio&&!await audio.canDecode())return null;
       states.push({clip,input,track,audio});
     }
@@ -154,7 +154,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
       if(audio&&!await audio.canDecode())return null;
       states.push({...item,...file,audio});check();
     }
-    fps=Number.isFinite(fps)&&fps>0?fps:30;
+    fps=exportFps(fps);
     const audioStates=states.filter(state=>state.audio);
     // Music: each file is decoded once at the output rate; split clips share the decoded copy.
     const decoded=new Map(),music=[];
