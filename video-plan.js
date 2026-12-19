@@ -1,7 +1,7 @@
 import {keptVideoSegments,playableVideoSeconds,sourceTimeForElapsed} from './video-edits.js';
 import {timelineFor,timelineDuration,clipSpeed} from './timeline-model.js';
 import {effectLength} from './motion-effects.js';
-import {lowPower} from './perf-mode.js';
+import {lowPower,constrainedVideo} from './perf-mode.js';
 const dimensions={square:[1080,1080],story:[1080,1920],wide:[1920,1080],portrait:[1080,1350],appstore:[1320,2868]};
 // Long recordings lower the bitrate (down to minBitsPerSecond) so the file still fits the bot's
 // 50 MB upload limit, instead of refusing Full HD. Screen recordings stay clean at these floors.
@@ -11,9 +11,10 @@ const AUDIO_BITS=128_000,OVERHEAD=1.08,HEADROOM=.92;
 const fileBytes=(seconds,bits)=>Math.ceil(seconds*(bits+AUDIO_BITS)/8*OVERHEAD);
 // The longest recording each quality can send in one file.
 export function maxVideoSeconds(quality){const preset=videoPresets[quality]??videoPresets.high;return Math.floor(MAX_VIDEO_BYTES*8/((preset.minBitsPerSecond+AUDIO_BITS)*OVERHEAD));}
-// Exports follow the recording's frame rate, up to 60 fps (30 on low-power phones): 90/120 Hz
-// screen recordings would otherwise double or quadruple the frames to render.
-export function exportFps(rate){return Math.min(lowPower?30:60,Number.isFinite(rate)&&rate>0?rate:30);}
+// Exports follow the recording's frame rate, up to 60 fps (30 on low-power or constrained
+// Android WebView phones): 60/90/120 Hz screen recordings otherwise double or quadruple
+// MediaCodec surface pressure and render work on mid/budget Android chipsets.
+export function exportFps(rate){return Math.min(lowPower||constrainedVideo?30:60,Number.isFinite(rate)&&rate>0?rate:30);}
 // Effect videos from stills: 60 fps by default (slow phones start at 30). The choice is remembered.
 const MOTION_FPS_KEY='mockify.motionFps';
 export function motionFps(){

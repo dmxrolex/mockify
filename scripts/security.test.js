@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {d1} from './d1.js';
 import {isOwner} from '../promo-api.js';
 import {rateLimited} from '../worker.js';
-import {lowPowerDevice} from '../perf-mode.js';
+import {lowPowerDevice,constrainedVideoDevice} from '../perf-mode.js';
 
 test('owner: matched by username once, then pinned to that account id',async()=>{
   const env={DB:d1()};
@@ -29,4 +29,9 @@ test('low-power detection follows Telegram Android’s performance class',()=>{
   assert.equal(lowPowerDevice(ua('AVERAGE'),{deviceMemory:2}),false,'Telegram’s class wins');
   assert.equal(lowPowerDevice('Mozilla/5.0 (iPhone)',{deviceMemory:2}),true);
   assert.equal(lowPowerDevice('Mozilla/5.0 (iPhone)',{hardwareConcurrency:6}),false);
+  assert.equal(constrainedVideoDevice(ua('LOW'),{}),true);
+  assert.equal(constrainedVideoDevice(ua('AVERAGE'),{}),true,'mid-range Android WebView stays at 30 fps');
+  assert.equal(constrainedVideoDevice(ua('HIGH'),{}),false,'flagship Android keeps 60 fps');
+  assert.equal(constrainedVideoDevice('Mozilla/5.0 (Linux; Android 14; Pixel 6; wv) AppleWebKit/537.36',{}),true);
+  assert.equal(constrainedVideoDevice('Mozilla/5.0 (iPhone)',{hardwareConcurrency:6}),false);
 });
