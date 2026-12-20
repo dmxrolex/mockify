@@ -1,5 +1,8 @@
+import {stageFileToOpfs,releaseOpfsMedia} from './opfs-storage.js';
+
 export const sample = { kind: 'image', name: 'Alpine sample', example: true };
 export const MAX_IMPORT_BYTES = 100 * 1024 * 1024;
+const OPFS_STAGE_THRESHOLD = 2 * 1024 * 1024;
 
 export function isMedia(file) {
   if (!file) return false;
@@ -19,25 +22,31 @@ export function fromFile(file) {
 }
 
 // Android webviews (Telegram included) can revoke access to a picked file soon after the picker
-// closes; a later read at export then fails with NotReadableError. Copy picked files into memory
-// while access is still granted, so drafts and exports never touch the original file again.
+// closes; a later read at export then fails with NotReadableError. Large files (>2 MB, such as
+// screen recordings) are streamed in 2 MB slices onto OPFS flash storage via SyncAccessHandle so
+// they stay disk-backed (~0 MB renderer RAM) instead of pinning 60-100 MB in memory.
 async function ownBlob(blob) {
-  if (!(typeof File !== 'undefined' && blob instanceof File)) return blob;
-  return new Blob([await blob.arrayBuffer()], { type: blob.type });
+  if (!(typeof File !== 'undefined' && blob instanceof File)) return { blob, opfsName: null };
+  if (blob.size > OPFS_STAGE_THRESHOLD) {
+    const staged = await stageFileToOpfs(blob);
+    if (staged) return staged;
+  }
+  return { blob: new Blob([await blob.arrayBuffer()], { type: blob.type }), opfsName: null };
 }
 
 export async function loadMedia(info) {
   if (!info) return null;
   const { kind, name, example, bytes, type } = info;
   let blob = info.blob ?? (bytes ? new Blob([bytes], { type }) : undefined);
-  try { blob = await ownBlob(blob); }
+  let opfsName = null;
+  try { ({ blob, opfsName } = await ownBlob(blob)); }
   catch { throw new Error('This file could not be read. Please choose it again.'); }
   const url = blob ? URL.createObjectURL(blob) : new URL('./assets/alpine.webp', import.meta.url).href;
-  if (kind === 'audio') return loadAudio({ name, blob, url });
+  if (kind === 'audio') return loadAudio({ name, blob, opfsName, url });
   const element = kind === 'video' ? document.createElement('video') : new Image();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(fail, 20000);
-    const eventName = kind === 'video' ? 'loadeddata' : 'load';
+    const eventName = kind === 'video' ? 'loadedmetadata' : 'load';
     function cleanup() {
       clearTimeout(timer);
       element.removeEventListener(eventName, ready);
@@ -51,11 +60,11 @@ export async function loadMedia(info) {
         return;
       }
       cleanup();
-      const done = () => resolve({ kind, name, example, blob, element, width, height, url });
+      const done = () => resolve({ kind, name, example, blob, opfsName, element, width, height, url });
       if (kind !== 'video') { done(); return; }
       // Mobile webviews often leave a paused video's first frame undecoded, so the canvas drew
       // nothing until the person pressed play or moved the playhead. A tiny seek makes the
-      // browser decode and present that frame first.
+      // browser decode and present that frame first without eagerly buffering the whole file.
       let settled = false;
       const finish = () => { if (settled) return; settled = true; element.removeEventListener('seeked', finish); clearTimeout(wait); done(); };
       const wait = setTimeout(finish, 1500);
@@ -64,12 +73,12 @@ export async function loadMedia(info) {
     }
     function fail() {
       cleanup();
-      releaseMedia({ element, url, kind, blob });
+      releaseMedia({ element, url, kind, blob, opfsName });
       reject(new Error(kind === 'video' ? 'This browser could not open the recording. Try an H.264 MP4 or WebM.' : 'This browser could not open the image. Try PNG, JPEG, or WebP.'));
     }
     if (kind === 'video') {
       element.playsInline = true;
-      element.preload = 'auto';
+      element.preload = 'metadata';
       element.muted = true;
     }
     element.addEventListener(eventName, ready, { once: true });
@@ -80,18 +89,19 @@ export async function loadMedia(info) {
 }
 
 // Music: only its length is needed up front; playback and export read the file itself.
-function loadAudio({ name, blob, url }) {
+function loadAudio({ name, blob, opfsName, url }) {
   const element = new Audio();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(fail, 20000);
     function done() {
       clearTimeout(timer);
       if (!Number.isFinite(element.duration) || element.duration <= 0) { fail(); return; }
-      resolve({ kind: 'audio', name, blob, element, url, duration: element.duration, width: 0, height: 0 });
+      resolve({ kind: 'audio', name, blob, opfsName, element, url, duration: element.duration, width: 0, height: 0 });
     }
     function fail() {
       clearTimeout(timer);
       if (blob) URL.revokeObjectURL(url);
+      if (opfsName) releaseOpfsMedia(opfsName);
       reject(new Error('This browser could not open the audio. Try an MP3, M4A or WAV file.'));
     }
     element.preload = 'metadata';
@@ -110,6 +120,7 @@ export function releaseMedia(media) {
     media.element.load();
   }
   if (media.blob) URL.revokeObjectURL(media.url);
+  if (media.opfsName) releaseOpfsMedia(media.opfsName);
 }
 
 export function mediaInfo(media) {

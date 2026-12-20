@@ -8,9 +8,11 @@ import {recordingsInScene,recordingInScene,videoPlan,effectPlan,clipTime,MAX_VID
 import {evaluateTimeline,timelineFor} from './timeline-model.js';
 import {releaseScrubCaches} from './scrub-frames.js';
 import {isAndroid} from './perf-mode.js';
+import {openOpfsExportWriter} from './opfs-storage.js';
 
 const OPFS_PREFIX='mockify-export-';
 const BLOB_BLOCK=1024*1024;
+const blobSourceOptions=()=>isAndroid?{maxCacheSize:2*1024*1024}:undefined;
 
 // Android MediaCodec (especially MediaTek Helio / Mali drivers in Android WebView) stalls or
 // crashes with Aw, Snap! under latencyMode:'quality' + CBR. Use single-pass VBR on Android.
@@ -70,9 +72,21 @@ export function createChunkedBlobSink(){
   };
 }
 
-// Stream encoded MP4 chunks to OPFS when supported, or to the chunked Blob sink (which works
-// in Android WebView & iOS WebView where createWritable() is unavailable).
+// Stream encoded MP4 chunks directly to OPFS flash storage via SyncAccessHandle Worker
+// (supported in Android WebView 109+ & iOS WebView 15.2+), falling back to main-thread
+// createWritable() or a 1 MB chunked Blob sink when OPFS is unavailable.
 async function createMp4Sink(){
+  const workerSink=await openOpfsExportWriter();
+  if(workerSink){
+    return {
+      reserve:true,
+      kind:'opfs-worker',
+      format:new Mp4OutputFormat({fastStart:'reserve'}),
+      target:new StreamTarget(workerSink.stream,{chunked:true,chunkSize:BLOB_BLOCK}),
+      toBlob:workerSink.toBlob,
+      discard:workerSink.discard,
+    };
+  }
   try{
     const root=await navigator.storage?.getDirectory?.();
     if(root&&typeof root.getFileHandle==='function'){
@@ -94,6 +108,7 @@ async function createMp4Sink(){
         });
         return {
           reserve:true,
+          kind:'opfs-writable',
           format:new Mp4OutputFormat({fastStart:'reserve'}),
           target:new StreamTarget(stream,{chunked:true,chunkSize:2*1024*1024}),
           async toBlob(){return new Blob([await handle.getFile()],{type:'video/mp4'});},
@@ -137,7 +152,7 @@ export async function offlineVideo(settings,sources,photo,quality,signal,report)
     check();if(plan.estimatedBytes>MAX_VIDEO_BYTES)throw new Error(quality==='high'?'Choose HD 720p for this recording.':'This recording is too long to send in one file.');
     let fps=30;
     for(const clip of recordingsInScene(settings,sources)){
-      const input=new Input({formats:ALL_FORMATS,source:new BlobSource(clip.source.blob)});inputs.push(input);
+      const input=new Input({formats:ALL_FORMATS,source:new BlobSource(clip.source.blob,blobSourceOptions())});inputs.push(input);
       const track=await input.getPrimaryVideoTrack();if(!track||!await track.canDecode())return null;
       check();const metrics=await track.computeFrameRateMetrics({targetPacketCount:100});
       if(clip.source===primary.source)fps=exportFps(metrics.bestGuessFrameRate);
@@ -257,7 +272,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
       if(item.source.kind!=='video')continue;
       let file=files.get(item.source.blob??item.source);
       if(!file){
-        const input=new Input({formats:ALL_FORMATS,source:new BlobSource(item.source.blob)});inputs.push(input);
+        const input=new Input({formats:ALL_FORMATS,source:new BlobSource(item.source.blob,blobSourceOptions())});inputs.push(input);
         const track=await input.getPrimaryVideoTrack();if(!track||!await track.canDecode())return null;
         const audio=await input.getPrimaryAudioTrack();
         file={input,track,audio};files.set(item.source.blob??item.source,file);
