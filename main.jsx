@@ -312,7 +312,7 @@ function FrameCanvas({ settings, source = blank, photo, ready, thumbnail = false
   useLayoutEffect(queuePaint,[settings,source,photo,ready,time,scale,width,height,interactive]);
   useEffect(()=>{
     let alive=true;
-    Promise.allSettled([loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark),loadTextFonts(settings)]).then(()=>{if(alive)queuePaint();});
+    Promise.allSettled([loadWatermarkBadge(settings.watermarkBadge),loadMarkAssets(settings.mark),loadTextFonts(settings),sceneUsesDepthEffect(settings)?loadPhone3d():null]).then(()=>{if(alive)queuePaint();});
     return ()=>{alive=false;};
   },[settings]);
   return <canvas ref={canvas} width={Math.round(width * scale)} height={Math.round(height * scale)} aria-hidden={thumbnail ? true : undefined} role={thumbnail ? undefined : 'img'} aria-label={thumbnail ? undefined : 'Mockup preview'}/>;

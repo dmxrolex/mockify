@@ -25,7 +25,10 @@ import {hasDepth,projectArtPoint,projectedBounds,unprojectViewPoint,VIEW_WIDTH,V
 // approximated with the 2D perspective so previews never stall.
 let phone3d=null,phone3dLoading=null;
 export function loadPhone3d(){
-  phone3dLoading??=import('./phone-3d.js').then(module=>(phone3d=module)).catch(error=>{phone3dLoading=null;throw error;});
+  phone3dLoading??=import('./phone-3d.js').then(async module=>{
+    await module.preloadPhone3d?.();
+    return (phone3d=module);
+  }).catch(error=>{phone3dLoading=null;throw error;});
   return phone3dLoading;
 }
 
