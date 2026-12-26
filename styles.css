@@ -210,6 +210,9 @@ dialog::backdrop { background: #0000008c; overflow: hidden; overscroll-behavior:
 .dialog-actions { justify-content: end; margin-block-start: .7rem; }
 dialog progress { inline-size: 100%; }
 .toast { position: absolute; z-index: 2; inset: auto 1rem calc(5.4rem + var(--safe-bottom)); justify-self: center; padding: .6rem 1rem; background: var(--glass-fill), var(--glass-float); color: #fff; box-shadow: var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-radius: 2rem; animation: toast-in .4s var(--spring) both; font-size: .82rem; font-weight: 650; text-align: center; pointer-events: none; }
+.toast button { pointer-events: auto; min-height: 44px; min-width: 44px; padding: 0 .6rem; color: #8acaff; font-weight: 700; }
+.toast button:active { opacity: .65; }
+.toast button:focus-visible { outline: 2px solid currentColor; }
 .toast:empty { display: none; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(.6rem) scale(.92); } }
 .is-editor .toast { inset-block-end: calc(.6rem + var(--safe-bottom)); }

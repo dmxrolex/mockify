@@ -14,10 +14,21 @@ export function isAudio(file) {
   return /^audio\//.test(file.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(file.name);
 }
 
+export class VideoSizeError extends Error {
+  constructor() { super('Video exceeds 100 MB. Try the original from Files.'); }
+}
+
 export function fromFile(file) {
-  if (file.size > MAX_IMPORT_BYTES) throw new Error('Each file must be 100 MB or smaller.');
+  const video = /^video\//.test(file.type) || /\.(mp4|m4v|mov|webm|ogv)$/i.test(file.name);
+  if (file.size > MAX_IMPORT_BYTES) {
+    // Keep one extra byte so an oversized recording can never be silently truncated.
+    if (!video) throw new Error('Each file must be 100 MB or smaller.');
+    const copy = file.slice(0, MAX_IMPORT_BYTES + 1, file.type);
+    if (copy.size > MAX_IMPORT_BYTES) throw new VideoSizeError();
+    file = new File([copy], file.name, { type: file.type });
+  }
   if (isAudio(file) && !/^video\//.test(file.type)) return { kind: 'audio', blob: file, name: file.name };
-  const kind = file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|ogv)$/i.test(file.name) ? 'video' : 'image';
+  const kind = video ? 'video' : 'image';
   return { kind, blob: file, name: file.name };
 }
 
