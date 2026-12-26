@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {videoPlan,maxVideoSeconds,exportFps,MAX_VIDEO_BYTES,videoPresets} from '../video-plan.js';
+import {videoPlan,exportFps,BOT_ATTACHMENT_BYTES,videoPresets} from '../video-plan.js';
 
 const clip=seconds=>({settings:{ratio:'story'},source:{kind:'video',duration:seconds}});
 const plan=(seconds,quality)=>{const {settings,source}=clip(seconds);return videoPlan(settings,source,quality);};
@@ -12,13 +12,15 @@ test('a 1:26 clip fits Full HD by lowering the bitrate, with headroom under the 
   const p=plan(86,'high');
   assert.equal(p.width,1080);assert.equal(p.height,1920);
   assert.ok(p.videoBitsPerSecond<videoPresets.high.videoBitsPerSecond&&p.videoBitsPerSecond>=videoPresets.high.minBitsPerSecond);
-  assert.ok(p.estimatedBytes<=MAX_VIDEO_BYTES*.93);
+  assert.ok(p.estimatedBytes<=BOT_ATTACHMENT_BYTES*.93);
 });
-test('beyond the floor the clip is reported too large, and the limit matches maxVideoSeconds',()=>{
-  const limit=maxVideoSeconds('high');
-  assert.ok(plan(limit,'high').estimatedBytes<=MAX_VIDEO_BYTES);
-  assert.ok(plan(limit+2,'high').estimatedBytes>MAX_VIDEO_BYTES);
-  assert.ok(maxVideoSeconds('standard')>limit);
+test('long edits retain their selected resolution and can exceed 100 MB',()=>{
+  for(const quality of ['standard','high']){
+    const p=plan(240,quality);
+    assert.ok(p.estimatedBytes>100*1024*1024);
+    assert.equal(p.videoBitsPerSecond,videoPresets[quality].videoBitsPerSecond);
+    assert.equal(p.seconds,240);
+  }
 });
 test('export frame rate is capped at 60 and defaults to 30',()=>{
   assert.equal(exportFps(120),60);assert.equal(exportFps(30),30);assert.equal(exportFps(NaN),30);assert.equal(exportFps(0),30);

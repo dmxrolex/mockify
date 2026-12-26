@@ -3,14 +3,13 @@ import {timelineFor,timelineDuration,clipSpeed} from './timeline-model.js';
 import {effectLength} from './motion-effects.js';
 import {lowPower,constrainedVideo} from './perf-mode.js';
 const dimensions={square:[1080,1080],story:[1080,1920],wide:[1920,1080],portrait:[1080,1350],appstore:[1320,2868]};
-// Long recordings lower the bitrate (down to minBitsPerSecond) so the file still fits the bot's
-// 50 MB upload limit, instead of refusing Full HD. Screen recordings stay clean at these floors.
+// Keep short clips chat-friendly. Longer edits use the full preset for device saving.
 export const videoPresets={standard:{shortEdge:720,videoBitsPerSecond:4_000_000,minBitsPerSecond:2_000_000},high:{shortEdge:1080,videoBitsPerSecond:8_000_000,minBitsPerSecond:3_500_000}};
-export const MAX_VIDEO_BYTES=48_000_000;
+export const BOT_ATTACHMENT_BYTES=48_000_000;
 const AUDIO_BITS=128_000,OVERHEAD=1.08,HEADROOM=.92;
 const fileBytes=(seconds,bits)=>Math.ceil(seconds*(bits+AUDIO_BITS)/8*OVERHEAD);
-// The longest recording each quality can send in one file.
-export function maxVideoSeconds(quality){const preset=videoPresets[quality]??videoPresets.high;return Math.floor(MAX_VIDEO_BYTES*8/((preset.minBitsPerSecond+AUDIO_BITS)*OVERHEAD));}
+// Threshold for switching from a chat attachment to a device download.
+function maxChatSeconds(quality){const preset=videoPresets[quality]??videoPresets.high;return Math.floor(BOT_ATTACHMENT_BYTES*8/((preset.minBitsPerSecond+AUDIO_BITS)*OVERHEAD));}
 // Exports follow the recording's frame rate, up to 60 fps (30 on low-power or constrained
 // Android WebView phones): 60/90/120 Hz screen recordings otherwise double or quadruple
 // MediaCodec surface pressure and render work on mid/budget Android chipsets.
@@ -39,7 +38,7 @@ export function timelineMediaSchedule(settings,source){
 export function videoPlan(settings,source,quality='high',sources=source){
   const preset=videoPresets[quality]??videoPresets.high,[width,height]=dimensions[settings.ratio]??dimensions.square,scale=preset.shortEdge/Math.min(width,height);
   const timeline=timelineFor(settings,sources),duration=source?.element?.duration??source?.duration??0,seconds=timeline?timelineDuration(timeline):playableVideoSeconds(keptVideoSegments(settings,duration));
-  const fit=Math.floor(MAX_VIDEO_BYTES*HEADROOM*8/OVERHEAD/Math.max(seconds,1e-6)-AUDIO_BITS),bits=Math.max(preset.minBitsPerSecond,Math.min(preset.videoBitsPerSecond,fit));
+  const fit=Math.floor(BOT_ATTACHMENT_BYTES*HEADROOM*8/OVERHEAD/Math.max(seconds,1e-6)-AUDIO_BITS),bits=seconds>maxChatSeconds(quality)?preset.videoBitsPerSecond:Math.max(preset.minBitsPerSecond,Math.min(preset.videoBitsPerSecond,fit));
   return {width:Math.round(width*scale/2)*2,height:Math.round(height*scale/2)*2,fps:source?.frameRate??null,videoBitsPerSecond:bits,audioBitsPerSecond:AUDIO_BITS,seconds,estimatedBytes:fileBytes(seconds,bits)};
 }
 export function recordingsInScene(settings,source){const sources=Array.isArray(source)?source:[source],seen=new Set();return sources.flatMap((item,index)=>{if(item?.kind!=='video'||seen.has(item))return [];seen.add(item);const object=settings.pageObjects?.find(object=>object.index===index);return [{source:item,index,settings:object?{...settings,...object.pose}:settings,object}];});}

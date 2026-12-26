@@ -21,7 +21,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useId, useRef, useState
 import { createRoot } from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import { backdrops, mediaMapping, pageObjectGeometry, createRenderer, defaults, detectPhone, finishes, loadDeviceArt, loadPhone3d, loadWatermarkBadge, ratios, suggestDevice, templates, zoomLevel } from './render.js';
-import { drafts, fromFile, isAudio, isMedia, loadMedia, releaseMedia, setDraftOwner } from './media.js';
+import { drafts, VideoSizeError, fromFile, isAudio, isMedia, loadMedia, releaseMedia, setDraftOwner } from './media.js';
 import {useDrafts} from './use-drafts.js';
 import { authenticateTelegram, connectTelegram } from './telegram.js';
 import {dismissBackdrop} from './dialog-dismiss.js';
@@ -1200,6 +1200,7 @@ function App({initialTelegram=null,initialProfile=null}) {
   useEffect(() => () => { for (const media of mediaInUse.current) releaseMedia(media); }, []);
 
   function pickSource(intent, kind = 'any') {
+    setMessage('');
     uploadIntent.current = intent;
     input.current.multiple = intent !== 'replace' && kind !== 'video';
     input.current.accept = kind === 'image' ? 'image/*' : kind === 'video' ? 'video/*' : 'image/*,video/*';
@@ -1211,7 +1212,21 @@ function App({initialTelegram=null,initialProfile=null}) {
     if (!files.every(isMedia)) { notify('Choose a screenshot or video'); return; }
     let entries;
     try { entries = files.map(fromFile); }
-    catch (error) { notify(error.message); return; }
+    catch (error) {
+      if (!(error instanceof VideoSizeError)) { notify(t(error.message)); return; }
+      // An unrestricted picker lets Android offer the original document instead of a converted gallery copy.
+      clearTimeout(feedTimer.current);
+      setMessage(<>{t(error.message)} <button type="button" onClick={()=>{
+        setMessage('');
+        uploadIntent.current = intent;
+        input.current.multiple = false;
+        input.current.removeAttribute('accept');
+        input.current.click();
+      }}>{t('Choose file')}</button></>);
+      feedTimer.current = setTimeout(() => setMessage(''), 12000);
+      return;
+    }
+    if (intent === 'replace-video' && entries[0].kind !== 'video') { notify(t('Choose a video')); return; }
     if (entries.some(entry=>entry.kind==='video') && entries.length>1) { notify('Open one recording at a time'); return; }
     const token=++request.current;
     ++photoRequest.current;

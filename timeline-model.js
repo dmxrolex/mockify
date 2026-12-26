@@ -84,25 +84,35 @@ export function cameraFrames(block,owner){
 }
 
 export function evaluateTimeline(settings,sources,time){
-  const timeline=timelineFor(settings,sources);if(!timeline)return {duration:0,entries:[],settings};
-  const duration=timelineDuration(timeline),t=Math.max(0,Math.min(Math.max(0,duration-1e-7),Number(time)||0));
+  return createTimelineEvaluator(settings,sources)(time);
+}
+
+// Export uses one immutable edit snapshot for every frame.
+export function createTimelineEvaluator(settings,sources){
+  const timeline=timelineFor(settings,sources);
+  if(!timeline)return ()=>({duration:0,entries:[],settings});
+  const duration=timelineDuration(timeline),placed=placedClips(timeline);
+  const owners=new Map([...timeline.overlays,...placed].map(clip=>[clip.id,clip]));
   const media=Array.isArray(sources)?sources:[sources],objects=settings.pageObjects??[],byId=new Map(objects.map(o=>[o.id,o]));
-  const main=placedClips(timeline).find(c=>t>=c.start&&t<c.end);
-  const visible=[...(main?[main]:[]),...timeline.overlays.filter(c=>t>=c.start&&t<c.start+span(c))];
-  const entries=visible.flatMap(clip=>{const object=byId.get(clip.objectId),source=media[object?.index];return object&&source&&!object.pose.hideDevice?[{id:clip.id,objectId:object.id,index:object.index,sourceTime:toSourceTime(clip,t),speed:clipSpeed(clip),volume:clip.volume??(clip.id===main?.id?1:0),source,clip}]:[];});
-  const activeIds=new Set(visible.map(c=>c.objectId)),activeClips=new Map(entries.map(e=>[e.clip.id,e]));
-  const gestures=timeline.gestures.flatMap(moment=>{const owner=activeClips.get(moment.clipId);return owner&&moment.time>=owner.clip.in&&moment.time<owner.clip.out?[{objectId:owner.objectId,moment,time:owner.sourceTime}]:[];});
-  const cameras=[],legacy=[],cameraByObject=new Map();
-  const legacyGroups=new Map();
-  for(const block of timeline.cameras){const original=timelineOwner(timeline,block.clipId),owner=activeClips.get(block.clipId)??(block.legacy?entries.find(e=>e.objectId===original?.objectId):null);if(!owner)continue;if(block.legacy){const group=legacyGroups.get(owner.objectId)??{owner,moments:[]};group.moments.push(block.legacyMoment);legacyGroups.set(owner.objectId,group);continue;}const camera=cameraValue(block,owner.sourceTime);if(camera&&(!cameraByObject.has(owner.objectId)||block.time>=cameraByObject.get(owner.objectId).start))cameraByObject.set(owner.objectId,{objectId:owner.objectId,start:block.time,composition:block.composition,...camera});}
-  for(const camera of cameraByObject.values()){
-    if(camera.zoom>1.00001)(camera.composition?legacy:cameras).push(camera);
-  }
-  for(const {owner,moments} of legacyGroups.values()){const camera=cameraAt(moments,owner.sourceTime);if(camera.zoom>1.00001)legacy.push({objectId:owner.objectId,...camera});}
-  const resolved={...settings,timeline:null,showcase:null,_timelineEvaluated:true,_timelineTime:t,_timelineCameras:cameras,_timelineLegacyCameras:legacy,_timelineGestures:gestures,
-    pageObjects:objects.filter(o=>activeIds.has(o.id)).map(o=>{const entry=entries.find(e=>e.objectId===o.id);return entry?.clip.pose?{...o,pose:{...o.pose,...entry.clip.pose}}:o;}),
-    layers:(settings.layers??[]).filter(l=>activeIds.has(l.id))};
-  return {duration,main,entries,settings:resolved};
+  return time=>{
+    const t=Math.max(0,Math.min(Math.max(0,duration-1e-7),Number(time)||0));
+    const main=placed.find(c=>t>=c.start&&t<c.end);
+    const visible=[...(main?[main]:[]),...timeline.overlays.filter(c=>t>=c.start&&t<c.start+span(c))];
+    const entries=visible.flatMap(clip=>{const object=byId.get(clip.objectId),source=media[object?.index];return object&&source&&!object.pose.hideDevice?[{id:clip.id,objectId:object.id,index:object.index,sourceTime:toSourceTime(clip,t),speed:clipSpeed(clip),volume:clip.volume??(clip.id===main?.id?1:0),source,clip}]:[];});
+    const activeIds=new Set(visible.map(c=>c.objectId)),activeClips=new Map(entries.map(e=>[e.clip.id,e]));
+    const gestures=timeline.gestures.flatMap(moment=>{const owner=activeClips.get(moment.clipId);return owner&&moment.time>=owner.clip.in&&moment.time<owner.clip.out?[{objectId:owner.objectId,moment,time:owner.sourceTime}]:[];});
+    const cameras=[],legacy=[],cameraByObject=new Map();
+    const legacyGroups=new Map();
+    for(const block of timeline.cameras){const original=owners.get(block.clipId),owner=activeClips.get(block.clipId)??(block.legacy?entries.find(e=>e.objectId===original?.objectId):null);if(!owner)continue;if(block.legacy){const group=legacyGroups.get(owner.objectId)??{owner,moments:[]};group.moments.push(block.legacyMoment);legacyGroups.set(owner.objectId,group);continue;}const camera=cameraValue(block,owner.sourceTime);if(camera&&(!cameraByObject.has(owner.objectId)||block.time>=cameraByObject.get(owner.objectId).start))cameraByObject.set(owner.objectId,{objectId:owner.objectId,start:block.time,composition:block.composition,...camera});}
+    for(const camera of cameraByObject.values()){
+      if(camera.zoom>1.00001)(camera.composition?legacy:cameras).push(camera);
+    }
+    for(const {owner,moments} of legacyGroups.values()){const camera=cameraAt(moments,owner.sourceTime);if(camera.zoom>1.00001)legacy.push({objectId:owner.objectId,...camera});}
+    const resolved={...settings,timeline:null,showcase:null,_timelineEvaluated:true,_timelineTime:t,_timelineCameras:cameras,_timelineLegacyCameras:legacy,_timelineGestures:gestures,
+      pageObjects:objects.filter(o=>activeIds.has(o.id)).map(o=>{const entry=entries.find(e=>e.objectId===o.id);return entry?.clip.pose?{...o,pose:{...o.pose,...entry.clip.pose}}:o;}),
+      layers:(settings.layers??[]).filter(l=>activeIds.has(l.id))};
+    return {duration,main,entries,settings:resolved};
+  };
 }
 
 export function updateTimeline(timeline,type,id,changes){

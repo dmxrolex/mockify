@@ -107,6 +107,13 @@ export async function verifyTelegram(initData, botId, publicKey = telegramPublic
 }
 
 async function accountFor(env,id){await ensureSchema(env);return accountFromRow(await env.DB.prepare('SELECT credits, welcome_claimed_at, subscription_expires_at, discount_percent, discount_scope, discount_until, discount_code FROM users WHERE id=?').bind(id).first());}
+// Skip the balance trigger on retries, even when the first debit used the last credit.
+export async function chargeLocalVideo(db,userId,exportId,quality,account){
+  const id='local:'+exportId,amount=exportCreditCost('video',quality,premiumActive(account));
+  await db.prepare(`INSERT INTO export_charges (id,user_id,amount,status,created_at)
+    SELECT ?,?,?,'complete',? WHERE NOT EXISTS (SELECT 1 FROM export_charges WHERE id=? AND user_id=?)`)
+    .bind(id,userId,amount,Date.now(),id,userId).run();
+}
 async function refundExport(env,id,userId){await env.DB.prepare("DELETE FROM export_charges WHERE id=? AND user_id=? AND status='held'").bind(id,userId).run();}
 export default {
   async fetch(request, env) {
@@ -210,10 +217,10 @@ export default {
       try{const result=await looksRequest(env,user,await accountFor(env,user.id),body);return json(result.body,result.status);}
       catch{return json({error:'Looks are unavailable right now. Please retry.'},503);}
     }
-    if (url.pathname === '/api/exports/telegram') {
+    if (['/api/exports/telegram','/api/exports/local'].includes(url.pathname)) {
       if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
       if (request.headers.get('Origin') !== url.origin) return json({ error: 'Origin rejected' }, 403);
-      if (!env.TELEGRAM_BOT_TOKEN) return json({ error: 'Download delivery is unavailable.' }, 503);
+      if (url.pathname==='/api/exports/telegram'&&!env.TELEGRAM_BOT_TOKEN) return json({ error: 'Download delivery is unavailable.' }, 503);
       let user;
       try { user = await verifyTelegram(request.headers.get('X-Telegram-Init-Data'), env.TELEGRAM_BOT_ID); }
       catch { return json({ error: 'Reopen the app in Telegram to download.' }, 401); }
@@ -221,6 +228,15 @@ export default {
       if(!['standard','high'].includes(quality))return json({error:'Invalid quality'},400);
       const id = request.headers.get('X-Export-ID');
       if (!/^[a-zA-Z0-9-]{16,80}$/.test(id ?? '')) return json({ error: 'Invalid export identifier' }, 400);
+      if(url.pathname==='/api/exports/local'){
+        const account=await accountFor(env,user.id);
+        try{await chargeLocalVideo(env.DB,user.id,id,quality,account);}
+        catch(error){
+          const insufficient=String(error.message).includes('insufficient_credits');
+          return json({error:insufficient?'Not enough stars.':'Could not confirm export. Please retry.',account:await accountFor(env,user.id)},insufficient?402:503);
+        }
+        return json({account:await accountFor(env,user.id)});
+      }
       const maxBytes = 49 * 1024 * 1024;
       if (Number(request.headers.get('Content-Length')) > maxBytes + 16384) return json({ error: 'This file is too large. Choose the smaller size.' }, 413);
       let file;
