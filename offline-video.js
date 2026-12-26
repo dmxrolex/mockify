@@ -4,8 +4,8 @@ import {Input,ALL_FORMATS,BlobSource,Output,Mp4OutputFormat,BufferTarget,StreamT
 import {createRenderer,loadWatermarkBadge} from './render.js';
 import {loadTextFonts} from './text-fonts.js';
 import {loadMarkAssets} from './watermark.js';
-import {recordingsInScene,recordingInScene,videoPlan,effectPlan,clipTime,MAX_VIDEO_BYTES,timelineMediaSchedule,exportFps} from './video-plan.js';
-import {evaluateTimeline,timelineFor} from './timeline-model.js';
+import {recordingsInScene,recordingInScene,videoPlan,effectPlan,clipTime,timelineMediaSchedule,exportFps} from './video-plan.js';
+import {createTimelineEvaluator,timelineFor} from './timeline-model.js';
 import {releaseScrubCaches} from './scrub-frames.js';
 import {isAndroid} from './perf-mode.js';
 import {openOpfsExportWriter} from './opfs-storage.js';
@@ -149,7 +149,7 @@ export async function offlineVideo(settings,sources,photo,quality,signal,report)
   signal.addEventListener('abort',abort,{once:true});
   const check=()=>{if(signal.aborted)throw new DOMException('Export canceled','AbortError');};
   try{
-    check();if(plan.estimatedBytes>MAX_VIDEO_BYTES)throw new Error(quality==='high'?'Choose HD 720p for this recording.':'This recording is too long to send in one file.');
+    check();
     let fps=30;
     for(const clip of recordingsInScene(settings,sources)){
       const input=new Input({formats:ALL_FORMATS,source:new BlobSource(clip.source.blob,blobSourceOptions())});inputs.push(input);
@@ -230,14 +230,14 @@ export async function offlineVideo(settings,sources,photo,quality,signal,report)
       }
     }
     const sourceMap=new Map(states.map(state=>[state.clip.source,state.media]));
+    const media=Array.isArray(sources)?sources.map(source=>sourceMap.get(source)??source):sourceMap.get(sources)??sources;
     for(let i=0;i<count;i++){
       check();for(const state of states){const next=await state.frames.next(),sample=next.value;if(!sample)throw new Error('A video frame could not be decoded.');try{state.canvas.currentTime=clipTime(state.clip,i/fps,state.segments);state.context.clearRect(0,0,state.canvas.width,state.canvas.height);sample.draw(state.context,0,0,state.canvas.width,state.canvas.height);}finally{sample.close();}}
-      const media=Array.isArray(sources)?sources.map(source=>sourceMap.get(source)??source):sourceMap.get(sources)??sources;
       paint(settings,media,photo,(i/fps)/plan.seconds);if(settings.background==='transparent'){const ctx=canvas.getContext('2d');ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.globalCompositeOperation='source-over';}
       await videoSource.add(i/fps,Math.min(1/fps,plan.seconds-i/fps));await writeAudio(Math.min(plan.seconds,(i+1)/fps));report(.95*(i+1)/count);
       if(performance.now()-lastYield>25){await(globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0)));lastYield=performance.now();}
     }
-    videoSource.close();audioSource?.close();check();await output.finalize();check();const blob=await sink.toBlob();if(blob.size>MAX_VIDEO_BYTES){await sink.discard();throw new Error('This file is too large. Choose HD 720p.');}report(1);return blob;
+    videoSource.close();audioSource?.close();check();await output.finalize();check();const blob=await sink.toBlob();report(1);return blob;
   }catch(error){await sink?.discard();if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}finally{
     signal.removeEventListener('abort',abort);
     if(output&&output.state!=='finalized')await output.cancel().catch(()=>{});
@@ -263,7 +263,6 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
   signal.addEventListener('abort',abort,{once:true});
   try{
     check();
-    if(plan.estimatedBytes>MAX_VIDEO_BYTES)throw new Error(quality==='high'?'Choose HD 720p for this recording.':'This recording is too long to send in one file.');
     let fps=primary.source.frameRate??30,foundPrimary=false;
     // Decode each uploaded file once for metadata; per-instance sinks below
     // still provide independent frame positions for simultaneous overlays.
@@ -372,8 +371,9 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
         await audioSource.add(mixed);audioSample+=length;
       }
     }
+    const evaluateFrame=createTimelineEvaluator(settings,sources);
     for(let frame=0;frame<count;frame++){
-      check();const time=frame/fps,resolved=evaluateTimeline(settings,sources,time),media=Array.isArray(sources)?[...sources]:[sources];
+      check();const time=frame/fps,resolved=evaluateFrame(time),media=Array.isArray(sources)?[...sources]:[sources];
       const replacements=new Map();
       for(const entry of resolved.entries){
         if(entry.source?.kind!=='video')continue;
@@ -391,7 +391,7 @@ async function offlineTimelineVideo(settings,sources,photo,quality,signal,report
       if(performance.now()-lastYield>25){await(globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0)));lastYield=performance.now();}
     }
     videoSource.close();audioSource?.close();check();await output.finalize();check();
-    const blob=await sink.toBlob();if(blob.size>MAX_VIDEO_BYTES){await sink.discard();throw new Error('This file is too large. Choose HD 720p.');}report(1);return blob;
+    const blob=await sink.toBlob();report(1);return blob;
   }catch(error){await sink?.discard();if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}
   finally{
     signal.removeEventListener('abort',abort);
@@ -425,7 +425,7 @@ export async function effectVideo(settings,sources,photo,quality,signal,report){
       if(performance.now()-lastYield>25){await(globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0)));lastYield=performance.now();}
     }
     videoSource.close();check();await output.finalize();check();
-    const blob=await sink.toBlob();if(blob.size>MAX_VIDEO_BYTES){await sink.discard();throw new Error('This file is too large. Choose HD 720p.');}report(1);return blob;
+    const blob=await sink.toBlob();report(1);return blob;
   }catch(error){await sink?.discard();if(signal.aborted)throw new DOMException('Export canceled','AbortError');throw error;}finally{
     signal.removeEventListener('abort',abort);
     if(output&&output.state!=='finalized')await output.cancel().catch(()=>{});

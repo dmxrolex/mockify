@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {timelineFor,timelineDuration,placedClips,evaluateTimeline,splitTimelineClip,removeTimelineItem,updateTimeline,cameraValue} from '../timeline-model.js';
+import {timelineFor,timelineDuration,placedClips,evaluateTimeline,createTimelineEvaluator,splitTimelineClip,removeTimelineItem,updateTimeline,cameraValue} from '../timeline-model.js';
 const media=(name,duration=8)=>({name,kind:'video',width:600,height:400,element:{duration},blob:{size:100}});
 const sources=[media('a'),media('b')],objects=[{id:'a',itemId:'a',index:0,pose:{}},{id:'b',itemId:'b',index:1,pose:{}}];
 const timeline={version:2,main:[{id:'c1',objectId:'a',in:1,out:4,volume:1},{id:'c2',objectId:'b',in:3,out:5,volume:1}],overlays:[{id:'o',objectId:'b',start:.5,in:0,out:1,volume:0}],gestures:[],cameras:[]};
@@ -57,4 +57,11 @@ test('deleted media cannot reappear, shorter replacements clamp source bounds',(
   assert.equal(deleted.main.length,1);assert.equal(deleted.overlays.length,0);
   const shorter=timelineFor(settings,[media('new',2),sources[1]]);assert.equal(shorter.main[0].out,2);
   assert.equal(removeTimelineItem({...timeline,main:[timeline.main[0]]},'clip','c1').main.length,1);
+});
+
+test('export snapshot matches preview across cuts, overlay edges and seeks',()=>{
+  const frame=createTimelineEvaluator(settings,sources);
+  for(const time of [0,.5,1.49,1.5,2.99,3,4.99,5,0]){
+    assert.deepEqual(frame(time),evaluateTimeline(settings,sources,time));
+  }
 });
