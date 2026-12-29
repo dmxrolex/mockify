@@ -13,6 +13,7 @@ function Glyph({name}) {
     zoom:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 5.3 5.3M7.5 10.5h6m-3-3v6"/></>,
     blur:<><circle cx="12" cy="12" r="8" strokeDasharray="1 3"/><circle cx="12" cy="12" r="4.5" strokeDasharray="1 2.5"/><circle cx="12" cy="12" r="1"/></>,
     square:<rect x="4" y="4" width="16" height="16" rx="4"/>,
+    portrait:<rect x="5" y="3.5" width="14" height="17" rx="3.5"/>,
     fillcanvas:<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>,
     story:<rect x="7" y="2.5" width="10" height="19" rx="3"/>,
     wide:<rect x="2.5" y="7" width="19" height="10" rx="3"/>,
@@ -104,7 +105,7 @@ export function AngleControls({settings,update,premium=false}){
 }
 const clock=seconds=>{const s=Math.max(0,seconds);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 export function SizeControls({settings,update}) {
-  return <div className="choice-row polished-size">{Object.entries({square:'1:1',story:'9:16',wide:'16:9'}).map(([key,label])=><button type="button" key={key} className="polished-option" aria-label={label} aria-pressed={settings.ratio===key} onClick={()=>update({ratio:key})}><span className="option-face"><Glyph name={key}/></span><small>{t(label)}</small></button>)}</div>;
+  return <div className="choice-row polished-size" role="radiogroup" aria-label={t('Aspect ratio')}>{Object.entries({square:'1:1',portrait:'4:5',story:'9:16',wide:'16:9'}).map(([key,label])=><button type="button" role="radio" key={key} className="polished-option" aria-label={label} aria-checked={settings.ratio===key} aria-pressed={settings.ratio===key} onClick={()=>{if(settings.ratio===key)return;hapticSelection();update({ratio:key});}}><span className="option-face"><Glyph name={key}/></span><small>{t(label)}</small></button>)}</div>;
 }
 
 export function EdgesControls({settings,update,source,label='Corners'}) {
