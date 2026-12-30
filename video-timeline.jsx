@@ -33,7 +33,7 @@ function ThumbStrip({source,inPoint=0,outPoint=1,pixels=100}){
 const minimum=.1,effectRow=30,effectRowLimit=4,HOLD_MS=380;
 const kindTitle={clip:'Clip',overlay:'Overlay',tap:'Tap',hold:'Hold',swipe:'Swipe',camera:'Zoom'};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPeekZoom,onPlay,onSeek,onSelect,onPatch,onSplit,onDelete,onAdd,onReorder,music=[],onAddMusic,onMusic,captions=null,onCaptions}){
+export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[],cameras:[]},objects=[],sources=[],current=0,duration=0,playing=false,selection,editingEffects=false,effect=null,onEffect,onOpenEffect,onPeekZoom,onPlay,onSeek,onSelect,onPatch,onSplit,onReplace,onDelete,onAdd,onReorder,music=[],onAddMusic,onMusic,captions=null,onCaptions}){
   const fitted=useRef(false),root=useRef(null),scroll=useRef(null),gesture=useRef(null),points=useRef(new Map()),hold=useRef(null),lastSeek=useRef(0),currentRef=useRef(current),ignoreScroll=useRef(null),dragMoved=useRef(false),lifted=useRef(false),pan=useRef(null),glide=useRef(0);
   currentRef.current=current;
   const [volumeOpen,setVolumeOpen]=useState(false),[speedOpen,setSpeedOpen]=useState(false),[captionPanel,setCaptionPanel]=useState(null),[scale,setScale]=useState(36),[viewport,setViewport]=useState(300),[menu,setMenu]=useState(null),[draft,setDraft]=useState(null),[cluster,setCluster]=useState(null),[announcement,setAnnouncement]=useState(''),[held,setHeld]=useState(null);
@@ -434,10 +434,11 @@ export default function VideoTimeline({timeline={main:[],overlays:[],gestures:[]
       <output>{level}%</output>
       {done(()=>setVolumeOpen(false))}
     </>;}
-    else if(clipSelected){mode='clip';body=<>
+    else if(clipSelected){const clipSource=sourceFor(selectionItem);mode='clip';body=<>
       {button('split','Split',()=>{setMenu(null);onSplit?.();},{disabled:!canSplit})}
       {button(volume>0?'volume':'mute','Volume',()=>{setMenu(null);setVolumeOpen(true);},{disabled:!canVolume})}
       {button(null,'Speed',()=>{setMenu(null);setSpeedOpen(true);},{disabled:!canVolume,content:<span className="sequence-speed-value">{clipSpeed(selectionItem)}×</span>})}
+      {onReplace&&clipSource&&button('replace',clipSource.kind==='video'?'Replace video':'Replace image',()=>{setMenu(null);onReplace(selectionItem.objectId,clipSource.kind,selectionItem.id);})}
       {button('trash','Delete',()=>{setMenu(null);onDelete?.(selection.type,selection.id);},{destructive:true,disabled:selection.type==='clip'&&main.length<2})}
       {deselect()}
     </>;}

@@ -24,6 +24,7 @@ export function SelectionIcon({name}){
     cutout:glyph(Lucide.Scissors),
     restore:glyph(Lucide.RotateCcw),
     fill:glyph(Lucide.Expand),
+    replace:glyph(Lucide.Replace),
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{shapes[name]??shapes.more}</svg>;
 }
