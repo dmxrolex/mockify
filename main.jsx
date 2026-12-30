@@ -92,7 +92,7 @@ import {PopOutCanvas,PopOutInspector} from './popout-editor.jsx';
 import {popOutPose,popSizes} from './popout-model.js';
 import {removeBackground} from './cutout.js';
 import {hapticImpact} from './haptics.js';
-import {objectKeys,defaultImagePattern,ensurePages,pageFor,pageCount,pageMediaChoices,selectPage,selectObject,changePage,appendItems,addLibraryAsset,fillAssetFrame,duplicateObject,removeObject,setObjectLock} from './page-model.js';
+import {objectKeys,defaultImagePattern,ensurePages,pageFor,pageCount,pageMediaChoices,selectPage,selectObject,changePage,appendItems,addLibraryAsset,fillAssetFrame,replaceObjectMedia,duplicateObject,removeObject,setObjectLock} from './page-model.js';
 import './blur-editor.css';
 import { blurEffect, blurTargets, patchBlur } from './blur-model.js';
 import PatternInspector from './pattern-editor.jsx';
@@ -444,7 +444,7 @@ function Artboard({ popSession=null, setPopSession, magic=null, peeking=false, e
   </div>;
 }
 
-function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSaveLook, project, profile, telegram, ready, exporting=false, backHandler, update:saveUpdate, chooseSource, replaceSource, replaceVideoSource, removeSource, pickPhoto, notify, busy, undo, canUndo, mutateProject }) {
+function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSaveLook, project, profile, telegram, ready, exporting=false, backHandler, update:saveUpdate, chooseSource, replaceSource, replaceVideoSource, replaceObjectSource, removeSource, pickPhoto, notify, busy, undo, canUndo, mutateProject }) {
   useEffect(preloadEditorTools,[]);
   project=ensurePages(project);
   const [panel, setPanel] = useState(null);
@@ -533,7 +533,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
     const main=timeline&&placedClips(timeline).find(c=>c.objectId===id&&current>=c.start&&current<c.end),overlay=timeline?.overlays.find(c=>c.objectId===id&&current>=c.start&&current<c.start+clipSpan(c)),entry=main??overlay;
     if(entry){const type=main?'clip':'overlay';if(timelineSelection?.id!==entry.id)setTimelineSelection({type,id:entry.id});mutateProject(prior=>changePage(selectObject(prior,id),Object.keys(patch).length?{timeline:updateTimeline(timeline,type,entry.id,{pose:{...entry.pose,...patch}})}:{}));}
     else mutateProject(prior=>changePage(selectObject(prior,id),patch));
-  },onFillSpot:id=>fillSpot?.(id),onDuplicate:id=>mutateProject(prior=>duplicateObject(prior,id)),onRemove:id=>{if(timeline&&owner?.objectId===id)deleteTimeline(timeline.main.some(c=>c.id===owner.id)?'clip':'overlay',owner.id);else mutateProject(prior=>removeObject(prior,id));},onFrame:id=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,id)),onShadow:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('shadow');},onEdges:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('borders');}};
+  },onFillSpot:id=>fillSpot?.(id),onReplace:(id,kind)=>replaceObjectSource?.(id,kind),onDuplicate:id=>mutateProject(prior=>duplicateObject(prior,id)),onRemove:id=>{if(timeline&&owner?.objectId===id)deleteTimeline(timeline.main.some(c=>c.id===owner.id)?'clip':'overlay',owner.id);else mutateProject(prior=>removeObject(prior,id));},onFrame:id=>mutateProject(prior=>toggleFrameAtCurrentSize(prior,id)),onShadow:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('shadow');},onEdges:id=>{mutateProject(prior=>selectObject(prior,id));switchControls('borders');}};
   const recording=recordingInScene(settings,scene.source),video=recording?.source.element??null;
   const videoSettings=settings;
   const duration=sequence.duration,progress=duration?current/duration:0;
@@ -890,7 +890,7 @@ function Editor({ onPremium, fillSpot, looks=[], onUseLook, onManageLook, onSave
       {timeline&&<VideoTimeline timeline={timeline} objects={baseSettings.pageObjects} sources={scene.source} current={current} duration={duration} playing={playing} selection={selectedTimelineItem?timelineSelection:null} editingEffects={effectEditing} onPeekZoom={setZoomPeek}
         effect={hasSelectedObject&&hasMotion(settings)?{id:'motion',label:t(motionEffects.find(item=>item.id===settings.motion)?.label??'Effect'),from:Number.isFinite(settings.motionFrom)?settings.motionFrom:0,to:Number.isFinite(settings.motionTo)?Math.min(duration,settings.motionTo):duration}:null}
         onEffect={patch=>update(patch)} onOpenEffect={settings.pageObjects?.length?openMagic:undefined}
-        onPlay={togglePlayback} onSeek={sequence.seek} onSelect={selectTimeline} onPatch={patchSequence} onSplit={splitVideo} onDelete={deleteTimeline} onAdd={addTimeline}
+        onPlay={togglePlayback} onSeek={sequence.seek} onSelect={selectTimeline} onPatch={patchSequence} onSplit={splitVideo} onReplace={(id,kind,clipId)=>replaceObjectSource?.(id,kind,clipId)} onDelete={deleteTimeline} onAdd={addTimeline}
         captions={chatCaptions} onCaptions={changeCaptions}
         music={musicClips} onAddMusic={()=>musicInput.current?.click()} onMusic={changeMusic}
         onReorder={(id,index)=>{const main=[...timeline.main],from=main.findIndex(c=>c.id===id);if(from<0)return;const [clip]=main.splice(from,1);main.splice(index,0,clip);commitTimeline({...timeline,main});}}/>}
@@ -1202,7 +1202,7 @@ function App({initialTelegram=null,initialProfile=null}) {
   function pickSource(intent, kind = 'any') {
     setMessage('');
     uploadIntent.current = intent;
-    input.current.multiple = intent !== 'replace' && kind !== 'video';
+    input.current.multiple = intent !== 'replace' && intent !== 'replace-video' && !intent.startsWith('replace-object:') && kind !== 'video';
     input.current.accept = kind === 'image' ? 'image/*' : kind === 'video' ? 'video/*' : 'image/*,video/*';
     input.current.click();
   }
@@ -1244,10 +1244,11 @@ function App({initialTelegram=null,initialProfile=null}) {
       const source=imported[0].source;
       setProject(prior=>{
         if(intent==='new'){const next={...newProject(source.name.replace(/\.[^.]+$/,''),imported[0].settings),items:imported,layout:imported.length>1&&imported.some(item=>item.settings.device==='flat')?'individual':'matching'};return ensurePages(next);}
-        if(intent==='replace-video'){const target=prior.items[prior.active]?.source.kind==='video'?prior.items[prior.active]:prior.items.find(item=>item.source.kind==='video');if(!target)return prior;const pose={trimStart:0,trimEnd:null,videoCuts:[],videoCutPoints:[]};return {...prior,settings:prior.pages?prior.settings:{...prior.settings,...pose},items:prior.items.map(item=>item.id===target.id?{...item,source,settings:{...item.settings,...pose}}:item),...(prior.pages?{pages:prior.pages.map(page=>({...page,objects:page.objects.map(object=>object.itemId===target.id?{...object,pose:{...object.pose,...pose}}:object)}))}:{})};}
+        if(intent.startsWith('replace-object:')){const [objectId,clipId]=intent.slice('replace-object:'.length).split('|');return replaceObjectMedia(prior,objectId,imported[0],{clipId:clipId||null});}
+        if(intent==='replace-video'){if(prior.pages){const current=pageFor(prior),chosen=current.objects.find(object=>object.id===current.selectedObjectId)??current.objects.find(object=>prior.items.find(item=>item.id===object.itemId)?.source.kind==='video');return chosen?replaceObjectMedia(prior,chosen.id,imported[0]):prior;}const target=prior.items[prior.active]?.source.kind==='video'?prior.items[prior.active]:prior.items.find(item=>item.source.kind==='video');if(!target)return prior;const pose={trimStart:0,trimEnd:null,videoCuts:[],videoCutPoints:[]};return {...prior,settings:{...prior.settings,...pose},items:prior.items.map(item=>item.id===target.id?{...item,source,settings:{...item.settings,...pose}}:item)};}
         if(intent.startsWith('fill:'))return fillSpots(prior,imported,intent.slice(5));
         if(intent==='add')return appendItems(ensurePages(prior),imported);
-        if(prior.pages&&intent==='replace'){const current=pageFor(prior),chosen=current.objects.find(object=>object.id===current.selectedObjectId);if(!chosen)return appendItems(prior,imported,{overlay:true});return {...prior,items:prior.items.map(item=>item.id===chosen.itemId?{...item,source,settings:imported[0].settings}:item),pages:prior.pages.map(page=>({...page,objects:page.objects.map(object=>object.itemId===chosen.itemId?{...object,pose:{...object.pose,...presentationFor(source,preferences.cleanup),trimStart:0,trimEnd:null,videoCuts:[],videoCutPoints:[]}}:object)}))};}
+        if(prior.pages&&intent==='replace'){const current=pageFor(prior),chosen=current.objects.find(object=>object.id===current.selectedObjectId);return chosen?replaceObjectMedia(prior,chosen.id,imported[0]):appendItems(prior,imported,{overlay:true});}
         if(intent==='replace'&&prior.items.length){
           const settings={...sceneFor(prior).settings,...presentationFor(source,preferences.cleanup)};
           if(Array.isArray(settings.layers)&&!settings.layers.some(layer=>layer.type==='device'))settings.layers=[{id:'device',type:'device'},...settings.layers];
@@ -1418,7 +1419,7 @@ function App({initialTelegram=null,initialProfile=null}) {
             return { ...prior, items, active };
           });
         }}
-        fillSpot={id=>pickSource('fill:'+id,'image')} chooseSource={kind => pickSource('add',kind??'any')} replaceSource={() => pickSource('replace')} replaceVideoSource={() => pickSource('replace-video','video')} pickPhoto={() => photoInput.current.click()}/>}
+        fillSpot={id=>pickSource('fill:'+id,'any')} chooseSource={kind => pickSource('add',kind??'any')} replaceSource={() => pickSource('replace')} replaceVideoSource={() => pickSource('replace-video','video')} replaceObjectSource={(id,kind,clipId)=>pickSource(`replace-object:${id}${clipId?'|'+clipId:''}`,kind==='video'?'video':'any')} pickPhoto={() => photoInput.current.click()}/>}
     </main>
     {!editing && !balancePage && !subscriptionPage && <nav aria-label={t("Main")} className="dock" style={{'--active-tab':Math.max(0,tabs.findIndex(([id])=>id===page))}}><span className="dock-brand" aria-hidden="true">Mockify</span>{tabs.map(([id, label]) => <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined} onClick={() => { if (preferences.haptics) telegram?.HapticFeedback?.selectionChanged(); }}><Icon name={'nav'+id}/><span>{t(label)}</span></a>)}</nav>}
     <input ref={input} type="file" hidden accept="image/*,video/*" multiple onChange={event => { const files = [...event.target.files]; event.target.value = ''; importSource(files, uploadIntent.current); }}/>

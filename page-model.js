@@ -212,15 +212,82 @@ export function addLibraryAsset(project,item,kind,point={x:.5,y:.5}){
 }
 
 export function fillAssetFrame(project,frameId,itemId,consumedObjectId=null){
-  const prior=ensurePages(project);if(!prior.items.some(item=>item.id===itemId))return prior;
+  const prior=ensurePages(project),item=prior.items.find(entry=>entry.id===itemId);if(!item)return prior;
   return updateCurrent(prior,page=>{
     const target=page.objects.find(object=>object.id===frameId);if(!target||!isAssetFrame(target.pose)||frameId===consumedObjectId)return page;
     const consumed=page.objects.find(object=>object.id===consumedObjectId),content=consumed?Object.fromEntries(['brightness','contrast','saturation','warmth','imageFlip','trimStart','trimEnd','videoCuts','videoCutPoints'].filter(key=>key in consumed.pose).map(key=>[key,consumed.pose[key]])):{};
     const phoneStatus=target.pose.assetKind==='phone'?{cleanup:'auto',fit:'cover'}:{};
-    const objects=page.objects.filter(object=>object.id!==consumedObjectId).map(object=>object.id===frameId?{...object,itemId,pose:{...object.pose,...content,...phoneStatus,assetEmpty:false}}:object);
+    const aspect=item.source?.width&&item.source?.height?item.source.width/item.source.height:target.aspect;
+    const objects=page.objects.filter(object=>object.id!==consumedObjectId).map(object=>object.id===frameId?{...object,itemId,aspect,pose:{...object.pose,...content,...phoneStatus,assetEmpty:false}}:object);
     const blurEffects={...page.settings.blurEffects};if(consumedObjectId&&blurEffects[consumedObjectId]){blurEffects[frameId]=blurEffects[consumedObjectId];delete blurEffects[consumedObjectId];}
     return {...withObjects(page,objects,{reflowObjects:true}),selectedObjectId:frameId,settings:{...page.settings,blurEffects,layers:(page.settings.layers??[]).filter(layer=>layer.id!==consumedObjectId),selectedLayerId:frameId}};
   });
+}
+
+// Replace the media inside one mockup (or one split timeline clip) without touching duplicates
+// that share the old file. Frame, position, size, rotation, finish, shadow and lock stay intact.
+export function replaceObjectMedia(project,objectId,newItem,{clipId=null}={}){
+  const prior=ensurePages(project);
+  if(!newItem?.id||!newItem.source)return prior;
+  const page=pageFor(prior),target=page?.objects.find(object=>object.id===objectId);
+  if(!target)return prior;
+  const source=newItem.source,aspect=source.width&&source.height?source.width/source.height:target.aspect;
+  const isVideo=source.kind==='video',newDuration=isVideo?Math.max(.1,Number(source.element?.duration??source.duration)||.1):null;
+  const cleanPose=pose=>{
+    const next={...pose,trimStart:0,trimEnd:null,videoCuts:[],videoCutPoints:[],...(pose.assetEmpty?{assetEmpty:false}:{})};
+    delete next.imageCrop;delete next.imageCropBasis;delete next.photoCrop;delete next.cutoutOf;
+    if(next.assetKind&&next.assetKind!=='phone'&&next.assetKind!=='photo'&&aspect){
+      next.frameAspect=frameAspectFor(next.assetKind,aspect,next);
+    }
+    return next;
+  };
+  let nextId=target.id;
+  const updated=updateCurrent({...prior,items:[...prior.items,newItem]},current=>{
+    const timeline=current.settings.timeline?.version===2?current.settings.timeline:null;
+    const allClips=timeline?[...(timeline.main??[]),...(timeline.overlays??[])]:[];
+    const matchingClips=allClips.filter(clip=>clip.objectId===objectId);
+    const splitClip=Boolean(clipId&&timeline&&matchingClips.length>1&&matchingClips.some(clip=>clip.id===clipId));
+    let objects=current.objects,layers=current.settings.layers??current.objects.map(layerFor);
+    if(splitClip){
+      nextId=uid();
+      const copy={...target,id:nextId,itemId:newItem.id,aspect,pose:cleanPose(target.pose),slot:{...target.slot},...(target.framedPose?{framedPose:cleanPose(target.framedPose)}:{})};
+      const idx=objects.findIndex(object=>object.id===objectId);
+      objects=objects.toSpliced(idx+1,0,copy);
+      const layerIdx=layers.findIndex(layer=>layer.id===objectId);
+      layers=layerIdx>=0?layers.toSpliced(layerIdx+1,0,layerFor(copy)):[...layers,layerFor(copy)];
+    }else{
+      objects=objects.map(object=>object.id===objectId?{...object,itemId:newItem.id,aspect,pose:cleanPose(object.pose),...(object.framedPose?{framedPose:cleanPose(object.framedPose)}:{})}:object);
+    }
+    const blurEffects={...current.settings.blurEffects};
+    if(!splitClip)delete blurEffects[objectId];
+    let nextTimeline=timeline;
+    if(timeline){
+      const mainDuration=(timeline.main??[]).reduce((sum,clip)=>sum+Math.max(0,(clip.out??0)-(clip.in??0))/Math.max(.25,Math.min(4,Number(clip?.speed)||1)),0);
+      const fallbackOut=Math.max(.1,mainDuration||5);
+      const affectedIds=new Set();
+      const patchClip=clip=>{
+        if(splitClip?clip.id!==clipId:clip.objectId!==objectId)return clip;
+        affectedIds.add(clip.id);
+        return {...clip,objectId:nextId,in:0,out:isVideo?newDuration:fallbackOut,...(!isVideo?{volume:0}:{})};
+      };
+      const main=(timeline.main??[]).map(patchClip),overlays=(timeline.overlays??[]).map(patchClip);
+      const limit=isVideo?newDuration:fallbackOut;
+      const clampGesture=g=>!affectedIds.has(g.clipId)?[g]:g.time>=limit?[]:[{...g,duration:g.gesture==='tap'?Math.min(.65,limit-g.time):Math.max(.1,Math.min(g.duration??1,limit-g.time))}];
+      const clampCamera=c=>{
+        if(!affectedIds.has(c.clipId))return [c];
+        if(c.time>=limit)return [];
+        if(c.keyframes?.length){
+          const keys=c.keyframes.map(k=>({...k,time:Math.min(limit,Math.max(0,k.time))}));
+          return [{...c,duration:Math.max(.1,keys.at(-1).time-keys[0].time),keyframes:keys}];
+        }
+        return [{...c,duration:Math.max(.1,Math.min(c.duration??1.9,limit-c.time))}];
+      };
+      nextTimeline={...timeline,main,overlays,gestures:(timeline.gestures??[]).flatMap(clampGesture),cameras:(timeline.cameras??[]).flatMap(clampCamera)};
+    }
+    return {...current,objects,selectedObjectId:nextId,settings:{...current.settings,layers,blurEffects,selectedLayerId:nextId,showcase:null,...(nextTimeline?{timeline:nextTimeline}:{})}};
+  });
+  const used=new Set(updated.pages.flatMap(pg=>pg.objects.map(object=>object.itemId)));
+  return syncSelection({...updated,items:updated.items.filter(item=>used.has(item.id))},updated.pageIndex);
 }
 
 export function assignItem(project,pageId,itemId,include=true) {

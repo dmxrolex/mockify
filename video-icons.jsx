@@ -38,6 +38,7 @@ export function VideoIcon({name}){
     captions:glyph(Lucide.Captions),
     edit:glyph(Lucide.Pencil),
     swap:glyph(Lucide.ArrowLeftRight),
+    replace:glyph(Lucide.Replace),
     sparkles:glyph(Lucide.Sparkles),
     'caption-add':glyph(Lucide.MessageSquareText),
   };
